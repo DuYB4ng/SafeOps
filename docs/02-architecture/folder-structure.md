@@ -516,8 +516,10 @@ Dùng một Dockerfile nhiều giai đoạn: `development` (cài thư viện, ch
 | Biến                                                | Ý nghĩa                                               |
 | --------------------------------------------------- | ----------------------------------------------------- |
 | `PORT`                                              | Cổng backend (mặc định 3001)                          |
+| `POSTGRES_HOST`, `POSTGRES_PORT`                    | Máy chủ và cổng PostgreSQL (mặc định `localhost:5432`)|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Khởi tạo và kết nối cơ sở dữ liệu                     |
-| `DATABASE_URL`                                      | Chuỗi kết nối (compose tự ghép khi chạy trong Docker) |
+| `POSTGRES_SYNCHRONIZE`                              | Luôn đặt `false` (cấm TypeORM tự đồng bộ schema)      |
+| `DATABASE_URL`                                      | Chuỗi kết nối tùy chọn (tự ghép từ `POSTGRES_*` nếu bỏ trống) |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`           | Khóa ký token                                         |
 | `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL`                 | Thời hạn token (ví dụ `15m`, `7d`)                    |
 | `ALERT_API_KEY`                                     | Khóa cho nguồn cảnh báo tự động và script giả lập     |
