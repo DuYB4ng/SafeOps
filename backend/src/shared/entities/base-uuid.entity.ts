@@ -1,12 +1,14 @@
 import {
-  PrimaryGeneratedColumn,
+  BeforeInsert,
   CreateDateColumn,
-  UpdateDateColumn,
   DeleteDateColumn,
+  PrimaryColumn,
+  UpdateDateColumn,
 } from 'typeorm';
+import { v7 as uuidv7 } from 'uuid';
 
-export abstract class BaseAppEntity {
-  @PrimaryGeneratedColumn('uuid')
+export abstract class BaseUuidEntity {
+  @PrimaryColumn('uuid')
   id!: string;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
@@ -17,4 +19,11 @@ export abstract class BaseAppEntity {
 
   @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', nullable: true })
   deletedAt!: Date | null;
+
+  @BeforeInsert()
+  protected generateId(): void {
+    if (!this.id) {
+      this.id = uuidv7();
+    }
+  }
 }
