@@ -438,7 +438,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - '5432:5432'
+      - '${POSTGRES_PORT:-5432}:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -452,9 +452,13 @@ services:
       context: .
       target: development
     ports:
-      - '3001:3001'
+      - '${PORT:-3001}:${PORT:-3001}'
     env_file: .env
     environment:
+      PORT: ${PORT:-3001}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: '5432'
+      POSTGRES_SYNCHRONIZE: 'false'
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       CHOKIDAR_USEPOLLING: 'true' # hot reload ổn định trên Windows
     volumes:
@@ -463,7 +467,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: npm run start:dev
+    command: pnpm start:dev
 
 volumes:
   pgdata:
@@ -504,8 +508,9 @@ Dùng một Dockerfile nhiều giai đoạn: `development` (cài thư viện, ch
 
 - Giữ mã nguồn trong thư mục của chính máy (ví dụ `C:\Users\...`) thay vì thư mục đồng bộ qua mạng để hot reload nhanh hơn.
 - Nếu hot reload không chạy, kiểm tra hai biến `CHOKIDAR_USEPOLLING` và `WATCHPACK_POLLING` ở trên.
-- Chạy migration và seed trong container: `docker compose exec backend npm run migration:run` và `docker compose exec backend npm run seed`.
-- Nếu cổng `5432` đã bị PostgreSQL cài sẵn trên máy chiếm, đổi thành `"5433:5432"` ở dịch vụ `db`.
+- Chạy migration và seed trong container: `docker compose exec backend pnpm migration:run` và `docker compose exec backend pnpm seed`.
+- Nếu cổng `5432` đã bị PostgreSQL cài sẵn trên máy chiếm, đặt `POSTGRES_PORT=5433` trong `.env` và cập nhật cổng trong `DATABASE_URL` dùng khi chạy local. Container backend luôn kết nối `db:5432`.
+- Compose lấy cổng API từ `PORT` trong `.env`. Khi đổi thông tin PostgreSQL, cần tạo lại volume để PostgreSQL khởi tạo user/database mới: `docker compose --env-file .env down --volumes`, sau đó `docker compose --env-file .env up -d --build`. Lệnh này xóa toàn bộ dữ liệu cũ của dự án, kể cả volume dependencies của backend.
 
 ---
 
