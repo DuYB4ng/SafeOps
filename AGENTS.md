@@ -33,8 +33,10 @@ Trước khi thực hiện bất kỳ tác vụ đọc, sửa hoặc viết mã 
 - **Hợp đồng Dữ liệu & Giao diện:**
   - [`docs/03-database/erd.md`](docs/03-database/erd.md): Lược đồ CSDL vật lý (12 bảng), chỉ mục và dữ liệu mẫu (Seed).
   - [`docs/04-api/api-contract.md`](docs/04-api/api-contract.md): Hợp đồng toàn bộ REST API endpoint và format lỗi chuẩn.
-- **Kế hoạch Thực thi:**
-  - [`docs/05-plan/implementation-plan.md`](docs/05-plan/implementation-plan.md): Kế hoạch thực thi 4 tuần chi tiết cho 2 team (4 Backend, 2 Frontend).
+- **Kế hoạch Thực thi & Theo dõi Tiến độ:**
+  - [`docs/05-plan/implementation-plan.md`](docs/05-plan/implementation-plan.md): Master Plan toàn dự án theo thứ tự build (`E0` → `E9`).
+  - [`docs/05-plan/backend-plan/backend-plan.md`](docs/05-plan/backend-plan/backend-plan.md): Kế hoạch thực thi & checklist tiến độ cho team Backend.
+  - [`docs/05-plan/frontend-plan/frontend-plan.md`](docs/05-plan/frontend-plan/frontend-plan.md): Kế hoạch thực thi & checklist tiến độ cho team Frontend.
 
 ---
 
@@ -44,3 +46,4 @@ Trước khi thực hiện bất kỳ tác vụ đọc, sửa hoặc viết mã 
 2. **Backend Driven:** Frontend hiển thị nút hành động theo mảng `allowedActions` từ backend trả về.
 3. **No Hard Delete:** Chỉ dùng Soft Delete (`deleted_at`), trừ khi được người dùng yêu cầu rõ ràng.
 4. **Tooling:** Luôn dùng `pnpm` thay cho `npm`/`yarn`.
+5. **Progress Tracking:** Khi bắt đầu làm việc ở Backend hoặc Frontend, đọc `backend-plan.md` / `frontend-plan.md` để nắm phần việc đã xong và việc cần làm tiếp. Ngay sau khi hoàn thành một đầu việc/Story (đã pass kiểm tra `lint`/`test`/`build`), **tự động đánh dấu `[x]`** và cập nhật bảng Progress Tracker trong file plan tương ứng.
