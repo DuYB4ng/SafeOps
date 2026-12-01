@@ -1,282 +1,747 @@
-# Kế hoạch Thực thi Dự án SafeOps (4 Tuần / 1 Tháng)
+# SafeOps — Kế hoạch Thực thi & Backlog Plan Toàn Dự án
 
 **Dự án:** SafeOps — Hệ thống Quản lý và Điều phối Sự cố An ninh theo Thời gian thực (Đề tài G1.1)  
-**Thời gian thực hiện:** 4 tuần (1 tháng)  
-**Quy mô nhân sự:** 6 thành viên (4 Backend, 2 Frontend)  
-**Tham chiếu kỹ thuật:** [`docs/01-srs/srs.md`](../01-srs/srs.md), [`docs/02-architecture/`](../02-architecture/), [`docs/03-database/erd.md`](../03-database/erd.md), [`docs/04-api/api-contract.md`](../04-api/api-contract.md), [`.agent/rules/`](../../.agent/rules/).
+**Tham chiếu kỹ thuật:** [`docs/01-srs/srs.md`](../01-srs/srs.md), [`docs/functional-requirements-summary.md`](../functional-requirements-summary.md), [`docs/02-architecture/`](../02-architecture/), [`docs/03-database/erd.md`](../03-database/erd.md), [`docs/04-api/api-contract.md`](../04-api/api-contract.md), [`.agent/rules/`](../../.agent/rules/).
+
+> **Epic được đánh số theo THỨ TỰ BUILD.** Thực hiện tuần tự từ **E0** đến **E9**: mỗi epic sau dựa trên nền tảng của epic trước.
 
 ---
 
-## 1. Cơ cấu Đội ngũ & Phân công Trách nhiệm (Team Structure)
+## Quy ước
 
-```mermaid
-flowchart TD
-    subgraph BE_TEAM["Team Backend (4 thành viên)"]
-        BE1["BE1 (Bạn - Lead Backend)
-Khung dự án, CSDL, State Machine, Khóa Transaction"]
-        BE2["BE2
-Auth, Users, RBAC Guards, Incident Types, Audit Logs"]
-        BE3["BE3
-Uploads, Alerts Queue, Duplicates Bounding-Box, Incidents"]
-        BE4["BE4
-Units, Dispatch Engine, Realtime Socket.IO, SLA & Thống kê"]
-    end
+| Field                     | Ý nghĩa                                                                  |
+| ------------------------- | ------------------------------------------------------------------------ |
+| **Type**                  | Epic / Story / Enabler (task hạ tầng)                                    |
+| **[FE] / [BE] / [FE+BE]** | Story thuộc frontend (Next.js) / backend (NestJS) / cả hai               |
+| **AC**                    | Acceptance Criteria — viết theo format Given/When/Then                   |
+| **Happy path**            | Luồng thành công                                                         |
+| **Error paths**           | Nhánh lỗi + hành vi mong đợi                                             |
+| **Tech note**             | Bảng DB / endpoint / cơ chế kỹ thuật gợi ý                               |
+| **Priority**              | P0 (phải có cho MVP) · P1 (quan trọng) · P2 (có thì tốt / mở rộng)       |
 
-    subgraph FE_TEAM["Team Frontend (2 thành viên)"]
-        FE1["FE1 (UI Lead & General Flows)
-Next.js Setup, Tailwind/shadcn, Layouts, Auth, Báo cáo & Hàng đợi"]
-        FE2["FE2 (Realtime & Interactive Ops)
-Bản đồ Leaflet, Socket.IO Sync, Điều phối, Việc của tôi, Dashboard"]
-    end
+**Glossary:**
 
-    BE1 <--> FE1
-    BE4 <--> FE2
-```
+- **Backend-driven (`allowedActions`):** Backend tính toán và trả về danh sách hành động hợp lệ theo vai trò + trạng thái hiện tại; Frontend chỉ render nút theo mảng này, không tự viết luật chuyển trạng thái.
+- **4 State Machines:** Máy trạng thái cốt lõi gồm `Alert` (`NEW → CONFIRMED/DISMISSED/MERGED`), `Incident` (`NEW → CONFIRMED → DISPATCHED → IN_PROGRESS → RESOLVED → CLOSED` + `CANCELLED`/`REOPEN`), `Dispatch` (`ASSIGNED → ACCEPTED → EN_ROUTE → ON_SCENE → DONE` + `DECLINED`/`CANCELLED`), `Unit` (`AVAILABLE ↔ BUSY`, `AVAILABLE ↔ OFFLINE`).
+- **5 Roles:** `REPORTER`, `OPERATOR`, `RESPONDER` (bắt buộc thuộc 1 `unitId`), `COMMANDER`, `ADMIN`.
+- **Immutable Audit Log (`incident_logs`):** Nhật ký chỉ cho phép `INSERT`, tuyệt đối không `UPDATE`/`DELETE`.
+- **2-Tier Sync (REST + Socket.IO):** REST là nguồn sự thật ghi dữ liệu và kiểm tra RBAC; Socket.IO chỉ phát tín hiệu payload tối giản **sau khi transaction commit** để client gọi REST làm mới dữ liệu.
+- **Soft Delete (`deleted_at`):** Không xóa cứng các thực thể nghiệp vụ cốt lõi.
 
-### Bảng phân vai chi tiết:
-
-| Thành viên           | Trách nhiệm chính                                                                                                                          | Module phụ trách chính                                                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **BE1 (Bạn - Lead)** | Kiến trúc tổng thể, Base Entity, Migration đầu tiên, Engine máy trạng thái, Quản lý giao dịch & Khóa bi quan, Code review.                 | `database/`, `common/state-machine/`, `incidents/derive-incident-status.ts`                                                            |
-| **BE2**              | Quản lý người dùng, Xác thực JWT kép, Phân quyền RBAC, Danh mục loại sự cố, Ghi nhật ký bất biến.                                          | `modules/auth/`, `modules/users/`, `modules/incident-types/`, `modules/incident-logs/`                                                 |
-| **BE3**              | Xử lý tệp đính kèm, Tiếp nhận cảnh báo, Giải thuật gợi ý trùng lặp, Nghiệp vụ sự cố cơ bản.                                                | `modules/uploads/`, `modules/alerts/`, `modules/incidents/`                                                                            |
-| **BE4**              | Quản lý lực lượng, Cự ly Haversine, Động cơ điều phối, Gateway Socket.IO, Tác vụ nền SLA & Thống kê.                                       | `modules/units/`, `modules/dispatch/`, `modules/realtime/`, `modules/sla/`, `modules/statistics/`                                      |
-| **FE1**              | Khung Next.js, Styling shadcn/ui + Tailwind CSS, Layout phân quyền, Xác thực, Form báo cáo Reporter, Hàng đợi Operator, Quản trị Admin.    | `features/auth/`, `features/reports/`, `features/alerts/`, `components/layout/`, `app/(auth)/`                                         |
-| **FE2**              | Tích hợp bản đồ Leaflet, Quản lý WebSocket Socket.IO, Đồng bộ cache TanStack Query, Màn hình điều phối SOC, Màn hình Responder, Dashboard. | `features/map/`, `features/incidents/`, `features/dispatch/`, `features/my-tasks/`, `features/statistics/`, `providers/SocketProvider` |
+**Phân công đội ngũ tham chiếu:**
+- **Backend (4):** **BE1 (Lead)** — Core, DB/Migrations, State Machine, Dispatch Lock; **BE2** — Auth, Users, Incident Types, Incident Logs, Notifications; **BE3** — Uploads, Alerts, Duplicate Check, Incidents; **BE4** — Units, Dispatch, Realtime Socket.IO, SLA, Statistics.
+- **Frontend (2):** **FE1** — Layout, Auth, Reports, Alerts, Incident Detail/Dispatch Modal, Admin; **FE2** — API/Socket Providers, Map Leaflet, Incidents List, My Tasks, Dashboard/Statistics.
 
 ---
 
-## 2. Lộ trình Tổng quan 4 Tuần (Master Roadmap)
+## Backlog Overview (thứ tự build)
 
-```mermaid
-gantt
-    title Lộ trình 4 tuần phát triển SafeOps
-    dateFormat  YYYY-MM-DD
-    section Tuần 1: Khởi tạo & Auth
-    Setup NestJS, DB, Docker, Migration       :done,    w1_be1, 2026-11-25, 4d
-    Auth JWT, RBAC Guard, Users, Types        :active,  w1_be2, 2026-11-26, 4d
-    Next.js Setup, Tailwind, shadcn, Layout   :done,    w1_fe1, 2026-11-25, 4d
-    Mock Client, Auth Pages                   :active,  w1_fe2, 2026-11-27, 3d
-    section Tuần 2: Alerts & Incidents
-    Alerts API, Duplicates Check, Uploads     :         w2_be3, 2026-12-01, 5d
-    Incidents CRUD, Filtering, Pagination     :         w2_be1, 2026-12-01, 5d
-    Form Báo cáo Reporter & Hàng đợi Alerts   :         w2_fe1, 2026-12-01, 5d
-    Bản đồ Leaflet, Danh sách sự cố           :         w2_fe2, 2026-12-02, 5d
-    section Tuần 3: Dispatch & Realtime
-    Units, Dispatch Engine, Transaction Lock  :         w3_be1, 2026-12-08, 5d
-    Socket.IO Gateway, Event Listener         :         w3_be4, 2026-12-08, 5d
-    Modal Gợi ý Điều phối, Timeline           :         w3_fe1, 2026-12-08, 5d
-    Màn hình "Việc của tôi", Socket Sync      :         w3_fe2, 2026-12-09, 5d
-    section Tuần 4: SLA, Dashboard & Demo
-    SLA Cron Job, Statistics API, Simulator   :         w4_be4, 2026-12-15, 4d
-    Dashboard Thống kê, Thông báo, UI SLA     :         w4_fe2, 2026-12-15, 4d
-    Kiểm thử E2E, Tối ưu tải, Tổng duyệt      :         w4_all, 2026-12-18, 4d
-```
+| Epic                                                         | Stories                                                                                                                                   | Priority |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| **E0 — Nền móng, Hạ tầng & Core Foundation**                 | S0.1 Core Foundation Backend (đã dựng khung) · S0.2 Schema 12 bảng, Migration & Seed · S0.3 Core Common Backend · S0.4 Hạ tầng Frontend   | P0       |
+| **E1 — Xác thực, Phiên làm việc & Phân quyền (Auth & RBAC)** | S1.1 Đăng ký REPORTER · S1.2 Đăng nhập JWT · S1.3 Làm mới phiên & Đăng xuất · S1.4 Nhận diện user & Guard RBAC/Scope · S1.5 Bảo vệ route  | P0       |
+| **E2 — Quản trị Hệ thống (Admin: Users & Incident Types)**   | S2.1 Quản lý tài khoản nội bộ · S2.2 Phân lại vai trò & Khóa tài khoản · S2.3 Danh mục loại sự cố & `suggested_unit_types`                | P0       |
+| **E3 — Tải tệp & Tiếp nhận Cảnh báo (Uploads & Alerts)**     | S3.1 Upload ảnh an toàn · S3.2 Gửi báo cáo REPORTER · S3.3 Nhập tay & Webhook tự động · S3.4 Hàng đợi & Kiểm tra trùng · S3.5 Xử lý Alert | P0       |
+| **E4 — Quản lý Sự cố & Nhật ký Bất biến**                    | S4.1 Tạo & Xác nhận sự cố · S4.2 Danh sách, Chi tiết & Che SĐT · S4.3 Cập nhật thông tin & Đổi ưu tiên · S4.4 Đóng/Hủy/Mở lại · S4.5 Logs | P0       |
+| **E5 — Quản lý Lực lượng & Gợi ý Điều phối (Units)**         | S5.1 Quản lý danh bạ lực lượng · S5.2 Ca trực & Vị trí lực lượng · S5.3 Thuật toán gợi ý lực lượng (Haversine)                            | P0       |
+| **E6 — Động cơ Điều phối Hiện trường (Dispatch Engine)**     | S6.1 Giao lệnh điều phối (Locking) · S6.2 Thu hồi lệnh · S6.3 Việc của tôi & Nhận/Từ chối · S6.4 Cập nhật tiến độ & Suy diễn trạng thái    | P0       |
+| **E7 — Bản đồ Số & Đồng bộ Thời gian thực (Map & Socket)**   | S7.1 Socket.IO Gateway & Rooms · S7.2 Domain Events & Listener · S7.3 Frontend Socket Sync · S7.4 Bản đồ Leaflet trực tuyến               | P0       |
+| **E8 — Thông báo Cá nhân & Giám sát SLA**                    | S8.1 Lưu & phát thông báo cá nhân · S8.2 Xem & đánh dấu đã đọc · S8.3 Cron quét vi phạm SLA                                               | P1       |
+| **E9 — Dashboard Phân tích, Thống kê & Demo Tải**            | S9.1 KPI & Sự cố cần chú ý · S9.2 Thống kê theo loại, thời gian & SLA · S9.3 Script giả lập & E2E Golden Flow                             | P1       |
 
 ---
 
-## 3. Kế hoạch Chi tiết Từng Tuần (Weekly Breakdown)
+## E0 — Nền móng, Hạ tầng & Core Foundation
 
-### TUẦN 1: Khởi tạo Khung dự án, Cơ sở Dữ liệu & Phân hệ Xác thực
+> **Mục tiêu:** Dựng khung ứng dụng, cấu hình môi trường, cơ sở dữ liệu và hạ tầng kết nối để mọi module nghiệp vụ phát triển song song. *(Lưu ý: Khung Docker, Zod env validation, Pino logger, Throttler, `BaseUuidEntity`, `AllExceptionsFilter`, `TransformInterceptor` ở Backend và bộ UI Figma M0-18/M0-19 ở Frontend đã được khởi tạo).*
 
-> **Mục tiêu tuần 1:** Dựng hoàn chỉnh bộ khung cả Backend và Frontend, chạy được trên Docker bằng `pnpm`. Hoàn thành phân hệ Đăng nhập/Đăng ký và xác thực vai trò (RBAC).
+### S0.1 — [BE] Core Foundation & Docker Environment (P0, Enabler — Đã khởi tạo)
 
-#### 1. Nhiệm vụ Backend:
+**Story:** _Là_ dev, _tôi cần_ khung NestJS chuẩn hóa (env validation, logger, exception filter, response interceptor, security middlewares, Docker), _để_ toàn đội phát triển trên nền tảng thống nhất.
 
-- **BE1 (Lead):**
-  - Khởi tạo dự án NestJS trong `apps/backend` với `pnpm`. Cấu hình `docker-compose.yml` (PostgreSQL 16 + NestJS dev mode).
-  - Viết `BaseAppEntity` (`id UUID`, `created_at`, `updated_at`, `deleted_at`).
-  - Viết cấu hình kết nối TypeORM (`database.config.ts`, `data-source.ts`) với quy tắc **`synchronize: false`**.
-  - Viết script Migration khởi tạo toàn bộ 12 bảng theo đúng [`erd.md`](../03-database/erd.md).
-  - Viết script `seed.ts` nạp dữ liệu mẫu ban đầu: 5 loại sự cố, 5 đội lực lượng, 11 tài khoản kiểm thử.
-  - Thiết lập Global Filter `AllExceptionsFilter` và Global Pipe `ValidationPipe`.
-- **BE2:**
-  - Viết module `auth`: Cấp phát JWT Access Token (15 phút) và Refresh Token (7 ngày). Lưu token hash vào bảng `refresh_tokens`.
-  - Endpoint: `POST /api/v1/auth/login`, `POST /api/v1/auth/register` (chỉ cấp vai trò `REPORTER`), `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`.
-  - Viết `JwtAuthGuard`, `RolesGuard`, decorator `@Roles(...)`, `@CurrentUser()`, `@Public()`.
-  - Viết module `users`: Endpoint quản lý tài khoản nội bộ cho ADMIN (`GET /api/v1/users`, `PATCH /api/v1/users/:id/status`, `PATCH /api/v1/users/:id/role`).
-  - Viết module `incident-types`: Endpoint lấy danh mục loại sự cố (`GET /api/v1/incident-types`) và quản trị CUD cho ADMIN.
-- **BE3 & BE4:**
-  - Hỗ trợ viết Unit test cho Auth & Users service.
-  - Cấu hình Swagger OpenAPI tại `/api` để Frontend có tài liệu tương tác trực tiếp.
+**AC:**
 
-#### 2. Nhiệm vụ Frontend:
+- Given cấu hình `.env` hợp lệ, When khởi động app, Then validate qua Zod (fail-fast nếu thiếu biến), kết nối PostgreSQL qua driver `pg` (`synchronize: false`, `SnakeNamingStrategy`), bật Helmet, CORS whitelist, ValidationPipe, URI versioning `/api/v1` và Swagger tại `/api/docs`.
+- Given request thành công hoặc lỗi, When trả về client, Then đi qua `TransformInterceptor` / `AllExceptionsFilter` kèm `x-request-id`.
 
-- **FE1 (UI Lead):**
-  - Khởi tạo dự án Next.js (App Router, TypeScript) trong `apps/frontend` với `pnpm`.
-  - Cấu hình Tailwind CSS và tích hợp thư viện component `shadcn/ui` (Button, Input, Card, Table, Dialog, Toast, Form).
-  - Xây dựng cấu trúc layout: Layout đăng nhập `(auth)` và Layout chính `(dashboard)` có Sidebar điều hướng thích ứng theo 5 vai trò. M0-19 tách route group và CSS; AppShell/phân quyền hoàn thiện ở task layout và xác thực tương ứng.
-  - Viết trang `/login` và `/register`.
-- **FE2:**
-  - Thiết lập `providers/QueryProvider.tsx` (TanStack Query) và `providers/AuthProvider.tsx`.
-  - Viết `services/api-client.ts`: Tự động đính kèm `Authorization: Bearer <token>`, tự động gọi `/auth/refresh` khi nhận lỗi 401. M0-19 tổ chức riêng các tầng `services`, `hooks`, `types`; HTTP client, refresh token và Auth Store thực hiện ở M1-13 theo bảng task.
-  - Định nghĩa toàn bộ TypeScript Enums & Interfaces trong `src/types/` đồng bộ từ [`api-contract.md`](../04-api/api-contract.md).
-  - Viết component `ConnectionBadge` (hiển thị trạng thái kết nối mạng trên Header).
+**Error paths:**
+| Tình huống | Hành vi mong đợi |
+|---|---|
+| Thiếu biến môi trường hoặc `POSTGRES_SYNCHRONIZE=true` | App dừng khởi động ngay (fail-fast) với thông báo lỗi rõ ràng |
+| Database không sẵn sàng | `GET /api/v1/health` trả `503 SERVICE_UNAVAILABLE` không lộ credentials |
 
-#### 3. Tiêu chí Nghiệm thu Tuần 1 (Milestone 1):
-
-- [x] Chạy `docker compose up` ở cả 2 thư mục thành công không lỗi.
-- [x] Chạy `pnpm migration:run` và `pnpm seed` nạp đủ 11 tài khoản mẫu.
-- [x] Đăng nhập trên giao diện Web bằng tài khoản bất kỳ trong seed data thành công.
-- [x] Chuyển đổi giữa các tài khoản: Sidebar tự động ẩn/hiện menu chính xác theo ma trận phân quyền [`roles-permissions.md`](../00-requirements/roles-permissions.md).
+**Tech note:** `src/bootstrap/setup-app.ts`, `src/config/*`, `src/common/filters/`, `src/common/interceptors/`, `src/common/middlewares/correlation-id.middleware.ts`, `src/shared/entities/base-uuid.entity.ts`.
 
 ---
 
-### TUẦN 2: Tiếp nhận Cảnh báo, Quản lý Sự cố & Tích hợp Bản đồ Số
+### S0.2 — [BE] Schema 12 bảng, Migration đầu tiên & Seed Data (P0, Enabler)
 
-> **Mục tiêu tuần 2:** Xây dựng luồng tiếp nhận cảnh báo từ người dân (Reporter), xác minh của điều phối viên (Operator), chuyển hóa thành Sự cố và hiển thị trực quan trên bản đồ Leaflet.
+**Story:** _Là_ dev, _tôi cần_ toàn bộ 12 bảng trong ERD được tạo qua Migration và có dữ liệu mẫu chuẩn, _để_ mọi môi trường có DB giống hệt nhau.
 
-#### 1. Nhiệm vụ Backend:
+**AC:**
 
-- **BE1 (Lead):**
-  - Hiện thực lõi máy trạng thái Sự cố: `incident-transitions.ts` và hàm suy diễn trạng thái `derive-incident-status.ts`.
-  - Viết Unit test 100% độ phủ cho `deriveIncidentStatus` và `findTransition`.
-  - Xây dựng module `incidents`: CRUD sự cố, bộ lọc đa tiêu chí (phân trang, loại sự cố, mức ưu tiên, trạng thái, tìm kiếm từ khóa theo mã/tiêu đề).
-  - Đảm bảo tính toán mã sự cố tự động theo ngày: `INC-YYYYMMDD-NNNN` (BR-01).
-- **BE3:**
-  - Xây dựng module `uploads`: Tiếp nhận file `multipart/form-data`, xác thực MIME type ảnh (`jpeg`, `png`, `webp`), dung lượng tối đa 5MB (BR-10), đổi tên file bằng UUID.
-  - Xây dựng module `alerts`:
-    - `POST /api/v1/alerts`: Người báo cáo hoặc Operator nhập cảnh báo.
-    - `POST /api/v1/alerts/automated`: Webhook cho nguồn tự động (bảo vệ bằng `ApiKeyGuard`).
-    - `GET /api/v1/alerts`: Hàng đợi cảnh báo cho Operator (sắp xếp theo ưu tiên và thời gian nhận).
-    - Giải thuật phát hiện trùng lặp `GET /api/v1/alerts/:id/check-duplicate`: Lọc bounding box (bán kính ≤100m, thời gian ≤10 phút) kết hợp Haversine (FR-ALERT-07).
-    - Thao tác xử lý: Xác nhận (`confirm` -> chuyển thành Sự cố ở `CONFIRMED`), Loại bỏ (`dismiss` bắt buộc lý do BR-02), Gộp (`merge`).
-- **BE2:**
-  - Xây dựng module `incident-logs`: Service chuyên trách ghi nhận nhật ký bất biến (`incident_logs`). Mọi biến động trên sự cố (xác nhận, sửa thông tin, đổi mức ưu tiên có lý do BR-12) đều tự động ghi log.
-  - Endpoint: `GET /api/v1/incidents/:id/logs` (trả về danh sách timeline).
-  - Áp dụng che giấu thông tin nhạy cảm: Ẩn số điện thoại của Reporter đối với các vai trò không phải `OPERATOR`/`COMMANDER` (BR-09).
+- Có đủ 12 bảng theo [`erd.md`](../03-database/erd.md): `users`, `refresh_tokens`, `incident_types`, `alerts`, `alert_attachments`, `incidents`, `incident_attachments`, `units`, `dispatches`, `dispatch_attachments`, `incident_logs`, `notifications`.
+- Các bảng nghiệp vụ chính có `deleted_at`; `incidents`, `dispatches`, `units` có `version` (`@VersionColumn`); có composite index và partial index `IDX_alerts_new_location`.
+- Chạy `pnpm migration:run` tạo schema sạch; chạy `pnpm seed` nạp đủ 5 loại sự cố, 5 đội lực lượng, 11 tài khoản mẫu (`{Role}@123`).
 
-#### 2. Nhiệm vụ Frontend:
+**Error paths:**
+| Tình huống | Hành vi mong đợi |
+|---|---|
+| Chạy `pnpm seed` lặp lại nhiều lần | Seed phải idempotent (upsert/kiểm tra tồn tại), không lỗi duplicate key |
+| Chạy `migration:revert` | Rollback sạch sẽ các bảng và index đã tạo |
 
-- **FE1:**
-  - Xây dựng phân hệ Báo cáo cho Reporter (`/reports/new` và `/reports`):
-    - Form nhập mô tả, bấm chọn tọa độ trên bản đồ hoặc dùng định vị trình duyệt, đính kèm tối đa 5 ảnh.
-    - Trang danh sách theo dõi trạng thái các báo cáo cá nhân do mình gửi (`/reports`).
-  - Xây dựng phân hệ Hàng đợi Cảnh báo cho Operator (`/alerts` và `/alerts/new`):
-    - Danh sách hàng đợi cảnh báo mới, hiển thị thời gian chờ SLA.
-    - Dialog xử lý: Xác nhận cảnh báo (chọn loại, ưu tiên, tiêu đề), Loại bỏ cảnh báo (form nhập lý do bắt buộc), Gộp cảnh báo trùng.
-- **FE2:**
-  - Tích hợp Bản đồ Leaflet (`features/map/components/IncidentMap.tsx`):
-    - Khắc phục SSR bằng `next/dynamic` (`ssr: false`).
-    - Render Marker sự cố và cảnh báo phân biệt theo màu sắc ưu tiên (`CRITICAL` đỏ, `HIGH` cam, `MEDIUM` vàng, `LOW` xanh lam).
-    - Popup xem nhanh thông tin khi bấm vào marker trên bản đồ.
-  - Xây dựng màn hình danh sách sự cố (`/incidents`): Bảng danh sách phân trang, thanh tìm kiếm, bộ lọc trạng thái.
-
-#### 3. Tiêu chí Nghiệm thu Tuần 2 (Milestone 2):
-
-- [x] Reporter gửi báo cáo kèm ảnh và vị trí thành công.
-- [x] Operator thấy cảnh báo xuất hiện trong hàng đợi, xem được ảnh và vị trí trên bản đồ.
-- [x] Operator xác nhận cảnh báo -> Hệ thống sinh sự cố mới với mã chuẩn `INC-...`.
-- [x] Thử nghiệm gửi cảnh báo trùng vị trí (<100m) -> Hệ thống đưa ra cảnh báo trùng lặp chính xác.
+**Tech note:** `src/database/migrations/`, `src/database/seeds/seed.ts`, `src/database/data-source.ts`. Thống nhất kiểu khóa chính UUIDv7 sinh tại ứng dụng qua `BaseUuidEntity`.
 
 ---
 
-### TUẦN 3: Động cơ Điều phối Hiện trường & Đẩy Sự kiện Thời gian thực (Socket.IO)
+### S0.3 — [BE] Tầng `common/` dùng chung: Enums, Errors, State Machine & Utils (P0, Enabler)
 
-> **Mục tiêu tuần 3:** Hoàn thiện xương sống điều phối của hệ thống: Gợi ý lực lượng, giao lệnh tác chiến, lực lượng phản ứng hiện trường cập nhật lộ trình và Socket.IO truyền phát cập nhật tức thì.
+**Story:** _Là_ dev backend, _tôi cần_ các enum, mã lỗi nghiệp vụ, engine máy trạng thái và hàm tiện ích địa lý dùng chung, _để_ tránh trùng lặp logic giữa các module.
 
-#### 1. Nhiệm vụ Backend:
+**AC:**
 
-- **BE1 (Lead):**
-  - Hiện thực quản lý giao dịch khắt khe trong `DispatchService`:
-    - Khóa bi quan theo đúng thứ tự: **`INCIDENT -> DISPATCH -> UNIT`** (`pessimistic_write`) để triệt tiêu nguy cơ Deadlock.
-    - Kiểm tra khóa lạc quan (`@VersionColumn`) chống tranh chấp dữ liệu đồng thời (`CONCURRENT_MODIFICATION`).
-  - Ràng buộc chuyển đổi trạng thái liên động:
-    - Giao lệnh: Lực lượng tự động chuyển sang `BUSY` (BR-07).
-    - Responder báo `ON_SCENE`: Sự cố tự động chuyển sang `IN_PROGRESS` (BR-05).
-    - Toàn bộ lệnh hoàn tất `DONE`: Sự cố tự động chuyển sang `RESOLVED` (BR-05).
-    - Responder từ chối `DECLINED`: Lực lượng về lại `AVAILABLE`, sự cố quay về `CONFIRMED`, thông báo Operator (BR-08).
-- **BE4:**
-  - Xây dựng module `units`: Quản lý danh bạ lực lượng, cập nhật trạng thái `AVAILABLE`/`OFFLINE` (FR-UNIT-04), cập nhật vị trí thủ công.
-  - Thuật toán gợi ý điều phối `GET /api/v1/units/suggestions`: Lọc đơn vị `AVAILABLE`, ưu tiên theo thứ tự chuyên môn trong `suggested_unit_types` (ví dụ `FIRE` ưu tiên `FIRE_FIGHTING` trước các đội hỗ trợ), rồi tính khoảng cách Haversine và sắp xếp tăng dần (FR-DISP-01, BR-11, BR-15).
-  - Xây dựng module `dispatch`: Các endpoint xử lý lệnh điều phối thủ công theo ma trận quyền (`POST /dispatches` cho phép Operator/Commander chọn bất kỳ đơn vị `AVAILABLE` nào mà không ép cứng đúng loại gợi ý, cùng các bước `accept`, `decline`, `en-route`, `on-scene`, `done`, `cancel`).
-  - Xây dựng module `realtime`:
-    - Cấu hình `RealtimeGateway` (Socket.IO): Middleware xác thực JWT khi kết nối, phân phòng tự động (`user:{id}`, `role:{ROLE}`, `unit:{id}`).
-    - Viết `RealtimeListener`: Lắng nghe sự kiện nội bộ `EventEmitter2` phát ra sau khi transaction commit, định tuyến sự kiện Socket đến đúng danh sách phòng (Room-based).
+- Có đầy đủ enum chuẩn: `UserRole`, `AlertSource`, `AlertStatus`, `IncidentPriority`, `IncidentStatus`, `DispatchStatus`, `UnitType`, `UnitStatus`, `NotificationType`, `LogAction`.
+- Có `TransitionRule` + hàm `findTransition()` dùng chung cho máy trạng thái và các lỗi nghiệp vụ chuẩn (`InvalidTransitionError`, `ReasonRequiredError`, `UnitNotAvailableError`, `ForbiddenScopeError`, `ConcurrentModificationError`, ...).
+- Có `geo.util.ts` (Haversine tính khoảng cách theo mét & bounding box) và `code-generator.util.ts` (`INC-YYYYMMDD-NNNN`).
 
-#### 2. Nhiệm vụ Frontend:
-
-- **FE2 (Realtime & Operations):**
-  - Hoàn thiện `SocketProvider`: Kết nối socket thực tế, gắn access token, bắt các sự kiện (`alert.created`, `incident.updated`, `dispatch.assigned`, `unit.updated`).
-  - Tích hợp cơ chế tự động làm mới TanStack Query: Debounce 300ms, tự động đồng bộ khi Reconnect (FR-RT-03).
-  - Xây dựng màn hình "Việc của tôi" cho Responder (`/my-tasks` và `/my-tasks/[id]`):
-    - Danh sách lệnh điều phối giao cho đơn vị mình.
-    - Các nút cập nhật tiến độ to, rõ ràng: `NHẬN LỆNH`, `ĐANG DI CHUYỂN`, `ĐÃ ĐẾN HIỆN TRƯỜNG`, `HOÀN THÀNH` (kèm upload ảnh kết quả).
-    - Nút `TỪ CHỐI` kèm popup bắt buộc nhập lý do.
-- **FE1:**
-  - Xây dựng màn hình Chi tiết Sự cố (`/incidents/[id]`):
-    - Khối thông tin chi tiết, tọa độ bản đồ mini, danh sách lực lượng đang tham gia.
-    - Modal Điều phối Lực lượng (Thủ công): Hiển thị nhóm **"Đề xuất phù hợp nhất"** (ví dụ sự cố cháy ưu tiên Xe PCCC gần nhất kèm khoảng cách tính theo mét) và tùy chọn xem **"Tất cả lực lượng sẵn sàng (`AVAILABLE`)"** để Operator chủ động chọn đội (kể cả khi đội chuyên môn đều bận) và nhập chỉ dẫn tác chiến.
-    - Khối Timeline (dòng thời gian) hiển thị nhật ký bất biến lấy từ `/incidents/:id/logs`.
-    - Render các nút hành động theo mảng `incident.allowedActions` từ Backend (Đóng sự cố, Hủy sự cố, Đổi mức ưu tiên).
-
-#### 3. Tiêu chí Nghiệm thu Tuần 3 (Milestone 3):
-
-- [x] Operator chọn sự cố `CONFIRMED` -> Thấy danh sách lực lượng được xếp hạng theo cự ly gần nhất.
-- [x] Operator bấm giao lệnh -> Màn hình Responder của đội đó nhận thông báo chuông và lệnh mới tức thì qua Socket.IO (không cần F5 trang).
-- [x] Responder cập nhật `ĐÃ ĐẾN` -> Màn hình Operator thấy sự cố tự động đổi sang `IN_PROGRESS` trong vòng dưới 1 giây.
-- [x] Responder bấm hoàn tất -> Sự cố tự đổi thành `RESOLVED`. Operator nhập kết quả và đóng sự cố (`CLOSED`).
+**Tech note:** `src/common/enums/`, `src/common/errors/`, `src/common/state-machine/`, `src/common/events/domain-events.ts`, `src/common/utils/`. Unit test bắt buộc 100% cho `geo.util.ts` và `findTransition()`.
 
 ---
 
-### TUẦN 4: Quản lý SLA, Dashboard Giám sát, Kịch bản Giả lập & Hoàn thiện Demo
+### S0.4 — [FE] Hạ tầng API Client, TanStack Query, Zustand & Types (P0, Enabler)
 
-> **Mục tiêu tuần 4:** Đóng gói toàn bộ các tính năng còn lại (Giám sát SLA, Dashboard phân tích, Thông báo), xây dựng kịch bản giả lập demo hàng loạt, kiểm thử E2E và tối ưu hóa hệ thống.
+**Story:** _Là_ dev frontend, _tôi cần_ `api-client` tự động gắn token/refresh, `QueryProvider`, `AuthProvider` và bộ `types/` đồng bộ API contract, _để_ ghép các màn hình Figma với Backend thật.
 
-#### 1. Nhiệm vụ Backend:
+**AC:**
 
-- **BE4:**
-  - Xây dựng module `sla`: Tác vụ nền `@Cron('*/30 * * * * *')` quét kiểm tra các cảnh báo và sự cố quá hạn cam kết theo bảng SLA cấu hình. Phát sự kiện `sla.breached` đến Operator/Commander.
-  - Xây dựng module `statistics`: Các endpoint thống kê cho Dashboard (`/statistics/overview`, `/statistics/incidents-by-type`, `/statistics/response-times`). Tính toán chính xác thời gian phản hồi trung bình qua các mốc thời gian.
-  - Xây dựng script giả lập cảnh báo `scripts/simulate-alerts.ts`: Tự động gọi API `POST /api/v1/alerts/automated` phát sinh cảnh báo ngẫu nhiên theo chu kỳ để phục vụ demo tải.
-- **BE2:**
-  - Xây dựng module `notifications`: Lưu thông báo cá nhân vào bảng `notifications` trước khi đẩy Socket (FR-NOTI-01). Endpoint đọc thông báo, đánh dấu đã đọc (`/notifications`).
-- **BE1 (Lead) & BE3:**
-  - Viết bộ kiểm thử E2E (`apps/backend/test/`): Kiểm tra kịch bản luồng vàng xuyên suốt từ cảnh báo đến đóng sự cố.
-  - Kiểm tra tính toàn vẹn của cơ sở dữ liệu: Xác minh soft-delete hoạt động đúng, không có rò rỉ dữ liệu nhạy cảm (SĐT) qua API.
-  - Tối ưu hóa truy vấn TypeORM, kiểm tra lại toàn bộ Index trên PostgreSQL.
+- `services/api-client.ts` tự gắn `Authorization: Bearer <accessToken>` và hỗ trợ refresh token khi nhận `401` (có khóa tránh gọi refresh song song).
+- `providers/QueryProvider.tsx` và `lib/query-keys.ts` quản lý cache tập trung.
+- `src/types/` phản ánh đúng response format `{ success, statusCode, data, meta?, timestamp, requestId }` và enum từ Backend.
 
-#### 2. Nhiệm vụ Frontend:
+**Error paths:**
+| Tình huống | Hành vi mong đợi |
+|---|---|
+| Refresh token thất bại hoặc hết hạn | Xóa phiên ở client, điều hướng về `/login` |
+| Backend trả lỗi theo format chuẩn | Parse được `statusCode`, `error`, `message` để hiển thị Toast/Form error |
 
-- **FE2:**
-  - Xây dựng Dashboard Giám sát Điều hành cho Commander & Operator (`/dashboard`):
-    - Các thẻ KPI (Tổng sự cố đang mở, Cảnh báo chờ xử lý, Lực lượng sẵn sàng, Ca khẩn cấp).
-    - Biểu đồ thống kê sự cố theo danh mục loại và biểu đồ thời gian phản hồi trung bình (dùng `recharts` hoặc `chart.js`).
-    - Bảng danh sách các sự cố cần chú ý đặc biệt (sự cố mức độ `CRITICAL`, sự cố quá hạn SLA).
-  - Tích hợp hiệu ứng âm thanh / Banner cảnh báo đỏ khi nhận được sự kiện `sla.breached` hoặc cảnh báo `CRITICAL`.
-- **FE1:**
-  - Xây dựng Trung tâm Thông báo (`/notifications` và Popover chuông thông báo trên Header).
-  - Hoàn thiện trang Quản trị Admin: Giao diện quản lý người dùng (`/admin/users`) và danh mục loại sự cố (`/admin/incident-types`).
-  - Rà soát toàn bộ giao diện: Tinh chỉnh Responsive trên trình duyệt điện thoại (chế độ Mobile view) cho màn hình Reporter và Responder.
-
-#### 3. Tiêu chí Nghiệm thu Tuần 4 (Milestone 4 - MVP Ready):
-
-- [x] Chạy script giả lập bắn 20 cảnh báo liên tục -> Hệ thống tiếp nhận ổn định, Socket.IO cập nhật danh sách và bản đồ mượt mà không nghẽn.
-- [x] Quá thời gian quy định -> Hệ thống hiển thị cảnh báo vi phạm SLA chuẩn xác.
-- [x] Dashboard hiển thị biểu đồ và chỉ số thời gian phản hồi thực tế.
-- [x] Trình diễn trơn tru kịch bản nghiệm thu luồng vàng liên tục giữa 3 tab trình duyệt đại diện 3 vai trò (Reporter - Operator - Responder) mà không phải tải lại trang.
+**Tech note:** `src/services/api-client.ts`, `src/providers/QueryProvider.tsx`, `src/providers/AuthProvider.tsx`, `src/lib/query-keys.ts`, `src/stores/`.
 
 ---
 
-## 4. Bảng Ma trận Đồng bộ & Giao tiếp Giữa 2 Team (Sync Matrix)
+## E1 — Xác thực, Phiên làm việc & Phân quyền (Auth & RBAC)
 
-| Mốc thời gian   | Nội dung đồng bộ giữa Backend và Frontend                                         | Sản phẩm bàn giao                                       |
-| --------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| **Cuối Tuần 1** | Chốt kết nối Auth, kiểm tra token refresh và cấu trúc layout theo vai trò.        | Swagger hoạt động; Đăng nhập FE kết nối BE thực tế.     |
-| **Giữa Tuần 2** | Thống nhất dữ liệu trả về của Form Báo cáo, ảnh upload và dữ liệu tọa độ bản đồ.  | Endpoint `/alerts` và `/uploads` thông suốt với FE.     |
-| **Cuối Tuần 2** | Kiểm thử luồng Duyệt cảnh báo -> Tạo sự cố -> Hiển thị trên bản đồ số.            | Khớp toàn bộ schema của `incidents`.                    |
-| **Giữa Tuần 3** | Thống nhất danh sách sự kiện Socket.IO (`payload` tối giản) và thứ tự phòng nhận. | Socket.IO Gateway kết nối ổn định với `SocketProvider`. |
-| **Cuối Tuần 3** | Chạy thử nghiệm toàn bộ luồng điều phối tác chiến hiện trường (Golden Flow).      | Responder nhận lệnh và cập nhật tiến độ thông suốt.     |
-| **Giữa Tuần 4** | Kiểm thử tải với script bắn cảnh báo tự động; kiểm tra vi phạm SLA.               | Tinh chỉnh debounce cache TanStack Query.               |
-| **Cuối Tuần 4** | Buổi diễn tập Demo toàn hệ thống (Dry-run).                                       | Hệ thống hoàn thiện 100%, sẵn sàng báo cáo đề tài.      |
+> **Business requirement:** Chỉ cấp quyền truy cập đúng vai trò và phạm vi dữ liệu; đăng ký công khai chỉ tạo tài khoản `REPORTER`; mọi kiểm tra bảo mật thực hiện ở Backend (`FR-AUTH-01` → `FR-AUTH-05`).
+
+### S1.1 — [FE+BE] Đăng ký tài khoản công khai (`REPORTER`) (P0)
+
+**Story:** _Là_ cư dân/nhân viên, _tôi muốn_ tự đăng ký tài khoản, _để_ gửi và theo dõi báo cáo sự cố của mình.
+
+**AC:**
+
+- Given form hợp lệ (email, họ tên, mật khẩu ≥ 8 ký tự, SĐT tùy chọn), When `POST /api/v1/auth/register`, Then tạo user với `role = REPORTER`, `isActive = true`, băm mật khẩu bằng `bcrypt` (salt rounds = 10) và không trả `passwordHash`.
+- Given client gửi kèm field `role: 'ADMIN'`, When gửi request, Then `ValidationPipe` (`forbidNonWhitelisted`) từ chối `400` hoặc server bỏ qua và luôn ép `REPORTER`.
+
+**Happy path:**
+1. Nhập thông tin đăng ký trên `/register`.
+2. Backend kiểm tra trùng email, băm mật khẩu, lưu vào `users`.
+3. Trả `201 Created`, Frontend thông báo thành công và chuyển về `/login`.
+
+**Error paths:**
+| Tình huống | Hành vi mong đợi |
+|---|---|
+| Email đã tồn tại | Trả `409` / thông báo email đã được sử dụng |
+| Mật khẩu < 8 ký tự hoặc email sai định dạng | Chặn ở Zod form + DTO (`400 VALIDATION_FAILED`) |
+
+**Tech note:** `POST /api/v1/auth/register` (`@Public()`) · bảng `users` · `FR-AUTH-04`.
 
 ---
 
-## 5. Quản trị Rủi ro & Phương án Dự phòng (Risk Management)
+### S1.2 — [FE+BE] Đăng nhập hệ thống (JWT Access + Refresh) (P0)
 
-| Rủi ro tiềm ẩn                                               |   Mức độ   | Biện pháp ngăn chặn & Xử lý dự phòng                                                                                                          |
-| ------------------------------------------------------------ | :--------: | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Lỗi đứt kết nối WebSocket khi demo**                       |    Cao     | Frontend áp dụng cơ chế tự động Reconnect; TanStack Query tự động tải lại dữ liệu REST khi kết nối lại (NFR-06).                              |
-| **Bản đồ Leaflet lỗi render trên Next.js**                   | Trung bình | Đã quy định bắt buộc dùng dynamic import với `ssr: false` tại quy tắc `.agent/rules/20-frontend-nextjs.md`.                                   |
-| **Tranh chấp dữ liệu (Deadlock) khi nhiều người thao tác**   |    Cao     | BE1 đã áp dụng khóa bi quan theo thứ tự nghiêm ngặt `INCIDENT -> DISPATCH -> UNIT` trong Transaction.                                         |
-| **Chậm tiến độ tính năng nâng cao (SLA, Thống kê phức tạp)** |    Thấp    | Bám sát nguyên tắc MVP: Ưu tiên hoàn thành các yêu cầu **Must (M)** trước, các yêu cầu **Should (S)** và **Could (C)** làm ở nửa cuối tuần 4. |
+**Story:** _Là_ người dùng, _tôi muốn_ đăng nhập bằng email và mật khẩu, _để_ sử dụng hệ thống theo vai trò của mình.
+
+**AC:**
+
+- Given email/mật khẩu đúng và `isActive = true`, When `POST /api/v1/auth/login`, Then cấp `accessToken` (15m) + `refreshToken` (7d), lưu hash SHA-256 của refresh token vào `refresh_tokens` và trả thông tin user (không có `passwordHash`).
+- Given tài khoản bị khóa (`isActive = false`) hoặc sai mật khẩu, When đăng nhập, Then trả `401`/`403` với thông báo an toàn.
+
+**Happy path:**
+1. Nhập email + password trên `/login`.
+2. Backend đối chiếu `bcrypt.compare`, kiểm tra `isActive`.
+3. Sinh cặp token, lưu bản ghi `refresh_tokens` (`expiresAt`).
+4. Frontend lưu phiên và điều hướng về trang mặc định theo role (`/reports` cho REPORTER, `/my-tasks` cho RESPONDER, `/dashboard` hoặc `/map` cho SOC/ADMIN).
+
+**Error paths:**
+| Tình huống | Hành vi mong đợi |
+|---|---|
+| Sai email hoặc mật khẩu | Trả `401 UNAUTHORIZED` ("Email hoặc mật khẩu không đúng") |
+| Tài khoản bị vô hiệu hóa (`isActive = false`) | Trả `403` ("Tài khoản đã bị khóa") |
+
+**Tech note:** `POST /api/v1/auth/login` (`@Public()`) · bảng `refresh_tokens` · `FR-AUTH-01`.
+
+---
+
+### S1.3 — [FE+BE] Làm mới phiên (Rotation) & Đăng xuất (P0)
+
+**Story:** _Là_ người dùng đang đăng nhập, _tôi muốn_ phiên được làm mới tự động và kết thúc an toàn khi đăng xuất, _để_ vừa tiện dụng vừa bảo mật.
+
+**AC:**
+
+- Given `refreshToken` hợp lệ chưa thu hồi và chưa hết hạn, When `POST /api/v1/auth/refresh`, Then thu hồi token cũ (`revokedAt`), cấp cặp `accessToken` + `refreshToken` mới (token rotation).
+- Given người dùng bấm đăng xuất, When `POST /api/v1/auth/logout`, Then thu hồi `refreshToken` hiện tại, xóa token phía client và ngắt kết nối Socket.IO.
+
+**Error paths:**
+| Tình huống | Hành vi mong đợi |
+|---|---|
+| Refresh token đã thu hồi / hết hạn / bị tái sử dụng | Trả `401 UNAUTHORIZED`, client xóa phiên và chuyển `/login` |
+| Logout khi access token sắp hết hạn | Vẫn xóa phiên ở client sạch sẽ |
+
+**Tech note:** `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` · `FR-AUTH-02`.
+
+---
+
+### S1.4 — [BE] Nhận diện user hiện tại (`/auth/me`) & Guards RBAC/Scope (P0)
+
+**Story:** _Là_ backend, _tôi cần_ xác thực mọi endpoint mặc định bằng JWT và kiểm tra vai trò tại Controller, _để_ ngăn chặn truy cập trái phép.
+
+**AC:**
+
+- `JwtAuthGuard` áp dụng toàn cục (`APP_GUARD`), chỉ bỏ qua các route đánh dấu `@Public()`.
+- `RolesGuard` đọc metadata từ `@Roles(...)`, trả `403 FORBIDDEN_ROLE` nếu vai trò không hợp lệ.
+- `GET /api/v1/auth/me` trả đầy đủ hồ sơ user hiện tại (kèm `unitId` nếu là `RESPONDER`), không trả `passwordHash`.
+
+**Error paths:**
+| Tình huống | Mã trả về |
+|---|---|
+| Thiếu hoặc sai JWT token | `401 UNAUTHORIZED` |
+| Đúng JWT nhưng sai vai trò | `403 FORBIDDEN_ROLE` |
+| Đúng vai trò nhưng sai phạm vi sở hữu (`own` / `unit`) | `403 FORBIDDEN_SCOPE` |
+
+**Tech note:** `src/common/guards/jwt-auth.guard.ts`, `roles.guard.ts`, `api-key.guard.ts` · `src/common/decorators/` (`@Public`, `@Roles`, `@CurrentUser`) · `FR-AUTH-05`.
+
+---
+
+### S1.5 — [FE] Bảo vệ route & Navigation theo vai trò (P0)
+
+**Story:** _Là_ người dùng, _tôi muốn_ menu điều hướng và route hiển thị đúng quyền hạn của tôi, _để_ tránh truy cập nhầm trang không được phép.
+
+**AC:**
+
+- Given chưa đăng nhập, When truy cập các route trong `(dashboard)`, Then `middleware.ts` / `proxy.ts` hoặc `AuthProvider` điều hướng về `/login`.
+- Given đã đăng nhập, When render `Sidebar`, Then chỉ hiện các mục thuộc vai trò của user dựa trên `lib/permissions.ts` (chỉ phục vụ UX, bảo mật thật vẫn ở Backend).
+
+**Tech note:** `frontend/src/lib/permissions.ts`, `frontend/src/middleware.ts` (hoặc `proxy.ts` theo Next.js 16).
+
+---
+
+## E2 — Quản trị Hệ thống (Admin: Users & Incident Types)
+
+> **Business requirement:** Chỉ `ADMIN` được quản lý tài khoản nội bộ, gán vai trò, khóa tài khoản và quản trị danh mục loại sự cố (`FR-ADMIN-01`, `FR-ADMIN-02`).
+
+### S2.1 — [FE+BE] Quản lý tài khoản nội bộ (`ADMIN`) (P0)
+
+**Story:** _Là_ Admin, _tôi muốn_ tạo, xem danh sách và cập nhật thông tin tài khoản nội bộ, _để_ cấp quyền cho nhân sự vận hành SOC và các đội ứng trực.
+
+**AC:**
+
+- Given `ADMIN`, When `POST /api/v1/users` với `role = RESPONDER`, Then bắt buộc có `unitId` hợp lệ; nếu thiếu `unitId` hoặc `unitId` không tồn tại thì từ chối (`400`/`422`).
+- Given `GET /api/v1/users`, When lọc theo `role`, `isActive` hoặc tìm kiếm tên/email, Then trả danh sách phân trang, không lộ `passwordHash`.
+
+**Error paths:**
+| Tình huống | Hành vi mong đợi |
+|---|---|
+| Tạo `RESPONDER` không gắn `unitId` | Trả `400/422` yêu cầu chọn đơn vị (`FR-UNIT-05`) |
+| Email đã tồn tại | Trả `409` |
+
+**Tech note:** `GET/POST /api/v1/users`, `GET/PATCH /api/v1/users/:id` · UI `/admin/users`.
+
+---
+
+### S2.2 — [FE+BE] Phân lại vai trò & Khóa/Mở tài khoản (P0)
+
+**Story:** _Là_ Admin, _tôi muốn_ đổi vai trò hoặc khóa/mở tài khoản người dùng, _để_ kiểm soát an ninh khi nhân sự thay đổi nhiệm vụ hoặc nghỉ việc.
+
+**AC:**
+
+- Given `ADMIN` đổi vai trò (`PATCH /api/v1/users/:id/role`) hoặc khóa tài khoản (`PATCH /api/v1/users/:id/status` với `isActive: false`), When lưu thành công, Then thu hồi `refresh_tokens` đang hoạt động và phát sự kiện nội bộ để `RealtimeGateway` ngắt socket của `user:{id}`.
+- Given tài khoản bị khóa, When người dùng đó gọi API hoặc handshake Socket.IO, Then bị từ chối.
+
+**Error paths:**
+| Tình huống | Hành vi mong đợi |
+|---|---|
+| Admin tự khóa chính mình hoặc đổi role thành `RESPONDER` thiếu `unitId` | Chặn với lỗi `400/422` |
+
+**Tech note:** `PATCH /api/v1/users/:id/role`, `PATCH /api/v1/users/:id/status` · `io.in(Rooms.user(id)).disconnectSockets()`.
+
+---
+
+### S2.3 — [FE+BE] Quản trị danh mục loại sự cố (`incident-types`) (P0)
+
+**Story:** _Là_ Admin, _tôi muốn_ thêm, sửa, vô hiệu hóa loại sự cố và cấu hình `suggested_unit_types`, _để_ hệ thống phân loại và gợi ý điều phối chính xác.
+
+**AC:**
+
+- Mọi vai trò đã xác thực có thể gọi `GET /api/v1/incident-types` để lấy danh mục đang hoạt động (`isActive = true`).
+- Chỉ `ADMIN` được `POST /api/v1/incident-types`, `PATCH /api/v1/incident-types/:id`, và vô hiệu hóa (`isActive = false`, không xóa cứng).
+- Cập nhật `suggested_unit_types` giữ nguyên thứ tự ưu tiên chuyên môn (`BR-15`).
+
+**Tech note:** Bảng `incident_types` · UI `/admin/incident-types` · `FR-ADMIN-02`.
+
+---
+
+## E3 — Tải tệp & Tiếp nhận Cảnh báo (Uploads & Alerts)
+
+> **Business requirement:** Tiếp nhận cảnh báo từ 3 nguồn (`REPORTER`, `OPERATOR`, `AUTOMATED`); chống spam Reporter; hỗ trợ phát hiện trùng lặp ≤100m & ≤10 phút và chỉ cho phép Operator xác nhận/loại bỏ/gộp (`FR-ALERT-01` → `FR-ALERT-08`).
+
+### S3.1 — [FE+BE] Upload ảnh hiện trường an toàn (P0)
+
+**Story:** _Là_ người báo cáo / lực lượng ứng trực, _tôi muốn_ tải ảnh minh chứng lên hệ thống, _để_ Operator và đội hiện trường đánh giá trực quan.
+
+**AC:**
+
+- Given tối đa 5 ảnh thuộc định dạng `image/jpeg`, `image/png`, `image/webp` và mỗi file ≤ 5 MB, When `POST /api/v1/uploads` (`multipart/form-data`), Then kiểm tra cả MIME header lẫn magic numbers, đổi tên file bằng UUIDv7, lưu vào `UPLOAD_DIR` và trả danh sách URL/metadata.
+
+**Error paths:**
+| Tình huống | Hành vi mong đợi |
+|---|---|
+| File > 5 MB hoặc > 5 file | Từ chối `400 VALIDATION_FAILED` (`BR-10`) |
+| File giả mạo đuôi (magic bytes không phải ảnh) | Từ chối `400` |
+
+**Tech note:** `POST /api/v1/uploads`, phục vụ ảnh tĩnh an toàn · `NFR-02`, `50-security-rbac.md`.
+
+---
+
+### S3.2 — [FE+BE] Người báo cáo gửi cảnh báo (`REPORTER`) (P0)
+
+**Story:** _Là_ Reporter, _tôi muốn_ gửi báo cáo sự cố kèm vị trí và ảnh, _để_ trung tâm SOC tiếp nhận xử lý kịp thời.
+
+**AC:**
+
+- Given mô tả hợp lệ, tọa độ (`latitude`, `longitude`), loại đề xuất (tùy chọn) và danh sách ảnh (tùy chọn, ≤ 5), When `POST /api/v1/alerts`, Then tạo Alert với `source = REPORTER`, `status = NEW`, `reporterId = user.id`, `receivedAt = now()`.
+- Given Reporter gửi vượt ngưỡng chống spam (`FR-ALERT-08`), When gọi API, Then trả `429 RATE_LIMIT_EXCEEDED`.
+- Sau khi commit transaction, phát `alert.created` tới `role:OPERATOR`, `role:COMMANDER`.
+
+**Tech note:** `POST /api/v1/alerts` · bảng `alerts`, `alert_attachments` · UI `/reports/new` (`BR-13`).
+
+---
+
+### S3.3 — [FE+BE] Nhập cảnh báo thủ công (`OPERATOR`) & Webhook tự động (`AUTOMATED`) (P0)
+
+**Story:** _Là_ Operator hoặc hệ thống cảm biến, _tôi muốn_ đẩy cảnh báo vào hàng đợi SOC qua nhập tay hoặc webhook, _để_ không bỏ sót nguồn tin nào.
+
+**AC:**
+
+- **Thủ công (`OPERATOR`):** `POST /api/v1/alerts/manual` ghi nhận `source = OPERATOR`, hỗ trợ tùy chọn "Lưu và xác nhận ngay" (chạy `NEW → CONFIRMED` tạo Incident trong cùng 1 transaction).
+- **Tự động (`AUTOMATED`):** `POST /api/v1/alerts/automated` bảo vệ bằng `ApiKeyGuard` (`x-api-key = ALERT_API_KEY`); loại sự cố và priority từ cảm biến chỉ là đề xuất (`BR-14`), Alert luôn khởi tạo ở `NEW`.
+
+**Error paths:**
+| Tình huống | Hành vi mong đợi |
+|---|---|
+| Webhook thiếu hoặc sai `x-api-key` | Trả `401 UNAUTHORIZED` |
+
+**Tech note:** `ApiKeyGuard` · UI `/alerts/new` · `FR-ALERT-02`, `FR-ALERT-03`.
+
+---
+
+### S3.4 — [FE+BE] Hàng đợi cảnh báo `NEW` & Phát hiện trùng lặp (P0)
+
+**Story:** _Là_ Operator, _tôi muốn_ xem hàng đợi cảnh báo mới và được gợi ý các cảnh báo/sự cố trùng lân cận, _để_ ưu tiên xử lý nhanh và tránh tạo trùng sự cố.
+
+**AC:**
+
+- `GET /api/v1/alerts` trả danh sách Alert `NEW` (hoặc lọc theo `status`), sắp xếp theo mức ưu tiên và `receivedAt` (hiển thị thời gian chờ SLA).
+- `GET /api/v1/alerts/:id/check-duplicate` lọc các Alert/Incident mở trong bán kính ≤ 100m (bounding box + Haversine) và lệch thời gian ≤ 10 phút (`FR-ALERT-07`). Chỉ **gợi ý**, không tự động gộp (`BR-11`).
+
+**Tech note:** Partial index `IDX_alerts_new_location` · `geo.util.ts` · UI `/alerts`.
+
+---
+
+### S3.5 — [FE+BE] Xử lý cảnh báo: Xác nhận, Loại bỏ, Gộp (P0)
+
+**Story:** _Là_ Operator, _tôi muốn_ xác nhận cảnh báo thành sự cố, loại bỏ cảnh báo giả hoặc gộp vào sự cố đang mở, _để_ chuyển giao sang quy trình điều phối.
+
+**AC:**
+
+- **Xác nhận (`POST /api/v1/alerts/:id/confirm`, `TR-AL-01`):** Yêu cầu đủ `incidentTypeId`, `priority`, tọa độ; trong **1 transaction**, chuyển Alert `NEW → CONFIRMED`, tạo mới `Incident` ở trạng thái **`CONFIRMED`** với mã `INC-YYYYMMDD-NNNN`, gán `alert.incidentId`, ghi `incident_logs`. Sau commit phát `alert.resolved`, `incident.created`.
+- **Loại bỏ (`POST /api/v1/alerts/:id/dismiss`, `TR-AL-02`):** Bắt buộc có `reason` (`BR-02`, thiếu trả `422 REASON_REQUIRED`); chuyển `NEW → DISMISSED`, lưu `handledAt`, `dismissReason`; phát `alert.resolved` (kèm phòng `user:{reporterId}` để Reporter biết kết quả).
+- **Gộp (`POST /api/v1/alerts/:id/merge`, `TR-AL-03`):** Chọn `targetIncidentId` đang mở (`NEW`, `CONFIRMED`, `DISPATCHED`, `IN_PROGRESS`); chuyển `NEW → MERGED`, gán `alert.incidentId`, ghi `incident_logs` trên sự cố đích; phát `alert.resolved`, `incident.updated`.
+
+**Error paths:**
+| Tình huống | Hành vi mong đợi |
+|---|---|
+| Thao tác trên Alert không còn ở `NEW` | Trả `409 INVALID_TRANSITION` |
+| Xác nhận thiếu loại hoặc mức ưu tiên | Trả `422 MISSING_CLASSIFICATION` |
+| Loại bỏ thiếu lý do | Trả `422 REASON_REQUIRED` |
+
+**Tech note:** `alerts/alert-transitions.ts` · `incidents.service.ts` · `incident-logs.service.ts`.
+
+---
+
+## E4 — Quản lý Sự cố & Nhật ký Bất biến
+
+> **Business requirement:** Toàn bộ vòng đời sự cố do Backend kiểm soát qua máy trạng thái và `allowedActions`; mọi thay đổi được lưu vết bất biến vào `incident_logs`; bảo vệ SĐT người báo cáo (`BR-09`).
+
+### S4.1 — [FE+BE] Tạo sự cố trực tiếp & Xác nhận `NEW → CONFIRMED` (P0)
+
+**Story:** _Là_ Operator/Commander, _tôi muốn_ tạo trực tiếp một sự cố hoặc xác nhận sự cố từ trạng thái `NEW`, _để_ xử lý các tình huống phát sinh không qua hàng đợi cảnh báo.
+
+**AC:**
+
+- `POST /api/v1/incidents` tạo sự cố ở `NEW` (hoặc `CONFIRMED` nếu đủ thông tin theo quy định) với mã duy nhất `INC-YYYYMMDD-NNNN` (`BR-01`) và ghi log khởi tạo.
+- `POST /api/v1/incidents/:id/confirm` (`TR-IN-01`) kiểm tra đủ loại, mức ưu tiên, vị trí → chuyển `NEW → CONFIRMED`, ghi `confirmedAt` và `incident_logs`.
+
+**Tech note:** `code-generator.util.ts` · `incident-transitions.ts`.
+
+---
+
+### S4.2 — [FE+BE] Xem danh sách, Chi tiết sự cố (`allowedActions`) & Che SĐT (`BR-09`) (P0)
+
+**Story:** _Là_ người dùng có thẩm quyền, _tôi muốn_ xem danh sách và chi tiết sự cố trong phạm vi quyền của mình, _để_ nắm rõ hiện trạng và các hành động được phép thực hiện.
+
+**AC:**
+
+- **Phạm vi dữ liệu (`FR-INC-06`, `FR-AUTH-05`):**
+  - `OPERATOR`, `COMMANDER`, `ADMIN`: xem tất cả (ADMIN chỉ đọc, `allowedActions = []`).
+  - `RESPONDER`: chỉ xem sự cố đang được giao cho `user.unitId`.
+  - `REPORTER`: chỉ xem sự cố/báo cáo do mình gửi (`own`).
+- **Bảo mật dữ liệu (`BR-09`):** Trường `reporter.phone` **chỉ** trả về cho `OPERATOR` và `COMMANDER`; bị ẩn (`null`/loại bỏ) với `RESPONDER`, `ADMIN` và danh sách chung.
+- Chi tiết sự cố trả về mảng `allowedActions` tính từ trạng thái hiện tại + vai trò người gọi (`FR-INC-07`).
+
+**Tech note:** `GET /api/v1/incidents`, `GET /api/v1/incidents/:id` · UI `/incidents`, `/incidents/[id]`, `/reports`, `/reports/[id]`.
+
+---
+
+### S4.3 — [FE+BE] Cập nhật thông tin sự cố & Thay đổi mức ưu tiên (P0)
+
+**Story:** _Là_ Operator/Commander, _tôi muốn_ chỉnh sửa thông tin, vị trí hoặc nâng/hạ mức ưu tiên sự cố, _để_ hồ sơ phản ánh đúng thực tế hiện trường.
+
+**AC:**
+
+- `PATCH /api/v1/incidents/:id` cho phép sửa loại, mô tả, vị trí khi sự cố chưa kết thúc (`CLOSED`/`CANCELLED`), kiểm tra `@VersionColumn` chống ghi đè, ghi giá trị cũ/mới vào `incident_logs`.
+- `PATCH /api/v1/incidents/:id/priority` bắt buộc có `reason` (`BR-12`), ghi log thay đổi mức ưu tiên và phát `incident.updated`.
+
+**Error paths:**
+| Tình huống | Hành vi mong đợi |
+|---|---|
+| Đổi ưu tiên không nhập lý do | Trả `422 REASON_REQUIRED` |
+| Xung đột version do sửa đồng thời | Trả `409 CONCURRENT_MODIFICATION` |
+
+**Tech note:** `incidents.service.ts` · `incident_logs` (`oldValue`, `newValue`, `reason`).
+
+---
+
+### S4.4 — [FE+BE] Đóng, Hủy và Mở lại sự cố (P0)
+
+**Story:** _Là_ Operator/Commander, _tôi muốn_ đóng sự cố đã xử lý xong, hủy sự cố không còn hợp lệ hoặc mở lại sự cố nếu phát sinh lại, _để_ quản lý vòng đời sự cố khép kín.
+
+**AC:**
+
+- **Đóng (`POST /api/v1/incidents/:id/close`, `TR-IN-07`):** `OPERATOR`/`COMMANDER`; chỉ từ `RESOLVED → CLOSED`; bắt buộc `resolutionNote` (`422 RESOLUTION_REQUIRED`); ghi `closedAt`, thông báo người báo cáo.
+- **Hủy (`POST /api/v1/incidents/:id/cancel`, `TR-IN-08`):** `OPERATOR`/`COMMANDER`; chỉ trước `RESOLVED`; bắt buộc `reason`; trong **1 transaction** (lock `INCIDENT → DISPATCH → UNIT`), thu hồi toàn bộ lệnh active (`CANCELLED`), giải phóng các `Unit` về `AVAILABLE`, ghi `cancelledAt` và `incident_logs`. Sau commit phát `incident.updated`, `dispatch.updated`, `unit.updated`.
+- **Mở lại (`POST /api/v1/incidents/:id/reopen`, `TR-IN-09`):** Chỉ **`COMMANDER`**; từ `RESOLVED`/`CLOSED → CONFIRMED`; bắt buộc `reason`; xóa `resolvedAt`/`closedAt`, giữ nguyên lịch sử lệnh cũ, không reset đồng hồ SLA; ghi log và phát `incident.updated`.
+
+**Tech note:** `incident-transitions.ts` · `dispatch.service.ts` (khi hủy sự cố có lệnh active).
+
+---
+
+### S4.5 — [FE+BE] Nhật ký bất biến (`incident-logs`) & Timeline (P0)
+
+**Story:** _Là_ người dùng vận hành, _tôi muốn_ xem dòng thời gian mọi biến động của sự cố, _để_ truy vết trách nhiệm và phục vụ hậu kiểm.
+
+**AC:**
+
+- Mọi thay đổi trạng thái/thông tin sự cố và lệnh điều phối đều gọi `IncidentLogsService.record(...)` trong cùng transaction.
+- `incident_logs` chỉ có `INSERT`, không có `updated_at`/`deleted_at` và không có endpoint sửa/xóa (`FR-LOG-02`).
+- `GET /api/v1/incidents/:id/logs` trả timeline theo thời gian cho `OPERATOR`, `COMMANDER`, `ADMIN` và `RESPONDER` (nếu thuộc sự cố được giao); không mở timeline nội bộ cho `REPORTER` (`BR-09`).
+
+**Tech note:** `modules/incident-logs/` · UI Timeline trên `/incidents/[id]`.
+
+---
+
+## E5 — Quản lý Lực lượng & Gợi ý Điều phối (Units)
+
+> **Business requirement:** Quản lý danh bạ 4 nhóm lực lượng (`SECURITY`, `FIRE_FIGHTING`, `MEDICAL`, `TECHNICAL`); lực lượng chỉ `OFFLINE` khi không có lệnh hoạt động; gợi ý điều phối ưu tiên chuyên môn trước, cự ly Haversine sau (`BR-07`, `BR-15`).
+
+### S5.1 — [FE+BE] Quản lý danh bạ lực lượng (`units`) (P0)
+
+**Story:** _Là_ Admin/Operator, _tôi muốn_ xem và quản trị danh sách các đội lực lượng, _để_ nắm rõ năng lực ứng trực hiện có.
+
+**AC:**
+
+- `GET /api/v1/units` trả danh sách lực lượng kèm trạng thái (`AVAILABLE`, `BUSY`, `OFFLINE`), tọa độ hiện tại và bộ lọc cho `OPERATOR`, `COMMANDER`, `ADMIN`.
+- `POST /api/v1/units` và `PATCH /api/v1/units/:id` (`ADMIN`, `OPERATOR`) tạo/sửa thông tin danh bạ; không cho phép đặt tay trạng thái `BUSY` (`BR-07`).
+
+**Tech note:** Bảng `units` · UI `/units`.
+
+---
+
+### S5.2 — [FE+BE] Cập nhật ca trực (`AVAILABLE ↔ OFFLINE`) & Vị trí lực lượng (P0)
+
+**Story:** _Là_ Responder hoặc điều phối viên, _tôi muốn_ bật/tắt ca trực và cập nhật tọa độ hiện tại của đội mình, _để_ hệ thống điều phối chính xác.
+
+**AC:**
+
+- `PATCH /api/v1/units/:id/status`: cho phép `AVAILABLE ↔ OFFLINE` (`RESPONDER` đúng `unitId` của mình, hoặc `OPERATOR`/`COMMANDER`/`ADMIN`). Nếu đơn vị đang `BUSY` (còn lệnh hoạt động), chặn ngay với `409 UNIT_HAS_ACTIVE_DISPATCH`.
+- `PATCH /api/v1/units/:id/location`: cập nhật tọa độ thủ công (`latitude`, `longitude`) độc lập với trạng thái ca trực (`FR-UNIT-03`).
+- Sau commit, phát `unit.updated` tới `role:OPERATOR`, `role:COMMANDER`.
+
+**Tech note:** `units/unit-transitions.ts` · kiểm tra scope `unitId` với `RESPONDER`.
+
+---
+
+### S5.3 — [FE+BE] Thuật toán gợi ý lực lượng điều phối (P0)
+
+**Story:** _Là_ Operator/Commander, _tôi muốn_ hệ thống gợi ý danh sách các đội sẵn sàng xếp hạng theo chuyên môn và khoảng cách gần nhất, _để_ ra quyết định giao lệnh nhanh chóng.
+
+**AC:**
+
+- `GET /api/v1/units/suggestions?incidentId=...` chỉ lấy các đơn vị `status = AVAILABLE`.
+- Sắp xếp theo: (1) Thứ tự ưu tiên chuyên môn trong `incidentType.suggestedUnitTypes` (nhóm phù hợp nhất lên đầu, các đội khác xếp sau), (2) Khoảng cách Haversine (mét) từ vị trí `Unit` đến vị trí `Incident` tăng dần (`FR-DISP-01`, `BR-11`, `BR-15`).
+- Trả kèm khoảng cách tính bằng mét và nhãn nhóm gợi ý ("Phù hợp nhất" / "Đơn vị sẵn sàng khác").
+
+**Tech note:** `geo.util.ts` (`haversineDistanceMeters`) · tích hợp vào `DispatchDialog` trên FE.
+
+---
+
+## E6 — Động cơ Điều phối Hiện trường (Dispatch Engine)
+
+> **Business requirement:** Xương sống tác chiến của SafeOps: giao lệnh thủ công cho đơn vị `AVAILABLE`; chống deadlock bằng thứ tự khóa `INCIDENT → DISPATCH → UNIT`; tự động suy diễn trạng thái sự cố qua hàm thuần `deriveIncidentStatus` (`BR-05`, `BR-06`, `BR-07`, `BR-08`).
+
+### S6.1 — [FE+BE] Giao lệnh điều phối thủ công (`POST /api/v1/dispatches`) (P0)
+
+**Story:** _Là_ Operator/Commander, _tôi muốn_ giao lệnh điều phối cho một hoặc nhiều đơn vị sẵn sàng (kể cả ngoài gợi ý chuyên môn), _để_ xử lý sự cố kịp thời.
+
+**AC:**
+
+- Sự cố phải ở trạng thái cho phép giao lệnh (`CONFIRMED`, `DISPATCHED`, `IN_PROGRESS`), nếu không trả `409 INCIDENT_NOT_DISPATCHABLE`.
+- Thực thi trong **1 transaction** với khóa bi quan theo đúng thứ tự **`INCIDENT → DISPATCH → UNIT`** (`pessimistic_write`) và kiểm tra `@VersionColumn`.
+- Đơn vị được chọn phải ở `AVAILABLE`; nếu đang `BUSY` hoặc `OFFLINE` thì rollback và trả `409 UNIT_NOT_AVAILABLE` (`BR-07`).
+- Tạo `Dispatch` ở `ASSIGNED`, chuyển `Unit` sang `BUSY` (`TR-UN-01`), suy diễn lại `Incident` (`CONFIRMED → DISPATCHED` nếu là lệnh đầu), ghi `incident_logs`.
+- Sau commit phát `dispatch.assigned` (tới `unit:{unitId}`), `dispatch.updated`, `unit.updated`, `incident.updated`.
+
+**Tech note:** `modules/dispatch/dispatch.service.ts` · `derive-incident-status.ts` · UI `DispatchDialog` tại `/incidents/[id]`.
+
+---
+
+### S6.2 — [FE+BE] Thu hồi lệnh điều phối (`CANCELLED`) (P0)
+
+**Story:** _Là_ Operator/Commander, _tôi muốn_ thu hồi một lệnh đang hoạt động kèm lý do, _để_ điều chuyển lực lượng khác khi cần.
+
+**AC:**
+
+- `POST /api/v1/dispatches/:id/cancel` chỉ áp dụng cho lệnh đang hoạt động (`ASSIGNED`, `ACCEPTED`, `EN_ROUTE`, `ON_SCENE`), bắt buộc `reason` (`422 REASON_REQUIRED`).
+- Trong 1 transaction (`INCIDENT → DISPATCH → UNIT`): đặt `Dispatch` thành `CANCELLED`, giải phóng `Unit` về `AVAILABLE` nếu hết lệnh hoạt động (`TR-UN-02`), chạy `deriveIncidentStatus` để cập nhật lại `Incident` (ví dụ `IN_PROGRESS → DISPATCHED` hoặc `→ CONFIRMED`), ghi `incident_logs`.
+- Sau commit phát `dispatch.updated`, `unit.updated`, `incident.updated`.
+
+**Tech note:** `dispatch-transitions.ts` · `derive-incident-status.ts`.
+
+---
+
+### S6.3 — [FE+BE] Danh sách "Việc của tôi" & Chấp nhận/Từ chối lệnh (`RESPONDER`) (P0)
+
+**Story:** _Là_ Responder, _tôi muốn_ xem các lệnh giao cho đội mình và bấm Chấp nhận hoặc Từ chối (có lý do), _để_ xác nhận nhận nhiệm vụ hoặc báo lại nếu không thể thực hiện.
+
+**AC:**
+
+- `GET /api/v1/dispatches/my-tasks`: chỉ trả các lệnh có `dispatch.unitId === user.unitId`.
+- **Chấp nhận (`POST /api/v1/dispatches/:id/accept`):** Kiểm tra scope `unitId`, chuyển `ASSIGNED → ACCEPTED`, ghi `acceptedAt` và `incident_logs`.
+- **Từ chối (`POST /api/v1/dispatches/:id/decline`):** Bắt buộc `reason` (`422 REASON_REQUIRED`); trong 1 transaction chuyển `ASSIGNED → DECLINED`, trả `Unit` về `AVAILABLE`, suy diễn lại `Incident` (về `CONFIRMED` nếu không còn lệnh hoạt động, **không tự động giao lại** theo `BR-08`), ghi log và tạo thông báo cho Operator.
+
+**Error paths:**
+| Tình huống | Hành vi mong đợi |
+|---|---|
+| Responder của Đội B thao tác lên lệnh của Đội A | Trả `403 FORBIDDEN_SCOPE` |
+| Từ chối không nhập lý do | Trả `422 REASON_REQUIRED` |
+
+**Tech note:** UI `/my-tasks` và `/my-tasks/[id]`.
+
+---
+
+### S6.4 — [FE+BE] Cập nhật tiến độ hiện trường & Suy diễn trạng thái Sự cố (P0)
+
+**Story:** _Là_ Responder, _tôi muốn_ cập nhật tiến độ `Đang đến → Đã đến → Hoàn thành` kèm ghi chú/ảnh kết quả, _để_ SOC theo dõi trực tiếp và hệ thống tự động cập nhật trạng thái sự cố.
+
+**AC:**
+
+- **Đang đến (`POST /api/v1/dispatches/:id/en-route`):** `ACCEPTED → EN_ROUTE`, ghi `enRouteAt`.
+- **Đã đến (`POST /api/v1/dispatches/:id/on-scene`):** `EN_ROUTE → ON_SCENE`, ghi `onSceneAt` (và `firstOnSceneAt` của Incident nếu là lần đầu); `deriveIncidentStatus` tự động chuyển Incident sang **`IN_PROGRESS`** (`BR-05`).
+- **Hoàn thành (`POST /api/v1/dispatches/:id/done`):** `ON_SCENE → DONE`, lưu `resultNote` + tối đa 5 ảnh vào `dispatch_attachments` (`BR-10`), giải phóng `Unit` về `AVAILABLE`; nếu không còn lệnh hoạt động nào khác và có ít nhất 1 lệnh `DONE`, `deriveIncidentStatus` tự chuyển Incident sang **`RESOLVED`** (không tự chuyển `CLOSED`, `BR-05`).
+- Toàn bộ trường hợp của `deriveIncidentStatus` và `dispatch-transitions` phải có Unit Test 100% pass.
+
+**Tech note:** `src/modules/incidents/derive-incident-status.ts` · bảng `dispatch_attachments` · `60-git-testing.md`.
+
+---
+
+## E7 — Bản đồ Số & Đồng bộ Thời gian thực (Leaflet Map & Socket.IO)
+
+> **Business requirement:** Mọi cập nhật trạng thái phát sinh sau commit phải đồng bộ tức thì tới đúng phòng (Room) mà không làm lộ dữ liệu nhạy cảm (`BR-09`, `NFR-06`).
+
+### S7.1 — [BE] Socket.IO Gateway, JWT Handshake & Room Routing (P0)
+
+**Story:** _Là_ backend, _tôi cần_ cổng WebSocket xác thực JWT và tự động phân phòng theo user/role/unit, _để_ truyền phát sự kiện đúng đối tượng.
+
+**AC:**
+
+- Client kết nối qua `auth: { token }`; Gateway xác thực JWT lúc handshake, từ chối `UNAUTHORIZED` nếu sai/hết hạn hoặc user bị khóa.
+- Kết nối thành công tự join vào `user:{userId}`, `role:{ROLE}`, và `unit:{unitId}` (nếu `RESPONDER`) thông qua helper `Rooms.*`.
+- Tự động ngắt kết nối khi JWT hết hạn (`exp`) hoặc khi nhận tín hiệu khóa/đổi role tài khoản từ Admin.
+
+**Tech note:** `src/modules/realtime/realtime.gateway.ts`, `rooms.ts` · `docs/02-architecture/realtime-events.md`.
+
+---
+
+### S7.2 — [BE] Domain Events & `RealtimeListener` (Post-Commit) (P0)
+
+**Story:** _Là_ backend, _tôi cần_ tách biệt module nghiệp vụ khỏi Socket.IO thông qua `EventEmitter2`, _để_ không có phụ thuộc vòng và đảm bảo chỉ phát sự kiện sau khi transaction commit.
+
+**AC:**
+
+- Các service nghiệp vụ chỉ gọi `eventEmitter.emit(...)` **sau khi** `queryRunner.commitTransaction()` thành công.
+- `RealtimeListener` lắng nghe toàn bộ 9 sự kiện chuẩn (`alert.created`, `alert.resolved`, `incident.created`, `incident.updated`, `dispatch.assigned`, `dispatch.updated`, `unit.updated`, `sla.breached`, `notification.created`) và định tuyến payload tối giản (kèm `eventId`, `occurredAt`, không chứa SĐT/mô tả dài/ảnh) đến đúng phòng bằng `.to(...).emit(...)`.
+
+**Tech note:** `src/modules/realtime/realtime.listener.ts`, `events/socket-events.ts`.
+
+---
+
+### S7.3 — [FE] `SocketProvider`, Dedupe, Debounce & ConnectionBadge (P0)
+
+**Story:** _Là_ người dùng web, _tôi muốn_ giao diện tự động làm mới dữ liệu khi có biến động và hiển thị rõ trạng thái kết nối, _để_ không cần F5 trang.
+
+**AC:**
+
+- `providers/SocketProvider.tsx` kết nối với access token hiện tại; cập nhật trạng thái lên `ConnectionBadge` & `ConnectionBanner` (Xanh: Đã kết nối / Vàng: Đang kết nối lại / Đỏ: Mất kết nối).
+- Khử trùng lặp bằng Set 50 `eventId` gần nhất; gộp tần suất `invalidateQueries` trong ~300ms khi nhận hàng loạt sự kiện.
+- Khi socket `connect` lại sau khi mất mạng, tự động gọi `queryClient.invalidateQueries()` để đồng bộ lại toàn bộ dữ liệu từ REST (`NFR-06`).
+
+**Tech note:** `src/providers/SocketProvider.tsx`, `src/lib/realtime/event-handlers.ts`, `src/lib/realtime/notify.ts`.
+
+---
+
+### S7.4 — [FE] Bản đồ Leaflet Trực tuyến (Operator / Reporter) (P0)
+
+**Story:** _Là_ Operator/Commander (và Reporter khi gửi báo cáo), _tôi muốn_ quan sát sự cố, lực lượng trên bản đồ số Leaflet và lọc theo lớp/mức độ, _để_ điều phối trực quan theo vị trí thực tế.
+
+**AC:**
+
+- Import Leaflet bằng `next/dynamic` với `ssr: false`; tâm mặc định TP.HCM `[10.7625, 106.6600]`.
+- Trên `/map`: hiển thị marker sự cố (theo màu ưu tiên) và lực lượng (theo trạng thái) từ dữ liệu API thật theo đúng phạm vi vai trò (`FR-MAP-01` → `FR-MAP-05`); bấm marker mở popup tóm tắt và link sang `/incidents/[id]`.
+- Trên `/reports/new`: cho phép Reporter bấm chọn vị trí trên bản đồ hoặc lấy GPS trình duyệt (`FR-MAP-04`).
+
+**Tech note:** `src/features/map/` (`LeafletCanvas.tsx`, `OperatorMapScreen.tsx`), `src/features/reports/components/CampusMap.tsx`.
+
+---
+
+## E8 — Thông báo Cá nhân & Giám sát SLA
+
+> **Business requirement:** Lưu trữ thông báo cá nhân vào DB trước khi đẩy realtime để người dùng offline vẫn xem lại được; quét định kỳ vi phạm SLA mỗi 30 giây (`FR-NOTI-01..03`, `FR-INC-10`, `FR-SLA-01..02`).
+
+### S8.1 — [BE] Lưu & Phát thông báo cá nhân (`NotificationsListener`) (P1)
+
+**Story:** _Là_ hệ thống, _tôi cần_ lưu thông báo vào bảng `notifications` trước khi phát `notification.created`, _để_ không mất thông báo khi người dùng ngoại tuyến.
+
+**AC:**
+
+- Lắng nghe các domain event (giao lệnh cho đội, từ chối lệnh, đóng sự cố cho Reporter, vi phạm SLA cho Operator/Commander).
+- `INSERT` vào bảng `notifications` thành công rồi mới phát `notification.created` vào phòng `user:{userId}`.
+
+**Tech note:** `src/modules/notifications/listeners/` · bảng `notifications`.
+
+---
+
+### S8.2 — [FE+BE] Xem, Đếm chưa đọc & Đánh dấu đã đọc thông báo (P1)
+
+**Story:** _Là_ người dùng, _tôi muốn_ xem danh sách thông báo của riêng tôi và đánh dấu đã đọc, _để_ nắm bắt các việc cần xử lý.
+
+**AC:**
+
+- `GET /api/v1/notifications` (phân trang), `GET /api/v1/notifications/unread-count`, `PATCH /api/v1/notifications/:id/read` (kiểm tra sở hữu `userId`), `POST /api/v1/notifications/mark-all-read`.
+- Frontend tích hợp chuông thông báo trên `Header` và trang `/notifications`.
+
+**Tech note:** `modules/notifications/` · kiểm tra scope `own` (`403 FORBIDDEN_SCOPE` nếu đánh dấu thông báo của người khác).
+
+---
+
+### S8.3 — [FE+BE] Tác vụ nền quét vi phạm SLA (`@Cron`) (P1)
+
+**Story:** _Là_ Operator/Commander, _tôi muốn_ nhận cảnh báo đỏ ngay khi cảnh báo chờ xác nhận hoặc sự cố đang xử lý vượt hạn mức SLA, _để_ can thiệp kịp thời.
+
+**AC:**
+
+- Cron job chạy mỗi `SLA_CHECK_INTERVAL_SECONDS` (mặc định 30s) quét `alerts` ở `NEW` quá hạn xác nhận và `incidents` đang mở quá hạn phản hồi/xử lý theo `sla.constants.ts`.
+- Đánh dấu mốc breach một lần (không gửi spam lặp lại, không reset SLA khi reopen); lưu notification và phát `sla.breached` + `notification.created` tới `role:OPERATOR`, `role:COMMANDER`.
+- Frontend hiển thị badge/cảnh báo vi phạm SLA trên danh sách & Dashboard.
+
+**Tech note:** `@nestjs/schedule` · `src/modules/sla/sla.constants.ts`, `sla.service.ts`.
+
+---
+
+## E9 — Dashboard Phân tích, Thống kê & Demo Tải
+
+> **Business requirement:** Cung cấp số liệu tổng quan theo vai trò (`OPERATOR` cơ bản; `COMMANDER` & `ADMIN` đầy đủ) và công cụ giả lập cảnh báo phục vụ kiểm thử tải & nghiệm thu (`FR-DASH-01..05`, `FR-ADMIN-05`).
+
+### S9.1 — [FE+BE] API & Giao diện KPI Tổng quan + Sự cố cần chú ý (P1)
+
+**Story:** _Là_ Operator/Commander/Admin, _tôi muốn_ xem nhanh các chỉ số KPI vận hành và danh sách sự cố khẩn cấp/quá SLA, _để_ nắm tình hình toàn khu vực ngay khi mở Dashboard.
+
+**AC:**
+
+- `GET /api/v1/statistics/overview` trả: số cảnh báo `NEW`, sự cố đang mở, lực lượng `AVAILABLE`, ca `CRITICAL` / quá hạn SLA.
+- `GET /api/v1/statistics/sla-breached` trả danh sách các ca vi phạm SLA.
+- Trang `/dashboard` (và `/`) kết nối API thật thay thế fixture, giữ nguyên layout & thiết kế hiện có.
+
+**Tech note:** `modules/statistics/` (chỉ đọc) · `src/features/statistics/`.
+
+---
+
+### S9.2 — [FE+BE] Thống kê theo loại, thời gian & Thời gian phản hồi (P1)
+
+**Story:** _Là_ Commander/Admin, _tôi muốn_ xem biểu đồ cơ cấu sự cố theo loại/thời gian và thời gian phản hồi trung bình, _để_ đánh giá hiệu quả vận hành SOC.
+
+**AC:**
+
+- `GET /api/v1/statistics/incidents-by-type` & `GET /api/v1/statistics/incidents-timeline` (ngày/tuần/tháng) phục vụ `OPERATOR`, `COMMANDER`, `ADMIN`.
+- `GET /api/v1/statistics/response-times` (thời gian phản hồi trung bình qua các mốc xác nhận → điều phối → có mặt → xử lý xong) & tỷ lệ vi phạm SLA/báo nhầm: chỉ cấp quyền **`COMMANDER`, `ADMIN`** (`403` với `OPERATOR` theo đúng API contract).
+
+**Tech note:** Trang `/statistics` và biểu đồ trên `/dashboard`.
+
+---
+
+### S9.3 — [BE] Script giả lập cảnh báo & Bộ kiểm thử E2E Golden Flow (P0)
+
+**Story:** _Là_ đội phát triển, _tôi cần_ script bắn cảnh báo tự động và bộ E2E test luồng vàng MVP, _để_ nghiệm thu ổn định toàn hệ thống.
+
+**AC:**
+
+- `backend/scripts/simulate-alerts.ts` (`pnpm simulate`) gửi tuần tự/ngẫu nhiên cảnh báo tới `POST /api/v1/alerts/automated` kèm `x-api-key`.
+- Bộ E2E test (`backend/test/`) kiểm thử thông suốt **Luồng Vàng MVP**:
+  `Tạo Alert -> Operator Xác nhận (tạo Incident CONFIRMED) -> Gợi ý & Giao lệnh (Unit BUSY, Incident DISPATCHED) -> Responder Chấp nhận -> Báo Đang đến -> Báo Đã đến (Incident IN_PROGRESS) -> Báo Hoàn tất (Unit AVAILABLE, Incident RESOLVED) -> Operator Đóng sự cố (Incident CLOSED)`.
+- Kiểm tra không rò rỉ SĐT Reporter (`BR-09`) và Soft Delete (`BR-03`).
+
+**Tech note:** `60-git-testing.md` · `backend/test/` · `backend/scripts/simulate-alerts.ts`.
+
+---
+
+## Non-functional requirements (NFR)
+
+| NFR                  | Yêu cầu                                                                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Bảo mật & RBAC**   | Mật khẩu băm `bcrypt` (salt 10); Refresh token lưu hash SHA-256; RBAC & Scope kiểm tra tại Backend Guards; che SĐT (`BR-09`). |
+| **Rate limiting**    | `@nestjs/throttler` toàn cục + giới hạn tần suất gửi báo cáo chống spam cho `REPORTER` (`429 RATE_LIMIT_EXCEEDED`).        |
+| **Transaction/Lock** | Mọi chuyển trạng thái chạy trong 1 transaction; khóa bi quan `INCIDENT → DISPATCH → UNIT` + `@VersionColumn` chống deadlock. |
+| **Realtime & UTC**   | Socket.IO chỉ đẩy tín hiệu tối giản sau commit; reconnect refetch REST; toàn bộ timestamp DB & API dùng UTC (`TIMESTAMPTZ`). |
+| **File Upload**      | Chỉ nhận `image/jpeg`, `image/png`, `image/webp` (kiểm tra magic bytes), tối đa 5 MB/file và tối đa 5 ảnh/lần gửi.         |
+| **Validation**       | Email chuẩn, mật khẩu tối thiểu 8 ký tự, tọa độ hợp lệ (`@IsLatitude`/`@IsLongitude`), `ValidationPipe` whitelist strict.  |
+
+---
+
+## Out of scope (giai đoạn MVP hiện tại)
+
+Các mục thuộc mức `Could` hoặc chưa được đặc tả endpoint/schema chi tiết trong `api-contract.md` và `functional-requirements-summary.md` sẽ tách thành giai đoạn sau:
+
+- Gộp hai sự cố trùng nhau (`FR-INC-08` — chưa có endpoint độc lập, không nhầm với gộp Alert ở S3.5).
+- Giao lệnh ghi đè lực lượng đang `BUSY` (`FR-DISP-10` — giữ nguyên chặn `UNIT_NOT_AVAILABLE` trong MVP).
+- Admin đặt lại mật khẩu cho người dùng (`UC50B` — chưa có endpoint trong API contract).
+- Cấu hình ngưỡng SLA động trên giao diện Admin (`FR-ADMIN-03` / `UC53` — MVP dùng hằng số `sla.constants.ts`).
+- Thống kê theo khu vực (`FR-DASH-06`) và xuất báo cáo PDF/Excel (`FR-DASH-07` — FE hiện chỉ giữ xuất CSV cục bộ).
+- Tích hợp ảnh/ghi chú ở các bước trung gian trước `DONE` (`UC38C` ngoài payload `POST /dispatches/:id/done`) và action đính kèm ảnh riêng cho Incident (`FR-INC-05`).
+- Đăng nhập SSO Google / 2FA / OTP và Redis adapter cho triển khai nhiều instance Socket.IO.
