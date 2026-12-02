@@ -33,12 +33,17 @@
 
 ## 2. Định dạng phản hồi chuẩn
 
+> Đồng bộ trực tiếp với `TransformInterceptor` (`backend/src/common/interceptors/transform.interceptor.ts`) và `AllExceptionsFilter` (`backend/src/common/filters/all-exceptions.filter.ts`).
+
 ### 2.1 Phản hồi đơn lẻ thành công (Single Response)
 
 ```json
 {
+  "success": true,
   "statusCode": 200,
-  "data": { ... }
+  "data": { ... },
+  "timestamp": "2026-11-24T08:00:00.000Z",
+  "requestId": "c1f3d2a4-5e6f-47a8-9b0c-1d2e3f4a5b6c"
 }
 ```
 
@@ -48,6 +53,7 @@
 
 ```json
 {
+  "success": true,
   "statusCode": 200,
   "data": [ ... ],
   "meta": {
@@ -55,21 +61,24 @@
     "page": 1,
     "limit": 20,
     "totalPages": 6
-  }
+  },
+  "timestamp": "2026-11-24T08:00:00.000Z",
+  "requestId": "c1f3d2a4-5e6f-47a8-9b0c-1d2e3f4a5b6c"
 }
 ```
 
 ### 2.3 Phản hồi lỗi chuẩn (Error Response)
 
+- Trường `error` chứa mã lỗi dạng chuỗi chuẩn hóa (ví dụ: `VALIDATION_FAILED`, `UNAUTHORIZED`, `FORBIDDEN_ROLE`, `NOT_FOUND`, `INVALID_TRANSITION`, `CONCURRENT_MODIFICATION`).
+- Trường `message` có thể là `string` hoặc `string[]` (khi `ValidationPipe` trả về danh sách lỗi kiểm tra DTO).
+
 ```json
 {
+  "success": false,
   "statusCode": 409,
-  "code": "INVALID_TRANSITION",
   "message": "Không thể chuyển trạng thái sự cố từ RESOLVED sang DISPATCHED.",
-  "details": {
-    "currentStatus": "RESOLVED",
-    "targetStatus": "DISPATCHED"
-  },
+  "error": "INVALID_TRANSITION",
+  "requestId": "c1f3d2a4-5e6f-47a8-9b0c-1d2e3f4a5b6c",
   "timestamp": "2026-11-24T08:00:00.000Z",
   "path": "/api/v1/incidents/a1b2c3d4/status"
 }

@@ -11,16 +11,26 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Textarea } from '@/components/ui/textarea';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
-import type { IncidentPriority, UnitStatus } from '@/types/enums';
+import type { IncidentPriority, UnitStatus, UnitType } from '@/types/enums';
 
 export type UnitSuggestion = {
   id: string;
   label: string;
   status: UnitStatus;
+  type?: UnitType;
+  distanceMeters?: number;
+  recommended?: boolean;
+  area?: string;
 };
 
-export type DispatchSelection = { priority: IncidentPriority; unitId: string };
+export type DispatchSelection = {
+  priority: IncidentPriority;
+  unitId: string;
+  unitIds?: string[];
+  instruction?: string;
+};
 
 type DispatchDialogProps = {
   trigger?: React.ReactElement;
@@ -32,38 +42,80 @@ type DispatchDialogProps = {
   initialPriority?: IncidentPriority;
   units: readonly UnitSuggestion[];
   allowedActions: readonly string[];
+  /** Ẩn bộ chọn priority khi gọi từ /incidents/[id] (đổi priority có API & lý do riêng theo BR-12). */
+  showPriority?: boolean;
+  /** Cho phép chọn nhiều đơn vị AVAILABLE cùng lúc. */
+  multiSelect?: boolean;
+  /** Hiển thị ô nhập chỉ dẫn điều phối (instruction). */
+  showInstruction?: boolean;
   onConfirm: (selection: DispatchSelection) => void | Promise<void>;
   onRequestCancel?: () => void;
 };
 
 const priorities: readonly IncidentPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 
+function formatDistance(meters?: number): string | null {
+  if (typeof meters !== 'number' || Number.isNaN(meters)) return null;
+  if (meters < 1000) return `${Math.round(meters)} m`;
+  return `${(meters / 1000).toFixed(1)} km`;
+}
+
 function DispatchForm({
   units,
   initialPriority = 'HIGH',
   allowedActions,
+  showPriority = true,
+  multiSelect = false,
+  showInstruction = false,
   onConfirm,
   onOpenChange,
   onRequestCancel,
 }: Omit<DispatchDialogProps, 'open' | 'incidentCode' | 'location'>) {
   const id = useId();
+  const firstAvailable = units.find((unit) => unit.status === 'AVAILABLE')?.id ?? '';
   const [priority, setPriority] = useState<IncidentPriority>(initialPriority);
-  const [unitId, setUnitId] = useState(units.find((unit) => unit.status === 'AVAILABLE')?.id ?? '');
+  const [unitId, setUnitId] = useState(firstAvailable);
+  const [selectedIds, setSelectedIds] = useState<string[]>(firstAvailable ? [firstAvailable] : []);
+  const [instruction, setInstruction] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const selectedUnit = units.find((unit) => unit.id === unitId);
+
+  const availableIds = new Set(
+    units.filter((unit) => unit.status === 'AVAILABLE').map((unit) => unit.id),
+  );
+  const activeSelection = multiSelect
+    ? selectedIds.filter((selected) => availableIds.has(selected))
+    : unitId && availableIds.has(unitId)
+      ? [unitId]
+      : [];
+
+  const hasRecommendations = units.some((unit) => unit.recommended !== undefined);
+  const recommendedUnits = hasRecommendations ? units.filter((unit) => unit.recommended) : units;
+  const otherUnits = hasRecommendations ? units.filter((unit) => !unit.recommended) : [];
+
+  function toggleMultiUnit(targetId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(targetId) ? prev.filter((item) => item !== targetId) : [...prev, targetId],
+    );
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!allowedActions.includes('DISPATCH') || pending) return;
-    if (!selectedUnit || selectedUnit.status !== 'AVAILABLE') {
-      setError('Vui lòng chọn một lực lượng sẵn sàng.');
+    if (activeSelection.length === 0) {
+      setError('Vui lòng chọn ít nhất một lực lượng sẵn sàng.');
       return;
     }
     setPending(true);
     setError('');
     try {
-      await onConfirm({ priority, unitId });
+      const trimmedInstruction = instruction.trim();
+      await onConfirm({
+        priority,
+        unitId: activeSelection[0],
+        ...(multiSelect ? { unitIds: activeSelection } : {}),
+        ...(trimmedInstruction ? { instruction: trimmedInstruction } : {}),
+      });
       onOpenChange(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Chưa thể gửi yêu cầu. Vui lòng thử lại.');
@@ -72,64 +124,143 @@ function DispatchForm({
     }
   }
 
+  function renderUnitRow(unit: UnitSuggestion) {
+    const disabled = unit.status !== 'AVAILABLE' || pending;
+    const distance = formatDistance(unit.distanceMeters);
+    const selected = multiSelect ? selectedIds.includes(unit.id) : unit.id === unitId;
+
+    if (multiSelect) {
+      return (
+        <label
+          key={unit.id}
+          className="unit-option"
+          data-selected={selected}
+          data-disabled={unit.status !== 'AVAILABLE'}
+        >
+          <input
+            type="checkbox"
+            className="size-3.5 accent-primary"
+            checked={selected}
+            disabled={disabled}
+            onChange={() => toggleMultiUnit(unit.id)}
+          />
+          <span className="flex-1">{unit.label}</span>
+          {distance && <span className="text-xs text-muted-foreground">{distance}</span>}
+        </label>
+      );
+    }
+
+    return (
+      <label
+        key={unit.id}
+        className="unit-option"
+        data-selected={selected}
+        data-disabled={unit.status !== 'AVAILABLE'}
+      >
+        <RadioGroupItem className="size-3" value={unit.id} disabled={disabled} />
+        <span className="flex-1">{unit.label}</span>
+        {distance && <span className="text-xs text-muted-foreground">{distance}</span>}
+      </label>
+    );
+  }
+
+  const unitStepLabel = showPriority
+    ? '2. Gợi ý lực lượng sẵn sàng gần nhất:'
+    : '1. Chọn lực lượng sẵn sàng để điều phối:';
+
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-      <div className="min-w-0">
-        <p className="dispatch-label mb-2.5">1. Xác nhận mức độ nghiêm trọng:</p>
-        <RadioGroup
-          disabled={pending}
-          value={priority}
-          onValueChange={(value) => {
-            if (priorities.includes(value as IncidentPriority))
-              setPriority(value as IncidentPriority);
-          }}
-          aria-label="Mức độ nghiêm trọng"
-          className="grid grid-cols-4 gap-2"
-        >
-          {priorities.map((value) => (
-            <label key={value} className="priority-option relative cursor-pointer">
-              <RadioGroupItem value={value} id={`${id}-${value}`} className="peer sr-only" />
-              <SeverityBadge
-                priority={value}
-                className="w-full peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-data-[state=checked]:outline-2 peer-data-[state=checked]:outline-offset-2 peer-data-[state=checked]:outline-primary"
-              />
-            </label>
-          ))}
-        </RadioGroup>
-      </div>
-
-      <div className="min-w-0">
-        <p className="dispatch-label mb-2.5">2. Gợi ý lực lượng an ninh gần nhất (&lt; 5km):</p>
-        {units.length > 0 ? (
+      {showPriority && (
+        <div className="min-w-0">
+          <p className="dispatch-label mb-2.5">1. Xác nhận mức độ nghiêm trọng:</p>
           <RadioGroup
             disabled={pending}
-            value={unitId}
-            onValueChange={setUnitId}
-            aria-label="Lực lượng điều phối"
-            className="gap-2.5"
+            value={priority}
+            onValueChange={(value) => {
+              if (priorities.includes(value as IncidentPriority))
+                setPriority(value as IncidentPriority);
+            }}
+            aria-label="Mức độ nghiêm trọng"
+            className="grid grid-cols-4 gap-2"
           >
-            {units.map((unit) => (
-              <label
-                key={unit.id}
-                className="unit-option"
-                data-selected={unit.id === unitId}
-                data-disabled={unit.status !== 'AVAILABLE'}
-              >
-                <RadioGroupItem
-                  className="size-3"
-                  value={unit.id}
-                  disabled={unit.status !== 'AVAILABLE'}
+            {priorities.map((value) => (
+              <label key={value} className="priority-option relative cursor-pointer">
+                <RadioGroupItem value={value} id={`${id}-${value}`} className="peer sr-only" />
+                <SeverityBadge
+                  priority={value}
+                  className="w-full peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-data-[state=checked]:outline-2 peer-data-[state=checked]:outline-offset-2 peer-data-[state=checked]:outline-primary"
                 />
-                <span>{unit.label}</span>
               </label>
             ))}
           </RadioGroup>
+        </div>
+      )}
+
+      <div className="min-w-0">
+        <p className="dispatch-label mb-2.5">{unitStepLabel}</p>
+        {units.length > 0 ? (
+          multiSelect ? (
+            <div className="flex flex-col gap-3" role="group" aria-label="Lực lượng điều phối">
+              {hasRecommendations && recommendedUnits.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs font-semibold text-primary">Phù hợp nhất</span>
+                  {recommendedUnits.map(renderUnitRow)}
+                </div>
+              )}
+              {hasRecommendations && otherUnits.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    Đơn vị sẵn sàng khác
+                  </span>
+                  {otherUnits.map(renderUnitRow)}
+                </div>
+              )}
+              {!hasRecommendations && units.map(renderUnitRow)}
+            </div>
+          ) : (
+            <RadioGroup
+              disabled={pending}
+              value={unitId}
+              onValueChange={setUnitId}
+              aria-label="Lực lượng điều phối"
+              className="gap-2.5"
+            >
+              {hasRecommendations && recommendedUnits.length > 0 && (
+                <span className="text-xs font-semibold text-primary">Phù hợp nhất</span>
+              )}
+              {recommendedUnits.map(renderUnitRow)}
+              {hasRecommendations && otherUnits.length > 0 && (
+                <>
+                  <span className="mt-1 text-xs font-semibold text-muted-foreground">
+                    Đơn vị sẵn sàng khác
+                  </span>
+                  {otherUnits.map(renderUnitRow)}
+                </>
+              )}
+            </RadioGroup>
+          )
         ) : (
           <p className="rounded-lg border border-border p-3 text-center text-[13px] text-muted-foreground">
             Chưa có lực lượng được đề xuất.
           </p>
         )}
       </div>
+
+      {showInstruction && (
+        <div className="min-w-0">
+          <label htmlFor={`${id}-instruction`} className="dispatch-label mb-2 block">
+            Chỉ dẫn hiện trường (tùy chọn):
+          </label>
+          <Textarea
+            id={`${id}-instruction`}
+            value={instruction}
+            onChange={(event) => setInstruction(event.target.value)}
+            placeholder="Ví dụ: Tiếp cận từ cổng B, mang theo thiết bị sơ cứu..."
+            rows={3}
+            disabled={pending}
+          />
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -139,7 +270,7 @@ function DispatchForm({
 
       <div className="flex flex-wrap items-center justify-center gap-3">
         {allowedActions.includes('DISPATCH') && (
-          <Button type="submit" disabled={pending || selectedUnit?.status !== 'AVAILABLE'}>
+          <Button type="submit" disabled={pending || activeSelection.length === 0}>
             {pending ? 'Đang gửi...' : 'Xác nhận & Điều phối ngay'}
           </Button>
         )}
