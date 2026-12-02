@@ -7,7 +7,6 @@ import {
   Camera,
   Check,
   ChevronRight,
-  ClipboardList,
   FileText,
   House,
   Info,
@@ -44,6 +43,7 @@ import type { ReportCategory } from '@/types/reports';
 import { campusBuildings, reportCategories } from '../fixtures';
 import { useReportForm } from '../hooks/useReportForm';
 import { CampusMap } from './CampusMap';
+import { ReporterContact } from './ReporterContact';
 
 const priorities: readonly { value: IncidentPriority; label: string }[] = [
   { value: 'LOW', label: 'Bình thường' },
@@ -65,6 +65,7 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
           <strong>Hướng dẫn gửi phản ánh:</strong> Mô tả rõ sự việc, chọn vị trí và bổ sung ảnh khi
           bạn ở nơi an toàn.
         </p>
+        <ReporterContact label="Liên hệ BQL" />
       </div>
       <nav className="reporter-breadcrumb" aria-label="Đường dẫn">
         <Link href="/">
@@ -76,21 +77,27 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
       </nav>
       <div className="reporter-page-title">
         <div>
-          <h1>Gửi phản ánh, cùng giữ gìn an toàn</h1>
+          <h1>Tạo Phản Ánh Sự Cố</h1>
           <p>Thông tin của bạn giúp Ban Quản lý tiếp nhận và hỗ trợ đúng khu vực.</p>
         </div>
-        <Button type="button" variant="outline" onClick={form.restoreDraft}>
-          <Save size={13} />
-          Khôi phục nháp
-        </Button>
+        <div className="reporter-page-context">
+          <span>
+            <Building2 size={13} />
+            {building.name}
+          </span>
+          <Button type="button" variant="outline" onClick={form.restoreDraft}>
+            <Save size={13} />
+            Khôi phục nháp
+          </Button>
+        </div>
       </div>
       <form onSubmit={form.handleSubmit} noValidate>
         <div className="reporter-form-columns">
           <div className="reporter-column-stack">
             <section className="reporter-panel">
               <h2>
-                <span className="reporter-step">1</span>Thông tin phản ánh
-                <ClipboardList size={17} />
+                <span className="reporter-step">1</span>Thông tin phản ánh cơ bản
+                <small className="reporter-required-note">* Trường thông tin bắt buộc</small>
               </h2>
               <div className="reporter-field">
                 <Label htmlFor="report-title">
@@ -197,7 +204,7 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
                 )}
               </div>
             </section>
-            <section className="reporter-panel">
+            <section className="reporter-panel reporter-evidence-panel" id="evidence">
               <h2>
                 <span className="reporter-step">2</span>Hình ảnh minh chứng
                 <Camera size={17} />
@@ -224,10 +231,14 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
               <LocateFixed size={17} />
               {form.locating ? 'Đang lấy vị trí...' : 'Lấy vị trí hiện tại của tôi'}
             </Button>
-            <p className="reporter-gps-message" role="status">
+            <p className="reporter-gps-message" data-state={form.gpsState} role="status">
               {form.gpsMessage}
             </p>
             <div className="reporter-building-fields">
+              <h3>
+                <Building2 size={14} />
+                Chi tiết vị trí trong tòa nhà
+              </h3>
               <div className="reporter-field">
                 <Label htmlFor="report-building">Chọn tòa nhà / phân khu</Label>
                 <Select
@@ -279,16 +290,17 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
             <div className="reporter-reassurance">
               <ShieldCheck size={28} />
               <div>
-                <strong>Đúng vị trí, hỗ trợ nhanh hơn</strong>
+                <strong>Đội phản ứng & kỹ thuật {building.name}</strong>
                 <p>
-                  Vị trí chi tiết giúp đội phụ trách tiếp cận và xác minh sự việc thuận tiện hơn.
+                  Vị trí chi tiết giúp đội phụ trách tiếp cận nhanh hơn. Thời gian hỗ trợ sẽ được
+                  Ban Quản lý cập nhật sau khi tiếp nhận.
                 </p>
               </div>
             </div>
           </section>
         </div>
         <div className="reporter-action-dock">
-          <Link href="/">Quay lại</Link>
+          <Link href="/">← Quay lại</Link>
           <div>
             <Button type="button" variant="outline" onClick={form.saveDraft}>
               <Save size={15} />

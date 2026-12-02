@@ -14,6 +14,7 @@ import {
   Siren,
   UserRound,
   Bell,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Header } from '@/components/layout/Header';
@@ -30,9 +31,16 @@ import {
 } from '@/components/ui/dialog';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
 import type { ConnectionStatus } from '@/types/ui';
+import { reporterReports } from '../fixtures';
 
 const navigation: readonly SidebarItem[] = [
-  { id: 'home', label: 'Trang chủ / Báo cáo của tôi', href: '/', icon: <House size={17} /> },
+  {
+    id: 'home',
+    label: 'Trang chủ',
+    href: '/',
+    icon: <House size={17} />,
+    badge: String(reporterReports.length),
+  },
   { id: 'new', label: 'Báo cáo sự cố mới', href: '/new', icon: <FilePlus2 size={17} /> },
   {
     id: 'notifications',
@@ -49,7 +57,8 @@ export function ReporterShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const compact = pathname !== '/';
   const [mobileNav, setMobileNav] = useState(false);
-  const [connection, setConnection] = useState<ConnectionStatus>('reconnecting');
+  const connection: ConnectionStatus = 'reconnecting';
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [topic, setTopic] = useState<'help' | 'hotline' | 'profile' | 'notifications' | null>(null);
   useKeyboardShortcut('Escape', () => setMobileNav(false));
   const brand = (
@@ -176,20 +185,27 @@ export function ReporterShell({ children }: { children: ReactNode }) {
             )
           }
         />
-        {!compact && connection !== 'connected' && (
+        {!compact && !bannerDismissed && (
           <div className="reporter-connection-banner">
             <ConnectionBanner status={connection} />
             <Button
               size="sm"
               onClick={() => {
-                setConnection('connected');
-                toast.info('Đã đổi trạng thái kết nối mẫu', {
-                  description: 'Chưa có kết nối Socket.IO thật.',
+                toast.info('Chưa thể kết nối lại', {
+                  description: 'Kết nối thời gian thực chưa được cấu hình.',
                 });
               }}
             >
               Thử kết nối lại
             </Button>
+            <button
+              type="button"
+              className="reporter-dismiss-banner"
+              aria-label="Ẩn thông báo kết nối"
+              onClick={() => setBannerDismissed(true)}
+            >
+              <X size={16} />
+            </button>
           </div>
         )}
         <main id="reporter-content" className="reporter-content">
