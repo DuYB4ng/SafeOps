@@ -19,6 +19,10 @@ export type ReporterReport = GeoPoint & {
   unit: string | null;
   progress: number;
   supplementRequest?: string;
+  update?: { at: string; author: string; message: string };
+  timelineTimes?: readonly string[];
+  estimatedCompletion?: string;
+  unitContact?: { name: string; description: string; communication: string };
   allowedActions: readonly ('ADD_INFORMATION' | 'RATE')[];
 };
 

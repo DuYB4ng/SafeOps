@@ -160,7 +160,25 @@ test('Reporter pages fit mobile and the sidebar navigates to the create form', a
   await page.getByRole('button', { name: 'Mở điều hướng', exact: true }).click();
   await page.getByRole('link', { name: 'Báo cáo sự cố mới', exact: true }).click();
   await expect(page).toHaveURL(/\/new$/);
-  await expect(
-    page.getByRole('heading', { name: 'Gửi phản ánh, cùng giữ gìn an toàn' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tạo Phản Ánh Sự Cố' })).toBeVisible();
+});
+
+test('field photo entry opens evidence and detail shows supplied updates and process guidance', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Chụp ảnh thực địa', exact: true }).click();
+  await expect(page).toHaveURL(/\/new#evidence$/);
+  await expect(page.getByRole('button', { name: 'Chụp ảnh mới', exact: true })).toBeInViewport();
+  await page.goto(firstReport);
+  await expect(page.locator('.reporter-detail-summary')).toContainText('Trần Hoàng Long');
+  await expect(page.locator('.reporter-timeline-time')).toHaveCount(5);
+  await expect(page.locator('.reporter-timeline-eta')).toContainText('10–15 phút');
+  await page.getByRole('button', { name: 'Quy trình xử lý', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('Quy trình xử lý phản ánh');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Liên hệ Ban Quản lý', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('chưa được cấu hình');
+  await page.goto('/RPT-20261108-003');
+  await expect(page.locator('.reporter-timeline-eta')).toHaveCount(0);
 });

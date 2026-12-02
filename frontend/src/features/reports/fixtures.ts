@@ -24,6 +24,19 @@ export const reporterReports: readonly ReporterReport[] = [
     scene: 'fire',
     unit: 'Đội Kỹ thuật Cơ điện 2',
     progress: 3,
+    update: {
+      at: '2026-11-09T07:42:00Z',
+      author: 'KTV trực ca: Trần Hoàng Long',
+      message:
+        'Đội phản ứng và kỹ thuật viên đang có mặt tại tầng 12 để kiểm tra hộp kỹ thuật. Hệ thống hút khói đã được kích hoạt; cư dân vui lòng làm theo hướng dẫn của lực lượng tại chỗ.',
+    },
+    timelineTimes: ['14:35', '14:36', '14:38', '14:40'],
+    estimatedCompletion: '10–15 phút (dự kiến từ cập nhật mẫu)',
+    unitContact: {
+      name: 'KTV. Trần Hoàng Long',
+      description: 'Trưởng kíp Cơ điện 2 · Trực ban Landmark',
+      communication: 'Kênh chuyên dụng 04 · Dữ liệu minh họa',
+    },
     supplementRequest:
       'Vui lòng bổ sung ảnh khu vực hành lang và cập nhật tình hình khói tại vị trí phản ánh. Chỉ chụp ảnh khi bạn ở vị trí an toàn.',
     allowedActions: ['ADD_INFORMATION'],
