@@ -33,7 +33,8 @@ SafeOps/
     ├── 02-architecture/ # Cấu trúc thư mục, máy trạng thái, Socket.IO events
     ├── 03-database/     # Thiết kế CSDL TypeORM (erd.md)
     ├── 04-api/          # Hợp đồng REST API (api-contract.md)
-    └── 05-plan/         # Kế hoạch thực thi 4 tuần (implementation-plan.md)
+    ├── 05-plan/         # Kế hoạch thực thi 4 tuần (implementation-plan.md)
+    └── 06-diagrams/     # Use case tổng thể và use case theo vai trò
 ```
 
 ---

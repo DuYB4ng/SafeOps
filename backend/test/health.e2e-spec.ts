@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
-import { setupApp } from '../src/setup-app';
+import { setupApp } from '../src/bootstrap/setup-app';
 
 describe('Base backend HTTP (requires PostgreSQL from .env)', () => {
   let app: INestApplication;
@@ -25,18 +25,20 @@ describe('Base backend HTTP (requires PostgreSQL from .env)', () => {
     const response = await request(app.getHttpServer() as import('node:http').Server)
       .get('/api/v1/health')
       .expect(200);
-    expect(response.body).toEqual({
+    expect(response.body).toMatchObject({
+      success: true,
       statusCode: 200,
       data: { status: 'ok', database: 'connected' },
     });
+    expect(response.headers['x-request-id']).toBeDefined();
   });
 
   it('exposes Swagger with bearer authentication', async () => {
     await request(app.getHttpServer() as import('node:http').Server)
-      .get('/api/')
+      .get('/api/docs')
       .expect(200);
     const response = await request(app.getHttpServer() as import('node:http').Server)
-      .get('/api-json')
+      .get('/api/docs-json')
       .expect(200);
     expect(response.text).toContain('bearer');
     expect(response.text).toContain('/api/v1/health');
@@ -51,9 +53,9 @@ describe('Base backend HTTP (requires PostgreSQL from .env)', () => {
         .get('/api/v1/health')
         .expect(503);
       expect(response.body).toMatchObject({
+        success: false,
         statusCode: 503,
-        code: 'SERVICE_UNAVAILABLE',
-        details: { database: 'disconnected' },
+        error: 'SERVICE_UNAVAILABLE',
         path: '/api/v1/health',
       });
       expect(response.text).not.toContain('private DB credentials');
@@ -68,8 +70,9 @@ describe('Base backend HTTP (requires PostgreSQL from .env)', () => {
       .get('/api/v1/missing')
       .expect(404);
     expect(response.body).toMatchObject({
+      success: false,
       statusCode: 404,
-      code: 'NOT_FOUND',
+      error: 'NOT_FOUND',
       path: '/api/v1/missing',
     });
   });

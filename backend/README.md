@@ -16,8 +16,21 @@ docker compose up -d --build
 ```
 
 Use development-only credentials in .env; replace secrets before deployment.
-The local .env DATABASE_URL uses localhost:5432. Compose overrides the hostname
-to db:5432. PostgreSQL data persists in the named pgdata volume.
+The local .env uses POSTGRES_HOST=localhost and POSTGRES_PORT=5432, with
+POSTGRES_USER=safeops and POSTGRES_DB=safeops. Keep DATABASE_URL consistent with
+those values and your local password. Compose publishes the database on
+POSTGRES_PORT and the API on PORT, and overrides database connections to db:5432
+inside the backend container. POSTGRES_SYNCHRONIZE must remain false.
+PostgreSQL data persists in the named pgdata volume.
+
+After changing PostgreSQL credentials, reset the project's volumes so PostgreSQL
+initializes the new user and database. This deletes all existing database data
+and recreates the backend's dependency volume:
+
+```powershell
+docker compose --env-file .env down --volumes
+docker compose --env-file .env up -d --build
+```
 
 - Health: http://localhost:3001/api/v1/health (executes SELECT 1)
 - Swagger: http://localhost:3001/api

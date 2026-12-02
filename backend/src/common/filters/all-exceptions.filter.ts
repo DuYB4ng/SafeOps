@@ -1,8 +1,16 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger } from '@nestjs/common';
-import type { Request, Response } from 'express';
-import { OptimisticLockVersionMismatchError } from 'typeorm';
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { OptimisticLockVersionMismatchError, QueryFailedError } from 'typeorm';
+import { getRequestId, type RequestWithId } from '../../shared/helpers/request.helper';
 
-const codes: Record<number, string> = {
+const ERROR_CODES: Record<number, string> = {
   400: 'VALIDATION_FAILED',
   401: 'UNAUTHORIZED',
   403: 'FORBIDDEN_ROLE',
@@ -21,39 +29,56 @@ export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
     const response = http.getResponse<Response>();
-    const request = http.getRequest<Request>();
-    let statusCode = 500;
-    let code = codes[500];
+    const request = http.getRequest<RequestWithId>();
+    const requestId = getRequestId(request);
+    const isProduction = process.env.NODE_ENV === 'production';
+
+    let statusCode: number = HttpStatus.INTERNAL_SERVER_ERROR;
+    let error: string = ERROR_CODES[500];
     let message: string | string[] = 'Internal server error';
-    let details: unknown;
+
     if (exception instanceof OptimisticLockVersionMismatchError) {
-      statusCode = 409;
-      code = 'CONCURRENT_MODIFICATION';
+      statusCode = HttpStatus.CONFLICT;
+      error = 'CONCURRENT_MODIFICATION';
       message = 'The resource was modified concurrently. Reload and retry.';
+    } else if (exception instanceof QueryFailedError) {
+      statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
+      error = 'DATABASE_ERROR';
+      message = isProduction ? 'Database operation failed' : exception.message;
     } else if (exception instanceof HttpException) {
       statusCode = exception.getStatus();
-      code = codes[statusCode] ?? 'HTTP_ERROR';
+      error = ERROR_CODES[statusCode] ?? 'HTTP_ERROR';
       if (statusCode < 500 || statusCode === 503) {
         const body = exception.getResponse();
-        if (typeof body === 'string') message = body;
-        else {
+        if (typeof body === 'string') {
+          message = body;
+        } else {
           const payload = body as {
             code?: string;
+            error?: string;
             message?: string | string[];
-            details?: unknown;
           };
-          code = payload.code ?? code;
+          error = payload.code ?? payload.error ?? error;
           message = payload.message ?? exception.message;
-          details = payload.details;
         }
       }
+    } else if (!isProduction && exception instanceof Error) {
+      message = exception.message;
     }
-    if (statusCode >= 500) this.logger.error('Request failed with HTTP ' + statusCode);
+
+    if (statusCode >= 500) {
+      this.logger.error(
+        `[${requestId || 'no-request-id'}] ${request.method} ${request.path} -> HTTP ${statusCode}`,
+        isProduction ? undefined : exception instanceof Error ? exception.stack : undefined,
+      );
+    }
+
     response.status(statusCode).json({
+      success: false,
       statusCode,
-      code,
       message,
-      ...(details === undefined ? {} : { details }),
+      error,
+      requestId,
       timestamp: new Date().toISOString(),
       path: request.path,
     });
