@@ -6,6 +6,7 @@ export class ApiError extends Error {
     public readonly code: string,
     message: string,
     public readonly details?: ApiErrorResponse['details'],
+    public readonly requestId?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -75,13 +76,24 @@ export function createApiClient(options: ClientOptions) {
       if (!response.ok) {
         if (retried && response.status === 401) options.onUnauthorized?.();
         const error = payload as Partial<ApiErrorResponse> | null;
+        const errorCode =
+          typeof error?.error === 'string'
+            ? error.error
+            : typeof error?.code === 'string'
+              ? error.code
+              : 'HTTP_ERROR';
+        const errorMessage = Array.isArray(error?.message)
+          ? error.message.filter((item): item is string => typeof item === 'string').join('; ') ||
+            `Yêu cầu thất bại (${response.status}).`
+          : typeof error?.message === 'string'
+            ? error.message
+            : `Yêu cầu thất bại (${response.status}).`;
         throw new ApiError(
           response.status,
-          typeof error?.code === 'string' ? error.code : 'HTTP_ERROR',
-          typeof error?.message === 'string'
-            ? error.message
-            : `Yêu cầu thất bại (${response.status}).`,
+          errorCode,
+          errorMessage,
           error?.details,
+          typeof error?.requestId === 'string' ? error.requestId : undefined,
         );
       }
       if (!payload || typeof payload !== 'object' || !('data' in payload)) {
