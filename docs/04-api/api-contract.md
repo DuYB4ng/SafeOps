@@ -298,6 +298,19 @@ Mỗi request cần xác thực gắn với revision của phiên khi gửi. Cli
 
 ---
 
+#### Quyết định triển khai E1 (03/12/2026)
+
+- `POST /auth/register` (đầy đủ prefix `/api/v1`): body chỉ `email`, `password`, `fullName`, `phone?`; trả 201 với `data` là hồ sơ an toàn `{id,email,fullName,role,unitId,phone,isActive}`. Luôn REPORTER, không tự đăng nhập. Field lạ bị từ chối 400. Mật khẩu 8 ký tự trở lên và tối đa 72 byte UTF-8 (giới hạn bcrypt), không trim password.
+- Email được trim/lowercase khi ghi, lookup dùng so sánh không phân biệt hoa thường để hỗ trợ dữ liệu cũ. `UQ_users_email` hiện chỉ unique theo chuỗi trên user chưa xóa; mọi writer (kể cả E2) phải dùng UsersService với email chuẩn hóa. Index chuẩn hóa email toàn DB cho writer ngoài service cần phối hợp BE1; E1 không sửa initial migration.
+- Email trùng trả 409 `EMAIL_ALREADY_EXISTS`, bao gồm cạnh tranh đăng ký cùng email qua E1.
+- Login sai credentials, user khóa hoặc soft-delete đều trả 401 `UNAUTHORIZED` với cùng thông báo. Access JWT HS256 lấy TTL từ `JWT_ACCESS_TTL` (mặc định 15m); `expiresIn` là số giây. Strategy đọc user hiện tại từ DB, không tin role/unitId cũ trong JWT.
+- Refresh token là opaque token ngẫu nhiên 32 byte mã hóa hex, TTL từ `JWT_REFRESH_TTL` (mặc định 7d); chỉ SHA-256 hash lưu DB. `JWT_REFRESH_SECRET` giữ để tương thích cấu hình nền, chưa dùng cho opaque token. `refresh_tokens.is_revoked` (`isRevoked`) là cờ thu hồi, không thêm `revoked_at`.
+- `POST /auth/refresh`: body `{refreshToken}`; khóa record trong transaction, thu hồi cũ + tạo mới nguyên tử. Trả 200 `{accessToken,refreshToken,expiresIn}` trong `data`. Token sai/hết hạn/đã thu hồi hoặc user không hoạt động trả 401. Hai request cùng token: chỉ một thành công; lỗi tạo token mới rollback việc thu hồi cũ.
+- `POST /auth/logout`: Bearer JWT và body `{refreshToken}` bắt buộc. Thu hồi đúng token của user hiện tại; trả 200 `data:{loggedOut:true}`. Lặp lại với token đã thu hồi/hết hạn của chính user vẫn 200; token không tồn tại 401, token thuộc user khác 403 `FORBIDDEN_SCOPE`, body thiếu/sai 400. Không logout mọi thiết bị. Access token đã cấp còn hiệu lực tới exp nếu user vẫn hoạt động; chưa có denylist/session revocation cho access token.
+- `GET /auth/me`: hồ sơ allowlist như register, không có passwordHash. Đây là hồ sơ own; quyền xem phone người báo cáo trên dữ liệu nghiệp vụ vẫn theo BR-09.
+- Backend nhận refresh token qua JSON; Next proxy giữ cookie HttpOnly `safeops_refresh` và không đưa refresh token vào browser JSON. Backend không chuyển sang cookie-only. Frontend register chưa ghép; proxy đọc lỗi `code` cần FE đồng bộ với trường `error` của backend. Các thay đổi FE và Socket.IO thuộc task khác.
+- Envelope success/error giữ mục 2; không bọc data hai lần, không trả raw entity/hash/token trong lỗi. Health và Swagger vẫn public; `@Public()` chỉ miễn JWT, không miễn throttling hoặc ApiKeyGuard.
+
 ### 4.2 Module Alerts
 
 #### `POST /api/v1/alerts`

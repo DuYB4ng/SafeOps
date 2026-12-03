@@ -24,6 +24,13 @@ export function buildLoggerOptions(nodeEnv = process.env.NODE_ENV ?? 'developmen
         paths: [
           'req.headers.authorization',
           'req.headers.cookie',
+          'req.headers["x-api-key"]',
+          'req.body.password',
+          'req.body.refreshToken',
+          'res.body.accessToken',
+          'res.body.refreshToken',
+          'res.body.data.accessToken',
+          'res.body.data.refreshToken',
           'res.headers["set-cookie"]',
           '*.password',
           '*.passwordHash',

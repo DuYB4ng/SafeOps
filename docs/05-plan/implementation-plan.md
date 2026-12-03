@@ -163,7 +163,7 @@
 **AC:**
 
 - Given email/mật khẩu đúng và `isActive = true`, When `POST /api/v1/auth/login`, Then cấp `accessToken` (15m) + `refreshToken` (7d), lưu hash SHA-256 của refresh token vào `refresh_tokens` và trả thông tin user (không có `passwordHash`).
-- Given tài khoản bị khóa (`isActive = false`) hoặc sai mật khẩu, When đăng nhập, Then trả `401`/`403` với thông báo an toàn.
+- Given tài khoản bị khóa (`isActive = false`) hoặc sai mật khẩu, When đăng nhập, Then trả `401 UNAUTHORIZED` với cùng thông báo an toàn.
 
 **Happy path:**
 1. Nhập email + password trên `/login`.
@@ -175,7 +175,7 @@
 | Tình huống | Hành vi mong đợi |
 |---|---|
 | Sai email hoặc mật khẩu | Trả `401 UNAUTHORIZED` ("Email hoặc mật khẩu không đúng") |
-| Tài khoản bị vô hiệu hóa (`isActive = false`) | Trả `403` ("Tài khoản đã bị khóa") |
+| Tài khoản bị vô hiệu hóa (`isActive = false`) | Trả `401 UNAUTHORIZED` với cùng thông báo sai credentials |
 
 **Tech note:** `POST /api/v1/auth/login` (`@Public()`) · bảng `refresh_tokens` · `FR-AUTH-01`.
 
@@ -187,7 +187,7 @@
 
 **AC:**
 
-- Given `refreshToken` hợp lệ chưa thu hồi và chưa hết hạn, When `POST /api/v1/auth/refresh`, Then thu hồi token cũ (`revokedAt`), cấp cặp `accessToken` + `refreshToken` mới (token rotation).
+- Given `refreshToken` hợp lệ chưa thu hồi và chưa hết hạn, When `POST /api/v1/auth/refresh`, Then thu hồi token cũ (`isRevoked=true`, cột `is_revoked` theo ERD), cấp cặp `accessToken` + `refreshToken` mới (token rotation).
 - Given người dùng bấm đăng xuất, When `POST /api/v1/auth/logout`, Then thu hồi `refreshToken` hiện tại, xóa token phía client và ngắt kết nối Socket.IO.
 
 **Error paths:**

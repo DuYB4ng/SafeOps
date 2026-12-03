@@ -15,7 +15,7 @@
 | Epic   | Tên Epic                       | Stories                                                        | Trạng thái | Ghi chú                                                       |
 | ------ | ------------------------------ | -------------------------------------------------------------- | ---------- | ------------------------------------------------------------- |
 | **E0** | Nền móng & Core Foundation     | S0.1 `[x]` · S0.2 `[x]` · S0.3 `[x]`                           | `DONE`     | Đã kiểm tra migration, rollback, seed lặp và bộ kiểm thử core |
-| **E1** | Auth & RBAC Guards             | S1.1 `[ ]` · S1.2 `[ ]` · S1.3 `[ ]` · S1.4 `[ ]`              | `TODO`     | E0 đã hoàn thành                                              |
+| **E1** | Auth & RBAC Guards             | S1.1 `[x]` · S1.2 `[x]` · S1.3 `[x]` · S1.4 `[x]`              | `DONE`     | 03/12/2026: lint/build, 26 unit tests, 20 HTTP/PostgreSQL E2E tests, Docker dev/prod và Linux bcrypt runtime pass |
 | **E2** | Admin: Users & Incident Types  | S2.1 `[ ]` · S2.2 `[ ]` · S2.3 `[ ]`                           | `TODO`     | Chờ E1                                                        |
 | **E3** | Uploads & Alerts               | S3.1 `[ ]` · S3.2 `[ ]` · S3.3 `[ ]` · S3.4 `[ ]` · S3.5 `[ ]` | `TODO`     | Chờ E1, E2                                                    |
 | **E4** | Incidents & Incident Logs      | S4.1 `[ ]` · S4.2 `[ ]` · S4.3 `[ ]` · S4.4 `[ ]` · S4.5 `[ ]` | `TODO`     | Chờ E3                                                        |
@@ -67,28 +67,48 @@
 
 ## E1 — Xác thực, Phiên làm việc & Phân quyền (`auth`)
 
-### S1.1 — Đăng ký tài khoản `REPORTER` (`POST /api/v1/auth/register`) (`P0`)
+### S1.1 — Đăng ký tài khoản `REPORTER` (`POST /api/v1/auth/register`) (`P0`) — **DONE**
 
-- [ ] Tạo `RegisterDto` (email, password min 8, fullName, phone optional).
-- [ ] Implement `AuthService.register()`: kiểm tra trùng email (`409`), hash `bcrypt` (salt 10), ép `role = REPORTER`.
-- [ ] Đánh dấu `@Public()`.
+- [x] Tạo `RegisterDto` (email, password min 8 và tối đa 72 byte UTF-8, fullName, phone optional); field lạ hoặc sai kiểu trả 400.
+- [x] Implement `AuthService.register()`: chuẩn hóa email, kiểm tra trùng và unique violation (`409 EMAIL_ALREADY_EXISTS`), hash `bcrypt` (salt 10), ép `role = REPORTER`.
+- [x] Đánh dấu `@Public()`.
 
-### S1.2 — Đăng nhập JWT (`POST /api/v1/auth/login`) (`P0`)
+### S1.2 — Đăng nhập JWT (`POST /api/v1/auth/login`) (`P0`) — **DONE**
 
-- [ ] Tạo `LoginDto` và `JwtStrategy` (`passport-jwt`).
-- [ ] Implement `AuthService.login()`: kiểm tra `isActive`, đối chiếu `bcrypt`, cấp `accessToken` (15m) + `refreshToken` (7d), lưu hash SHA-256 vào `refresh_tokens`.
+- [x] Tạo `LoginDto` và `JwtStrategy` (`passport-jwt`); kiểm tra HS256/exp và đọc role/unitId/isActive hiện tại từ DB.
+- [x] Implement `AuthService.login()`: kiểm tra `isActive`, đối chiếu `bcrypt`, cấp `accessToken` (15m) + opaque `refreshToken` (7d), lưu hash SHA-256 vào `refresh_tokens`. Sai/khóa/xóa mềm cùng trả 401.
 
-### S1.3 — Làm mới phiên & Đăng xuất (`P0`)
+### S1.3 — Làm mới phiên & Đăng xuất (`P0`) — **DONE**
 
-- [ ] `POST /api/v1/auth/refresh`: Rotation (thu hồi `revokedAt` token cũ, cấp cặp token mới). Chặn tái sử dụng token đã thu hồi (`401`).
-- [ ] `POST /api/v1/auth/logout`: Thu hồi `refreshToken` hiện tại.
+- [x] `POST /api/v1/auth/refresh`: Rotation trong transaction với khóa bản ghi, đặt `isRevoked=true` / `is_revoked` cho token cũ theo ERD, cấp cặp mới. Tái sử dụng trả 401; race chỉ một thành công; INSERT lỗi rollback revoke cũ.
+- [x] `POST /api/v1/auth/logout`: Bearer + body refreshToken; thu hồi đúng phiên thuộc user, idempotent với token đã thu hồi/hết hạn của chính user, không thu hồi thiết bị khác.
 
-### S1.4 — `/auth/me` & Hệ thống Guards/Decorators (`P0`)
+### S1.4 — `/auth/me` & Hệ thống Guards/Decorators (`P0`) — **DONE**
 
-- [ ] `src/common/decorators/`: `@Public()`, `@Roles(...)`, `@CurrentUser()`.
-- [ ] `src/common/guards/`: `JwtAuthGuard` (đăng ký `APP_GUARD` toàn cục), `RolesGuard`, `ApiKeyGuard` (`x-api-key`).
-- [ ] `GET /api/v1/auth/me`: Trả hồ sơ user (kèm `unitId` nếu `RESPONDER`), loại bỏ `passwordHash`.
-- [ ] Unit tests cho `AuthService` và `RolesGuard`.
+- [x] `src/common/decorators/`: `@Public()`, `@Roles(...)`, `@CurrentUser()`.
+- [x] `src/common/guards/`: `JwtAuthGuard` và `RolesGuard` qua `APP_GUARD`, `ApiKeyGuard` (`x-api-key`); giữ ThrottlerGuard, Health và Swagger public.
+- [x] `GET /api/v1/auth/me`: Trả hồ sơ user hiện tại dạng allowlist (unitId null hoặc UUID), không trả passwordHash.
+- [x] Unit tests cho `AuthService` và `RolesGuard`; E2E kiểm chứng 5 role, validation, scope logout, replay/race, rollback thật, token lỗi và Health/Swagger/429.
+
+**Bàn giao E1:** `backend/README.md` và API contract §4.1 ghi rõ payload/giới hạn. `pnpm test:e2e` tự tạo PostgreSQL 16 riêng, apply migration thật, mở HTTP ngẫu nhiên, rồi dọn container test. Không đổi schema E0 hoặc frontend. Access JWT còn hiệu lực đến exp sau logout; email index E0 vẫn case-sensitive nên mọi writer phải chuẩn hóa qua UsersService. Ghép register/proxy lỗi là FE; Socket.IO Gateway là E7. Không đánh hoàn thành S1.5 frontend.
+
+---
+
+### Checklist nghiệm thu E1 — kiểm tra lại ngày 03/12/2026
+
+Đã đối chiếu checklist với `AuthService`, `AuthController`, `UsersService`, `JwtStrategy`, DTO/Guards/Decorators và các test hiện có. Kết quả chạy lại từ `backend/`:
+
+- [x] `pnpm lint`: PASS, không lỗi ESLint.
+- [x] `pnpm test`: PASS, **7 suites / 26 tests**.
+- [x] `pnpm build`: PASS, TypeScript strict biên dịch thành công.
+- [x] `pnpm test:e2e`: PASS, **2 suites / 20 tests**, PostgreSQL 16 riêng và HTTP thật; migration được áp dụng, container test được dọn sau chạy.
+- [x] Chuỗi Auth đã quan sát: **register 201 → login 200 → me 200 → refresh 200 → logout 200 → refresh 401**.
+- [x] Race register chỉ một 201, request còn lại 409; race refresh chỉ một 200, request còn lại 401.
+- [x] Rollback refresh khi PostgreSQL từ chối INSERT: token cũ chưa bị thu hồi; lỗi 500 không lộ lỗi DB riêng tư.
+- [x] Guard/validation: 5 role, JWT sai/hết hạn/sai thuật toán, trạng thái tài khoản hiện tại, scope logout, API key và throttling được kiểm chứng.
+- [x] Health public, Swagger và response envelope không regression; log 500/503 trong test là nhánh lỗi được chủ động tạo và assert.
+
+**Phạm vi xác nhận:** DONE cho backend S1.1–S1.4. Không xác nhận thay S1.5 frontend/E7, không thay trạng thái các Epic chưa triển khai. Lượt kiểm tra lại này không sửa code nghiệp vụ hoặc commit/push. Docker dev/prod và Linux bcrypt runtime đã được kiểm chứng ở lượt triển khai E1 trước đó, không tính là lệnh vừa chạy lại trong checklist này.
 
 ---
 
