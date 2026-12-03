@@ -23,6 +23,7 @@ export function useReportForm(initialUrgency?: string) {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const [gpsMessage, setGpsMessage] = useState('Vị trí trên sơ đồ đang là vị trí mẫu.');
+  const [gpsState, setGpsState] = useState<'idle' | 'locating' | 'success' | 'error'>('idle');
   const [result, setResult] = useState('');
 
   function update<K extends keyof ReportDraft>(field: K, value: ReportDraft[K]) {
@@ -40,17 +41,21 @@ export function useReportForm(initialUrgency?: string) {
       longitude: point?.longitude ?? building.longitude,
     }));
     setGpsMessage('Đã chọn vị trí mẫu trên sơ đồ khuôn viên.');
+    setGpsState('idle');
     setResult('');
   }
   async function locate() {
     setLocating(true);
+    setGpsState('locating');
     setGpsMessage('Đang yêu cầu vị trí từ trình duyệt...');
     try {
       const point = await locateReporter();
       setValues((current) => ({ ...current, ...point }));
       setGpsMessage('Đã lấy tọa độ GPS của thiết bị. Sơ đồ nền vẫn là minh họa.');
+      setGpsState('success');
     } catch (cause) {
       setGpsMessage(cause instanceof Error ? cause.message : 'Chưa lấy được vị trí.');
+      setGpsState('error');
     } finally {
       setLocating(false);
     }
@@ -73,6 +78,8 @@ export function useReportForm(initialUrgency?: string) {
         return;
       }
       setValues(draft);
+      setGpsState('idle');
+      setGpsMessage('Đã khôi phục tọa độ từ bản nháp. Bấm định vị để cập nhật GPS.');
       setErrors({});
       setResult('');
       toast.info('Đã khôi phục nội dung nháp', {
@@ -110,6 +117,7 @@ export function useReportForm(initialUrgency?: string) {
     locate,
     locating,
     gpsMessage,
+    gpsState,
     saveDraft,
     restoreDraft,
     handleSubmit,

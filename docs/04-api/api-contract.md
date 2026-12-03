@@ -33,12 +33,17 @@
 
 ## 2. Định dạng phản hồi chuẩn
 
+> Đồng bộ trực tiếp với `TransformInterceptor` (`backend/src/common/interceptors/transform.interceptor.ts`) và `AllExceptionsFilter` (`backend/src/common/filters/all-exceptions.filter.ts`).
+
 ### 2.1 Phản hồi đơn lẻ thành công (Single Response)
 
 ```json
 {
+  "success": true,
   "statusCode": 200,
-  "data": { ... }
+  "data": { ... },
+  "timestamp": "2026-11-24T08:00:00.000Z",
+  "requestId": "c1f3d2a4-5e6f-47a8-9b0c-1d2e3f4a5b6c"
 }
 ```
 
@@ -48,6 +53,7 @@
 
 ```json
 {
+  "success": true,
   "statusCode": 200,
   "data": [ ... ],
   "meta": {
@@ -55,21 +61,24 @@
     "page": 1,
     "limit": 20,
     "totalPages": 6
-  }
+  },
+  "timestamp": "2026-11-24T08:00:00.000Z",
+  "requestId": "c1f3d2a4-5e6f-47a8-9b0c-1d2e3f4a5b6c"
 }
 ```
 
 ### 2.3 Phản hồi lỗi chuẩn (Error Response)
 
+- Trường `error` chứa mã lỗi dạng chuỗi chuẩn hóa (ví dụ: `VALIDATION_FAILED`, `UNAUTHORIZED`, `FORBIDDEN_ROLE`, `NOT_FOUND`, `INVALID_TRANSITION`, `CONCURRENT_MODIFICATION`).
+- Trường `message` có thể là `string` hoặc `string[]` (khi `ValidationPipe` trả về danh sách lỗi kiểm tra DTO).
+
 ```json
 {
+  "success": false,
   "statusCode": 409,
-  "code": "INVALID_TRANSITION",
   "message": "Không thể chuyển trạng thái sự cố từ RESOLVED sang DISPATCHED.",
-  "details": {
-    "currentStatus": "RESOLVED",
-    "targetStatus": "DISPATCHED"
-  },
+  "error": "INVALID_TRANSITION",
+  "requestId": "c1f3d2a4-5e6f-47a8-9b0c-1d2e3f4a5b6c",
   "timestamp": "2026-11-24T08:00:00.000Z",
   "path": "/api/v1/incidents/a1b2c3d4/status"
 }
@@ -220,6 +229,18 @@
 ## 4. Chi tiết Schema Request / Response
 
 ### 4.1 Module Auth
+
+#### Tích hợp frontend M1-13
+
+Backend vẫn dùng hợp đồng JSON bên dưới. Trình duyệt gọi các route cùng origin của Next.js: `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`. Next.js chuyển tiếp đến `/api/v1/auth/*` tại `API_URL` (biến môi trường chỉ phía server).
+
+Lớp trung gian giữ `refreshToken` trong cookie `safeops_refresh`, HttpOnly, SameSite=Lax, Secure khi production, Path=/api/auth, thời hạn tối đa 7 ngày. Refresh token không xuất hiện trong response gửi về trình duyệt. Khi refresh thành công, cookie được thay bằng token mới. Logout xóa cookie kể cả khi backend không phản hồi thành công; frontend báo lỗi nếu chưa xác nhận được thu hồi token phía backend. POST yêu cầu Origin trùng origin ứng dụng để chống yêu cầu từ website khác. Backend cần thu hồi token khi logout và triển khai rotation theo hợp đồng.
+
+Access token chỉ giữ trong bộ nhớ tab. Khi F5, AuthProvider gọi refresh rồi `/me`; không dùng dữ liệu user lưu trong browser storage để coi là đã đăng nhập. Request nghiệp vụ gọi `NEXT_PUBLIC_API_URL` (mặc định `/api/v1`) với Bearer token, retry tối đa một lần sau 401; các request đồng thời dùng chung một lần refresh. 403 không kích hoạt refresh. Lỗi mạng không bị coi là phiên bị thu hồi. Các route auth không dùng interceptor refresh đệ quy.
+
+Backend local hiện chưa có Auth: M1-13 được kiểm chứng bằng mock theo contract; nghiệm thu tích hợp thật cần backend Auth hoàn thành. Route guard, AppShell theo vai trò và form đăng ký tích hợp thuộc các task tiếp theo.
+
+Mỗi request cần xác thực gắn với revision của phiên khi gửi. Client kiểm tra lại revision sau response đầu tiên, sau refresh, sau response retry và sau khi đọc JSON. Nếu phiên đã thay đổi do logout hoặc đăng nhập tài khoản khác, request kết thúc bằng `SESSION_CHANGED`, không trả dữ liệu, không xóa phiên mới và không hiển thị Toast. Chỉ response retry 401 còn thuộc phiên hiện tại mới được xóa phiên và báo lỗi xác thực.
 
 #### `POST /api/v1/auth/login`
 

@@ -122,3 +122,18 @@ features/incidents/
    - `OPERATOR` & `COMMANDER`: Giao diện Dashboard màn hình rộng, tối ưu hiển thị danh sách hàng đợi, bản đồ chia đôi màn hình (Split view).
 3. **Trạng thái kết nối Socket (ConnectionBadge):**  
    Luôn hiển thị huy hiệu trạng thái tại Header: Xanh lá (Đã kết nối) / Vàng (Đang kết nối lại) / Đỏ (Mất kết nối).
+
+---
+
+## 7. Quy chuẩn Thẩm mỹ & Tái sử dụng UI
+
+1. **Typography & Design Tokens:**
+   - Sử dụng font `Inter` và toàn bộ hệ thống CSS variables định nghĩa tại `src/app/globals.css` (`--background`, `--card`, `--foreground`, `--primary`, `--destructive`, `--border`, `--sidebar-width: 16rem`, `--header-height: 4rem`, `--modal-width: 30rem`, `--badge-width: 6.25rem`, `--badge-height: 1.5625rem`).
+   - Không hardcode mã màu tùy ý khi đã có token tương ứng trong `globals.css`.
+2. **Quy chuẩn sử dụng `Badge`:**
+   - 9 biến thể màu mở rộng của `Badge` (`canceled`, `resolved`, `processing`, `assigned`, `pending`, `low`, `medium`, `high`, `critical`) chỉ là **visual variants**.
+   - Trong code nghiệp vụ, luôn truyền enum chuẩn từ `src/types/enums.ts` thông qua các component bọc như `<SeverityBadge />` và `<IncidentStatusBadge />`, không map màu thủ công lặp lại ở từng màn hình.
+3. **Độc lập CSS cho Component dùng chung:**
+   - Mọi component đặt tại `src/components/common/` bắt buộc tự chủ về style bằng Tailwind CSS hoặc biến trong `src/app/globals.css`; tuyệt đối không phụ thuộc vào class CSS riêng nằm trong `src/features/<feature>/*.css`.
+4. **Định dạng thời gian (NFR-10):**
+   - Mọi mốc thời gian ISO 8601 UTC trả về từ Backend đều phải định dạng hiển thị theo múi giờ `'Asia/Ho_Chi_Minh'` trước khi render ra UI.

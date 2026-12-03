@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CheckCheck,
+  Camera,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -35,6 +36,9 @@ import { ReportIllustration } from './ReportIllustration';
 
 export function ReporterHome({ initialSearch = '' }: { initialSearch?: string }) {
   const filters = useReportFilters(initialSearch);
+  const resolvedCount = reporterReports.filter((item) =>
+    ['RESOLVED', 'CLOSED'].includes(item.status),
+  ).length;
   const stats = [
     {
       label: 'Tổng báo cáo đã gửi',
@@ -42,6 +46,7 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
       note: 'Báo cáo cá nhân trong dữ liệu mẫu',
       icon: ClipboardList,
       tone: 'blue',
+      summary: 'Báo cáo của tôi',
     },
     {
       label: 'Chờ xác minh',
@@ -49,6 +54,7 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
       note: 'Đang chờ bộ phận phụ trách tiếp nhận',
       icon: Clock3,
       tone: 'amber',
+      summary: 'Chờ tiếp nhận',
     },
     {
       label: 'Đang xử lý',
@@ -57,6 +63,7 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
       note: 'Đã phân công lực lượng',
       icon: ShieldCheck,
       tone: 'indigo',
+      summary: `${reporterReports.filter((item) => item.status === 'IN_PROGRESS').length} đang tại hiện trường`,
     },
     {
       label: 'Đã giải quyết',
@@ -64,6 +71,7 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
       note: 'Cảm ơn bạn đã đồng hành cùng BQL',
       icon: CheckCheck,
       tone: 'green',
+      summary: `${Math.round((resolvedCount / reporterReports.length) * 100)}% hoàn tất`,
     },
   ];
   return (
@@ -72,37 +80,27 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
         <div>
           <span className="reporter-hero-eyebrow">
             <ShieldCheck size={14} />
-            AN TOÀN BẮT ĐẦU TỪ BẠN
+            KÊNH TIẾP NHẬN SỰ CỐ 24/7
           </span>
           <h1>
-            Phát hiện sự cố?
+            Khởi hành động khẩn cấp
             <br />
-            Hãy cho chúng tôi biết.
+            cứu nạn & an ninh
           </h1>
           <p>
-            Mỗi phản ánh của bạn giúp cộng đồng được bảo vệ tốt hơn.
-            <br />
-            Ban Quản lý luôn sẵn sàng tiếp nhận thông tin.
+            Phát hiện cháy nổ, mất an ninh hoặc tai nạn? Gửi vị trí GPS và hình ảnh cho Trực ban SOC
+            / Ban Quản lý để được tiếp nhận và hỗ trợ.
           </p>
-          <div>
-            <Link className="reporter-hero-primary" href="/reports/new?urgency=CRITICAL">
-              <Siren size={19} />
-              Báo cáo sự cố khẩn cấp
-            </Link>
-            <Link className="reporter-hero-secondary" href="/reports/new">
-              <FilePlus2 size={16} />
-              Gửi phản ánh khác
-            </Link>
-          </div>
         </div>
-        <div className="reporter-hero-visual" aria-hidden="true">
-          <div>
-            <ShieldCheck size={92} strokeWidth={1.3} />
-          </div>
-          <span>
-            <CheckCheck size={15} />
-            CÙNG BẢO VỆ CỘNG ĐỒNG
-          </span>
+        <div className="reporter-hero-actions">
+          <Link className="reporter-hero-primary" href="/new?urgency=CRITICAL">
+            <Siren size={19} />
+            Báo cáo sự cố khẩn cấp
+          </Link>
+          <Link className="reporter-hero-secondary" href="/new#evidence">
+            <Camera size={16} />
+            Chụp ảnh thực địa
+          </Link>
         </div>
       </section>
       <section className="reporter-stats" aria-label="Thống kê báo cáo cá nhân">
@@ -114,7 +112,10 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
                 <Icon size={18} />
               </i>
             </div>
-            <strong>{item.value.toString().padStart(2, '0')}</strong>
+            <div className="reporter-stat-value">
+              <strong>{item.value.toString().padStart(2, '0')}</strong>
+              <small>{item.summary}</small>
+            </div>
             <p>{item.note}</p>
           </article>
         ))}
@@ -195,7 +196,10 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
           <h2 id="my-reports-title">
             Báo cáo của tôi <span>{filters.total}</span>
           </h2>
-          <p>Theo dõi tiến trình xử lý phản ánh của bạn</p>
+          <Link className="reporter-new-link" href="/new">
+            <FilePlus2 size={14} />
+            Gửi phản ánh mới
+          </Link>
         </div>
         {filters.reports.length ? (
           <div className="reporter-card-grid">
@@ -209,24 +213,25 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
                 >
                   <Link
                     className="reporter-card-image"
-                    href={`/reports/${report.id}`}
+                    href={`/${report.id}`}
                     aria-label={`Xem chi tiết ${report.id}`}
                   >
                     <ReportIllustration
                       scene={report.scene}
                       label={`Ảnh minh họa cho ${report.title}`}
                     />
-                    <span>
+                    <span className="reporter-card-id">
                       <Flame size={12} />
                       {report.id}
                     </span>
+                    <span className="reporter-card-evidence">Ảnh minh họa</span>
                   </Link>
                   <div className="reporter-card-title">
                     <small>
                       {reportCategories.find((item) => item.code === report.category)?.name}
                     </small>
                     <h3>
-                      <Link href={`/reports/${report.id}`}>{report.title}</Link>
+                      <Link href={`/${report.id}`}>{report.title}</Link>
                     </h3>
                   </div>
                   <div className="reporter-badge-pair">
@@ -280,15 +285,12 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
                     </span>
                   </div>
                   <footer>
-                    <Link href={`/reports/${report.id}`}>
+                    <Link href={`/${report.id}`}>
                       Xem chi tiết & tiến trình
                       <ArrowUpRight size={13} />
                     </Link>
                     {report.allowedActions.includes('ADD_INFORMATION') && (
-                      <Link
-                        className="reporter-supplement-link"
-                        href={`/reports/${report.id}#supplement`}
-                      >
+                      <Link className="reporter-supplement-link" href={`/${report.id}#supplement`}>
                         Bổ sung ngay
                       </Link>
                     )}
