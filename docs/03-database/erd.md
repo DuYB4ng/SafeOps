@@ -14,16 +14,15 @@
 | --------------- | ------------------------------------------------------------------------------------------------------------ |
 | Tên bảng        | `snake_case`, số nhiều (`incidents`, `dispatches`)                                                           |
 | Tên cột         | `snake_case`                                                                                                 |
-| Khóa chính      | `id` kiểu `UUID`, sinh bằng `uuid_generate_v4()`                                                             |
+| Khóa chính      | `id` kiểu `UUID`, sinh UUIDv7 tại ứng dụng qua lớp cơ sở của entity                                          |
 | Thời gian       | `TIMESTAMPTZ`, lưu UTC (NFR-10)                                                                              |
 | Xóa mềm         | Cột `deleted_at TIMESTAMPTZ NULL`; truy vấn mặc định lọc `deleted_at IS NULL` (BR-03)                        |
 | Khóa lạc quan   | Cột `version INTEGER DEFAULT 1`, TypeORM `@VersionColumn()` — dùng trên `incidents`, `dispatches`, `units`   |
 | Cột chung       | Mọi bảng có `id`, `created_at`; hầu hết có `updated_at`; bảng nghiệp vụ chính thêm `deleted_at` và `version` |
-| Enum            | Lưu kiểu `VARCHAR` với `CHECK` constraint (TypeORM `enum` trên PostgreSQL)                                   |
+| Enum            | Lưu kiểu `VARCHAR` với `CHECK` constraint qua TypeORM `@Check`                                               |
 | JSON            | Dùng `JSONB` cho dữ liệu có cấu trúc không cần truy vấn thường xuyên                                         |
 | Quan hệ         | Khóa ngoại (`REFERENCES`) đặt `ON DELETE RESTRICT` trừ khi ghi rõ khác                                       |
 | Độ dài mặc định | `VARCHAR(255)` cho tên, email; `TEXT` cho mô tả, lý do, ghi chú                                              |
-| Extension       | `uuid-ossp` (sinh UUID) — tạo trong migration đầu tiên                                                       |
 
 ---
 
@@ -218,25 +217,25 @@ erDiagram
 
 Tài khoản người dùng. Mỗi người có đúng một vai trò (FR-AUTH-03). RESPONDER thuộc đúng một lực lượng (FR-UNIT-05).
 
-| Cột             | Kiểu           | Null | Mặc định             | Ghi chú                                                                     |
-| --------------- | -------------- | ---- | -------------------- | --------------------------------------------------------------------------- |
-| `id`            | `UUID`         | —    | `uuid_generate_v4()` | PK                                                                          |
-| `email`         | `VARCHAR(255)` | —    |                      | UK, dùng để đăng nhập                                                       |
-| `password_hash` | `VARCHAR(255)` | —    |                      | Băm bcrypt (NFR-01)                                                         |
-| `full_name`     | `VARCHAR(255)` | —    |                      | Tên hiển thị                                                                |
-| `phone`         | `VARCHAR(20)`  | ✓    |                      | Thông tin liên hệ, chỉ OPERATOR/COMMANDER xem (BR-09)                       |
-| `role`          | `VARCHAR(20)`  | —    | `'REPORTER'`         | Enum: `REPORTER`, `OPERATOR`, `RESPONDER`, `COMMANDER`, `ADMIN`             |
-| `unit_id`       | `UUID`         | ✓    |                      | FK → `units.id`; bắt buộc khi `role = 'RESPONDER'`, `NULL` cho vai trò khác |
-| `is_active`     | `BOOLEAN`      | —    | `true`               | `false` = tài khoản bị khóa (FR-ADMIN-01)                                   |
-| `created_at`    | `TIMESTAMPTZ`  | —    | `NOW()`              |                                                                             |
-| `updated_at`    | `TIMESTAMPTZ`  | —    | `NOW()`              |                                                                             |
-| `deleted_at`    | `TIMESTAMPTZ`  | ✓    |                      | Xóa mềm                                                                     |
+| Cột             | Kiểu           | Null | Mặc định     | Ghi chú                                                                     |
+| --------------- | -------------- | ---- | ------------ | --------------------------------------------------------------------------- |
+| `id`            | `UUID`         | —    |              | PK                                                                          |
+| `email`         | `VARCHAR(255)` | —    |              | UK, dùng để đăng nhập                                                       |
+| `password_hash` | `VARCHAR(255)` | —    |              | Băm bcrypt (NFR-01)                                                         |
+| `full_name`     | `VARCHAR(255)` | —    |              | Tên hiển thị                                                                |
+| `phone`         | `VARCHAR(20)`  | ✓    |              | Thông tin liên hệ, chỉ OPERATOR/COMMANDER xem (BR-09)                       |
+| `role`          | `VARCHAR(20)`  | —    | `'REPORTER'` | Enum: `REPORTER`, `OPERATOR`, `RESPONDER`, `COMMANDER`, `ADMIN`             |
+| `unit_id`       | `UUID`         | ✓    |              | FK → `units.id`; bắt buộc khi `role = 'RESPONDER'`, `NULL` cho vai trò khác |
+| `is_active`     | `BOOLEAN`      | —    | `true`       | `false` = tài khoản bị khóa (FR-ADMIN-01)                                   |
+| `created_at`    | `TIMESTAMPTZ`  | —    | `NOW()`      |                                                                             |
+| `updated_at`    | `TIMESTAMPTZ`  | —    | `NOW()`      |                                                                             |
+| `deleted_at`    | `TIMESTAMPTZ`  | ✓    |              | Xóa mềm                                                                     |
 
 **Ràng buộc:**
 
 - `UQ_users_email`: `UNIQUE (email)` chỉ khi `deleted_at IS NULL`
 - `CHK_users_role`: `role IN ('REPORTER','OPERATOR','RESPONDER','COMMANDER','ADMIN')`
-- `CHK_users_responder_unit`: nếu `role = 'RESPONDER'` thì `unit_id IS NOT NULL` — kiểm tra ở application layer vì TypeORM không hỗ trợ conditional check tốt
+- `CHK_users_responder_unit`: nếu `role = 'RESPONDER'` thì `unit_id IS NOT NULL` và các vai trò khác có `unit_id IS NULL`
 
 ---
 
@@ -244,14 +243,14 @@ Tài khoản người dùng. Mỗi người có đúng một vai trò (FR-AUTH-0
 
 Lưu refresh token để hỗ trợ đăng xuất và thu hồi phiên (FR-AUTH-02). Mỗi lần làm mới tạo bản ghi mới, thu hồi bản cũ.
 
-| Cột          | Kiểu           | Null | Mặc định             | Ghi chú                         |
-| ------------ | -------------- | ---- | -------------------- | ------------------------------- |
-| `id`         | `UUID`         | —    | `uuid_generate_v4()` | PK                              |
-| `user_id`    | `UUID`         | —    |                      | FK → `users.id`                 |
-| `token_hash` | `VARCHAR(255)` | —    |                      | Hash SHA-256 của refresh token  |
-| `expires_at` | `TIMESTAMPTZ`  | —    |                      | Thời điểm hết hạn               |
-| `is_revoked` | `BOOLEAN`      | —    | `false`              | Đã bị thu hồi (logout, làm mới) |
-| `created_at` | `TIMESTAMPTZ`  | —    | `NOW()`              |                                 |
+| Cột          | Kiểu           | Null | Mặc định | Ghi chú                         |
+| ------------ | -------------- | ---- | -------- | ------------------------------- |
+| `id`         | `UUID`         | —    |          | PK                              |
+| `user_id`    | `UUID`         | —    |          | FK → `users.id`                 |
+| `token_hash` | `VARCHAR(255)` | —    |          | Hash SHA-256 của refresh token  |
+| `expires_at` | `TIMESTAMPTZ`  | —    |          | Thời điểm hết hạn               |
+| `is_revoked` | `BOOLEAN`      | —    | `false`  | Đã bị thu hồi (logout, làm mới) |
+| `created_at` | `TIMESTAMPTZ`  | —    | `NOW()`  |                                 |
 
 **Ràng buộc:**
 
@@ -263,17 +262,17 @@ Lưu refresh token để hỗ trợ đăng xuất và thu hồi phiên (FR-AUTH-
 
 Danh mục loại sự cố (FR-ADMIN-02). ADMIN quản lý; mặc định có 5 loại ở [`overview.md`](../00-requirements/overview.md) mục 5.1.
 
-| Cột                    | Kiểu           | Null | Mặc định             | Ghi chú                                                                                       |
-| ---------------------- | -------------- | ---- | -------------------- | --------------------------------------------------------------------------------------------- |
-| `id`                   | `UUID`         | —    | `uuid_generate_v4()` | PK                                                                                            |
-| `code`                 | `VARCHAR(50)`  | —    |                      | UK. Ví dụ `SECURITY`, `FIRE`, `MEDICAL`, `INFRASTRUCTURE`, `OTHER`                            |
-| `name`                 | `VARCHAR(100)` | —    |                      | Tên hiển thị tiếng Việt, ví dụ "An ninh trật tự"                                              |
-| `description`          | `TEXT`         | ✓    |                      | Mô tả, ví dụ                                                                                  |
-| `suggested_unit_types` | `JSONB`        | —    | `'[]'`               | Mảng loại lực lượng gợi ý, ví dụ `["SECURITY"]` hoặc `["FIRE_FIGHTING","SECURITY","MEDICAL"]` |
-| `is_active`            | `BOOLEAN`      | —    | `true`               | `false` = ẩn khỏi danh sách chọn, không xóa                                                   |
-| `display_order`        | `INTEGER`      | —    | `0`                  | Thứ tự hiển thị                                                                               |
-| `created_at`           | `TIMESTAMPTZ`  | —    | `NOW()`              |                                                                                               |
-| `updated_at`           | `TIMESTAMPTZ`  | —    | `NOW()`              |                                                                                               |
+| Cột                    | Kiểu           | Null | Mặc định | Ghi chú                                                                                       |
+| ---------------------- | -------------- | ---- | -------- | --------------------------------------------------------------------------------------------- |
+| `id`                   | `UUID`         | —    |          | PK                                                                                            |
+| `code`                 | `VARCHAR(50)`  | —    |          | UK. Ví dụ `SECURITY`, `FIRE`, `MEDICAL`, `INFRASTRUCTURE`, `OTHER`                            |
+| `name`                 | `VARCHAR(100)` | —    |          | Tên hiển thị tiếng Việt, ví dụ "An ninh trật tự"                                              |
+| `description`          | `TEXT`         | ✓    |          | Mô tả, ví dụ                                                                                  |
+| `suggested_unit_types` | `JSONB`        | —    | `'[]'`   | Mảng loại lực lượng gợi ý, ví dụ `["SECURITY"]` hoặc `["FIRE_FIGHTING","SECURITY","MEDICAL"]` |
+| `is_active`            | `BOOLEAN`      | —    | `true`   | `false` = ẩn khỏi danh sách chọn, không xóa                                                   |
+| `display_order`        | `INTEGER`      | —    | `0`      | Thứ tự hiển thị                                                                               |
+| `created_at`           | `TIMESTAMPTZ`  | —    | `NOW()`  |                                                                                               |
+| `updated_at`           | `TIMESTAMPTZ`  | —    | `NOW()`  |                                                                                               |
 
 **Ràng buộc:**
 
@@ -285,27 +284,27 @@ Danh mục loại sự cố (FR-ADMIN-02). ADMIN quản lý; mặc định có 5
 
 Cảnh báo — tín hiệu thô chưa xác minh (mục 4 `overview.md`). Ba nguồn: người báo cáo, Operator nhập tay, nguồn tự động.
 
-| Cột                       | Kiểu            | Null | Mặc định             | Ghi chú                                                                                    |
-| ------------------------- | --------------- | ---- | -------------------- | ------------------------------------------------------------------------------------------ |
-| `id`                      | `UUID`          | —    | `uuid_generate_v4()` | PK                                                                                         |
-| `source`                  | `VARCHAR(20)`   | —    |                      | Enum: `REPORTER`, `OPERATOR`, `AUTOMATED` (FR-ALERT-04)                                    |
-| `reporter_id`             | `UUID`          | ✓    |                      | FK → `users.id`; người gửi báo cáo (khi `source = 'REPORTER'` hoặc `'OPERATOR'`)           |
-| `operator_id`             | `UUID`          | ✓    |                      | FK → `users.id`; Operator nhập tay (khi `source = 'OPERATOR'`)                             |
-| `incident_type_id`        | `UUID`          | ✓    |                      | FK → `incident_types.id`; có thể chưa có (BR-13), hoặc là đề xuất từ nguồn tự động (BR-14) |
-| `priority`                | `VARCHAR(20)`   | ✓    |                      | Enum: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`; `NULL` = chưa phân loại (BR-13)                 |
-| `description`             | `TEXT`          | —    |                      | Mô tả cảnh báo                                                                             |
-| `latitude`                | `DECIMAL(10,7)` | —    |                      | Vĩ độ                                                                                      |
-| `longitude`               | `DECIMAL(10,7)` | —    |                      | Kinh độ                                                                                    |
-| `location_description`    | `VARCHAR(500)`  | ✓    |                      | Mô tả vị trí bằng lời                                                                      |
-| `status`                  | `VARCHAR(20)`   | —    | `'NEW'`              | Enum: `NEW`, `CONFIRMED`, `DISMISSED`, `MERGED`                                            |
-| `incident_id`             | `UUID`          | ✓    |                      | FK → `incidents.id`; gán khi `CONFIRMED` hoặc `MERGED` (TR-AL-01, TR-AL-03)                |
-| `dismiss_reason`          | `TEXT`          | ✓    |                      | Lý do loại bỏ; bắt buộc khi `DISMISSED` (BR-02)                                            |
-| `received_at`             | `TIMESTAMPTZ`   | —    | `NOW()`              | Thời điểm nhận; bắt đầu đồng hồ SLA xác nhận                                               |
-| `handled_at`              | `TIMESTAMPTZ`   | ✓    |                      | Thời điểm rời `NEW` (xác nhận, loại bỏ hoặc gộp)                                           |
-| `confirm_sla_breached_at` | `TIMESTAMPTZ`   | ✓    |                      | Cờ vi phạm SLA xác nhận; chỉ đặt một lần                                                   |
-| `created_at`              | `TIMESTAMPTZ`   | —    | `NOW()`              |                                                                                            |
-| `updated_at`              | `TIMESTAMPTZ`   | —    | `NOW()`              |                                                                                            |
-| `deleted_at`              | `TIMESTAMPTZ`   | ✓    |                      | Xóa mềm                                                                                    |
+| Cột                       | Kiểu            | Null | Mặc định | Ghi chú                                                                                    |
+| ------------------------- | --------------- | ---- | -------- | ------------------------------------------------------------------------------------------ |
+| `id`                      | `UUID`          | —    |          | PK                                                                                         |
+| `source`                  | `VARCHAR(20)`   | —    |          | Enum: `REPORTER`, `OPERATOR`, `AUTOMATED` (FR-ALERT-04)                                    |
+| `reporter_id`             | `UUID`          | ✓    |          | FK → `users.id`; người gửi báo cáo (khi `source = 'REPORTER'` hoặc `'OPERATOR'`)           |
+| `operator_id`             | `UUID`          | ✓    |          | FK → `users.id`; Operator nhập tay (khi `source = 'OPERATOR'`)                             |
+| `incident_type_id`        | `UUID`          | ✓    |          | FK → `incident_types.id`; có thể chưa có (BR-13), hoặc là đề xuất từ nguồn tự động (BR-14) |
+| `priority`                | `VARCHAR(20)`   | ✓    |          | Enum: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`; `NULL` = chưa phân loại (BR-13)                 |
+| `description`             | `TEXT`          | —    |          | Mô tả cảnh báo                                                                             |
+| `latitude`                | `DECIMAL(10,7)` | —    |          | Vĩ độ                                                                                      |
+| `longitude`               | `DECIMAL(10,7)` | —    |          | Kinh độ                                                                                    |
+| `location_description`    | `VARCHAR(500)`  | ✓    |          | Mô tả vị trí bằng lời                                                                      |
+| `status`                  | `VARCHAR(20)`   | —    | `'NEW'`  | Enum: `NEW`, `CONFIRMED`, `DISMISSED`, `MERGED`                                            |
+| `incident_id`             | `UUID`          | ✓    |          | FK → `incidents.id`; gán khi `CONFIRMED` hoặc `MERGED` (TR-AL-01, TR-AL-03)                |
+| `dismiss_reason`          | `TEXT`          | ✓    |          | Lý do loại bỏ; bắt buộc khi `DISMISSED` (BR-02)                                            |
+| `received_at`             | `TIMESTAMPTZ`   | —    | `NOW()`  | Thời điểm nhận; bắt đầu đồng hồ SLA xác nhận                                               |
+| `handled_at`              | `TIMESTAMPTZ`   | ✓    |          | Thời điểm rời `NEW` (xác nhận, loại bỏ hoặc gộp)                                           |
+| `confirm_sla_breached_at` | `TIMESTAMPTZ`   | ✓    |          | Cờ vi phạm SLA xác nhận; chỉ đặt một lần                                                   |
+| `created_at`              | `TIMESTAMPTZ`   | —    | `NOW()`  |                                                                                            |
+| `updated_at`              | `TIMESTAMPTZ`   | —    | `NOW()`  |                                                                                            |
+| `deleted_at`              | `TIMESTAMPTZ`   | ✓    |          | Xóa mềm                                                                                    |
 
 **Ràng buộc:**
 
@@ -320,15 +319,15 @@ Cảnh báo — tín hiệu thô chưa xác minh (mục 4 `overview.md`). Ba ngu
 
 Ảnh đính kèm khi gửi báo cáo (FR-ALERT-01, BR-10: tối đa 5 ảnh, mỗi ảnh ≤ 5 MB).
 
-| Cột             | Kiểu           | Null | Mặc định             | Ghi chú                       |
-| --------------- | -------------- | ---- | -------------------- | ----------------------------- |
-| `id`            | `UUID`         | —    | `uuid_generate_v4()` | PK                            |
-| `alert_id`      | `UUID`         | —    |                      | FK → `alerts.id`              |
-| `file_path`     | `VARCHAR(500)` | —    |                      | Đường dẫn file trên server    |
-| `original_name` | `VARCHAR(255)` | —    |                      | Tên file gốc                  |
-| `file_size`     | `INTEGER`      | —    |                      | Dung lượng (bytes)            |
-| `mime_type`     | `VARCHAR(100)` | —    |                      | Kiểu MIME, ví dụ `image/jpeg` |
-| `created_at`    | `TIMESTAMPTZ`  | —    | `NOW()`              |                               |
+| Cột             | Kiểu           | Null | Mặc định | Ghi chú                       |
+| --------------- | -------------- | ---- | -------- | ----------------------------- |
+| `id`            | `UUID`         | —    |          | PK                            |
+| `alert_id`      | `UUID`         | —    |          | FK → `alerts.id`              |
+| `file_path`     | `VARCHAR(500)` | —    |          | Đường dẫn file trên server    |
+| `original_name` | `VARCHAR(255)` | —    |          | Tên file gốc                  |
+| `file_size`     | `INTEGER`      | —    |          | Dung lượng (bytes)            |
+| `mime_type`     | `VARCHAR(100)` | —    |          | Kiểu MIME, ví dụ `image/jpeg` |
+| `created_at`    | `TIMESTAMPTZ`  | —    | `NOW()`  |                               |
 
 **Ràng buộc:**
 
@@ -341,34 +340,34 @@ Cảnh báo — tín hiệu thô chưa xác minh (mục 4 `overview.md`). Ba ngu
 
 Sự cố — cảnh báo đã xác minh hoặc được tạo trực tiếp. Bảng trung tâm của hệ thống.
 
-| Cột                        | Kiểu            | Null | Mặc định             | Ghi chú                                                                                  |
-| -------------------------- | --------------- | ---- | -------------------- | ---------------------------------------------------------------------------------------- |
-| `id`                       | `UUID`          | —    | `uuid_generate_v4()` | PK                                                                                       |
-| `code`                     | `VARCHAR(30)`   | —    |                      | UK. Mã hiển thị duy nhất, ví dụ `INC-20261124-0001` (BR-01)                              |
-| `title`                    | `VARCHAR(255)`  | —    |                      | Tiêu đề ngắn gọn                                                                         |
-| `description`              | `TEXT`          | ✓    |                      | Mô tả chi tiết                                                                           |
-| `incident_type_id`         | `UUID`          | —    |                      | FK → `incident_types.id`                                                                 |
-| `priority`                 | `VARCHAR(20)`   | —    |                      | Enum: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`                                                |
-| `status`                   | `VARCHAR(20)`   | —    | `'NEW'`              | Enum: `NEW`, `CONFIRMED`, `DISPATCHED`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`, `CANCELLED` |
-| `latitude`                 | `DECIMAL(10,7)` | —    |                      | Vĩ độ                                                                                    |
-| `longitude`                | `DECIMAL(10,7)` | —    |                      | Kinh độ                                                                                  |
-| `location_description`     | `VARCHAR(500)`  | ✓    |                      | Mô tả vị trí bằng lời                                                                    |
-| `reporter_id`              | `UUID`          | ✓    |                      | FK → `users.id`; người báo cáo gốc (nếu tạo từ cảnh báo của REPORTER)                    |
-| `created_by_id`            | `UUID`          | —    |                      | FK → `users.id`; Operator/Commander tạo sự cố                                            |
-| `confirmed_by_id`          | `UUID`          | ✓    |                      | FK → `users.id`; người xác nhận; `NULL` nếu tạo từ cảnh báo (đã xác nhận khi tạo)        |
-| `resolution_note`          | `TEXT`          | ✓    |                      | Kết quả xử lý; bắt buộc khi đóng sự cố (TR-IN-07)                                        |
-| `cancel_reason`            | `TEXT`          | ✓    |                      | Lý do hủy; bắt buộc khi hủy (BR-02)                                                      |
-| `confirmed_at`             | `TIMESTAMPTZ`   | ✓    |                      | Mốc xác nhận; bắt đầu đồng hồ SLA điều phối                                              |
-| `first_dispatched_at`      | `TIMESTAMPTZ`   | ✓    |                      | Mốc điều phối đầu tiên; kết thúc SLA điều phối                                           |
-| `first_on_scene_at`        | `TIMESTAMPTZ`   | ✓    |                      | Mốc lực lượng đầu tiên đến hiện trường                                                   |
-| `resolved_at`              | `TIMESTAMPTZ`   | ✓    |                      | Mốc giải quyết; xóa khi mở lại (TR-IN-09)                                                |
-| `closed_at`                | `TIMESTAMPTZ`   | ✓    |                      | Mốc đóng; xóa khi mở lại (TR-IN-09)                                                      |
-| `cancelled_at`             | `TIMESTAMPTZ`   | ✓    |                      | Mốc hủy                                                                                  |
-| `dispatch_sla_breached_at` | `TIMESTAMPTZ`   | ✓    |                      | Cờ vi phạm SLA điều phối; chỉ đặt một lần                                                |
-| `version`                  | `INTEGER`       | —    | `1`                  | Khóa lạc quan (optimistic locking)                                                       |
-| `created_at`               | `TIMESTAMPTZ`   | —    | `NOW()`              | Nếu tạo trực tiếp, dùng làm `receivedAt` cho thống kê                                    |
-| `updated_at`               | `TIMESTAMPTZ`   | —    | `NOW()`              |                                                                                          |
-| `deleted_at`               | `TIMESTAMPTZ`   | ✓    |                      | Xóa mềm                                                                                  |
+| Cột                        | Kiểu            | Null | Mặc định | Ghi chú                                                                                  |
+| -------------------------- | --------------- | ---- | -------- | ---------------------------------------------------------------------------------------- |
+| `id`                       | `UUID`          | —    |          | PK                                                                                       |
+| `code`                     | `VARCHAR(30)`   | —    |          | UK. Mã hiển thị duy nhất, ví dụ `INC-20261124-0001` (BR-01)                              |
+| `title`                    | `VARCHAR(255)`  | —    |          | Tiêu đề ngắn gọn                                                                         |
+| `description`              | `TEXT`          | ✓    |          | Mô tả chi tiết                                                                           |
+| `incident_type_id`         | `UUID`          | —    |          | FK → `incident_types.id`                                                                 |
+| `priority`                 | `VARCHAR(20)`   | —    |          | Enum: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`                                                |
+| `status`                   | `VARCHAR(20)`   | —    | `'NEW'`  | Enum: `NEW`, `CONFIRMED`, `DISPATCHED`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`, `CANCELLED` |
+| `latitude`                 | `DECIMAL(10,7)` | —    |          | Vĩ độ                                                                                    |
+| `longitude`                | `DECIMAL(10,7)` | —    |          | Kinh độ                                                                                  |
+| `location_description`     | `VARCHAR(500)`  | ✓    |          | Mô tả vị trí bằng lời                                                                    |
+| `reporter_id`              | `UUID`          | ✓    |          | FK → `users.id`; người báo cáo gốc (nếu tạo từ cảnh báo của REPORTER)                    |
+| `created_by_id`            | `UUID`          | —    |          | FK → `users.id`; Operator/Commander tạo sự cố                                            |
+| `confirmed_by_id`          | `UUID`          | ✓    |          | FK → `users.id`; người xác nhận; `NULL` nếu tạo từ cảnh báo (đã xác nhận khi tạo)        |
+| `resolution_note`          | `TEXT`          | ✓    |          | Kết quả xử lý; bắt buộc khi đóng sự cố (TR-IN-07)                                        |
+| `cancel_reason`            | `TEXT`          | ✓    |          | Lý do hủy; bắt buộc khi hủy (BR-02)                                                      |
+| `confirmed_at`             | `TIMESTAMPTZ`   | ✓    |          | Mốc xác nhận; bắt đầu đồng hồ SLA điều phối                                              |
+| `first_dispatched_at`      | `TIMESTAMPTZ`   | ✓    |          | Mốc điều phối đầu tiên; kết thúc SLA điều phối                                           |
+| `first_on_scene_at`        | `TIMESTAMPTZ`   | ✓    |          | Mốc lực lượng đầu tiên đến hiện trường                                                   |
+| `resolved_at`              | `TIMESTAMPTZ`   | ✓    |          | Mốc giải quyết; xóa khi mở lại (TR-IN-09)                                                |
+| `closed_at`                | `TIMESTAMPTZ`   | ✓    |          | Mốc đóng; xóa khi mở lại (TR-IN-09)                                                      |
+| `cancelled_at`             | `TIMESTAMPTZ`   | ✓    |          | Mốc hủy                                                                                  |
+| `dispatch_sla_breached_at` | `TIMESTAMPTZ`   | ✓    |          | Cờ vi phạm SLA điều phối; chỉ đặt một lần                                                |
+| `version`                  | `INTEGER`       | —    | `1`      | Khóa lạc quan (optimistic locking)                                                       |
+| `created_at`               | `TIMESTAMPTZ`   | —    | `NOW()`  | Nếu tạo trực tiếp, dùng làm `receivedAt` cho thống kê                                    |
+| `updated_at`               | `TIMESTAMPTZ`   | —    | `NOW()`  |                                                                                          |
+| `deleted_at`               | `TIMESTAMPTZ`   | ✓    |          | Xóa mềm                                                                                  |
 
 **Ràng buộc:**
 
@@ -378,9 +377,9 @@ Sự cố — cảnh báo đã xác minh hoặc được tạo trực tiếp. B�
 
 **Quy tắc sinh mã hiển thị (BR-01):**
 
-Định dạng: `INC-YYYYMMDD-NNNN` trong đó `NNNN` là số thứ tự trong ngày, đệm 0.
+Định dạng: `INC-YYYYMMDD-NNNN`. Ngày tính theo `Asia/Ho_Chi_Minh`, số thứ tự từ 1 đến 9999 được đệm 0.
 
-Cách sinh: dùng sequence hoặc đếm trong ngày. Gợi ý dùng hàm `generateIncidentCode()` trong `common/utils/code-generator.util.ts`, chạy trong transaction để đảm bảo duy nhất.
+Hàm `generateIncidentCode()` định dạng mã từ thời điểm tạo và số thứ tự đã cấp. Module sự cố cấp số thứ tự trong transaction khi triển khai S4.1. Ràng buộc duy nhất trên `code` bảo vệ tính duy nhất.
 
 ---
 
@@ -388,17 +387,17 @@ Cách sinh: dùng sequence hoặc đếm trong ngày. Gợi ý dùng hàm `gener
 
 Ảnh đính kèm sự cố (FR-INC-05). Bao gồm ảnh chuyển từ cảnh báo khi xác nhận, và ảnh thêm bởi Operator.
 
-| Cột               | Kiểu           | Null | Mặc định             | Ghi chú                                                 |
-| ----------------- | -------------- | ---- | -------------------- | ------------------------------------------------------- |
-| `id`              | `UUID`         | —    | `uuid_generate_v4()` | PK                                                      |
-| `incident_id`     | `UUID`         | —    |                      | FK → `incidents.id`                                     |
-| `uploaded_by_id`  | `UUID`         | —    |                      | FK → `users.id`                                         |
-| `source_alert_id` | `UUID`         | ✓    |                      | FK → `alerts.id`; `NOT NULL` nếu ảnh chuyển từ cảnh báo |
-| `file_path`       | `VARCHAR(500)` | —    |                      | Đường dẫn file trên server                              |
-| `original_name`   | `VARCHAR(255)` | —    |                      | Tên file gốc                                            |
-| `file_size`       | `INTEGER`      | —    |                      | Dung lượng (bytes)                                      |
-| `mime_type`       | `VARCHAR(100)` | —    |                      | Kiểu MIME                                               |
-| `created_at`      | `TIMESTAMPTZ`  | —    | `NOW()`              |                                                         |
+| Cột               | Kiểu           | Null | Mặc định | Ghi chú                                                 |
+| ----------------- | -------------- | ---- | -------- | ------------------------------------------------------- |
+| `id`              | `UUID`         | —    |          | PK                                                      |
+| `incident_id`     | `UUID`         | —    |          | FK → `incidents.id`                                     |
+| `uploaded_by_id`  | `UUID`         | —    |          | FK → `users.id`                                         |
+| `source_alert_id` | `UUID`         | ✓    |          | FK → `alerts.id`; `NOT NULL` nếu ảnh chuyển từ cảnh báo |
+| `file_path`       | `VARCHAR(500)` | —    |          | Đường dẫn file trên server                              |
+| `original_name`   | `VARCHAR(255)` | —    |          | Tên file gốc                                            |
+| `file_size`       | `INTEGER`      | —    |          | Dung lượng (bytes)                                      |
+| `mime_type`       | `VARCHAR(100)` | —    |          | Kiểu MIME                                               |
+| `created_at`      | `TIMESTAMPTZ`  | —    | `NOW()`  |                                                         |
 
 ---
 
@@ -406,20 +405,20 @@ Cách sinh: dùng sequence hoặc đếm trong ngày. Gợi ý dùng hàm `gener
 
 Lực lượng xử lý (FR-UNIT-01 đến FR-UNIT-05).
 
-| Cột            | Kiểu            | Null | Mặc định             | Ghi chú                                                   |
-| -------------- | --------------- | ---- | -------------------- | --------------------------------------------------------- |
-| `id`           | `UUID`          | —    | `uuid_generate_v4()` | PK                                                        |
-| `name`         | `VARCHAR(255)`  | —    |                      | Tên lực lượng, ví dụ "Tổ bảo vệ A"                        |
-| `type`         | `VARCHAR(20)`   | —    |                      | Enum: `SECURITY`, `FIRE_FIGHTING`, `MEDICAL`, `TECHNICAL` |
-| `status`       | `VARCHAR(20)`   | —    | `'OFFLINE'`          | Enum: `AVAILABLE`, `BUSY`, `OFFLINE`                      |
-| `area`         | `VARCHAR(255)`  | ✓    |                      | Khu vực phụ trách                                         |
-| `contact_info` | `VARCHAR(255)`  | ✓    |                      | Thông tin liên hệ (số điện thoại, bộ đàm)                 |
-| `latitude`     | `DECIMAL(10,7)` | ✓    |                      | Vĩ độ hiện tại; cập nhật thủ công (A-08)                  |
-| `longitude`    | `DECIMAL(10,7)` | ✓    |                      | Kinh độ hiện tại                                          |
-| `version`      | `INTEGER`       | —    | `1`                  | Khóa lạc quan                                             |
-| `created_at`   | `TIMESTAMPTZ`   | —    | `NOW()`              |                                                           |
-| `updated_at`   | `TIMESTAMPTZ`   | —    | `NOW()`              |                                                           |
-| `deleted_at`   | `TIMESTAMPTZ`   | ✓    |                      | Xóa mềm                                                   |
+| Cột            | Kiểu            | Null | Mặc định    | Ghi chú                                                   |
+| -------------- | --------------- | ---- | ----------- | --------------------------------------------------------- |
+| `id`           | `UUID`          | —    |             | PK                                                        |
+| `name`         | `VARCHAR(255)`  | —    |             | Tên lực lượng, ví dụ "Tổ bảo vệ A"                        |
+| `type`         | `VARCHAR(20)`   | —    |             | Enum: `SECURITY`, `FIRE_FIGHTING`, `MEDICAL`, `TECHNICAL` |
+| `status`       | `VARCHAR(20)`   | —    | `'OFFLINE'` | Enum: `AVAILABLE`, `BUSY`, `OFFLINE`                      |
+| `area`         | `VARCHAR(255)`  | ✓    |             | Khu vực phụ trách                                         |
+| `contact_info` | `VARCHAR(255)`  | ✓    |             | Thông tin liên hệ (số điện thoại, bộ đàm)                 |
+| `latitude`     | `DECIMAL(10,7)` | ✓    |             | Vĩ độ hiện tại; cập nhật thủ công (A-08)                  |
+| `longitude`    | `DECIMAL(10,7)` | ✓    |             | Kinh độ hiện tại                                          |
+| `version`      | `INTEGER`       | —    | `1`         | Khóa lạc quan                                             |
+| `created_at`   | `TIMESTAMPTZ`   | —    | `NOW()`     |                                                           |
+| `updated_at`   | `TIMESTAMPTZ`   | —    | `NOW()`     |                                                           |
+| `deleted_at`   | `TIMESTAMPTZ`   | ✓    |             | Xóa mềm                                                   |
 
 **Ràng buộc:**
 
@@ -432,28 +431,28 @@ Lực lượng xử lý (FR-UNIT-01 đến FR-UNIT-05).
 
 Lệnh điều phối — giao lực lượng xử lý sự cố (FR-DISP-01 đến FR-DISP-10).
 
-| Cột              | Kiểu          | Null | Mặc định             | Ghi chú                                                                               |
-| ---------------- | ------------- | ---- | -------------------- | ------------------------------------------------------------------------------------- |
-| `id`             | `UUID`        | —    | `uuid_generate_v4()` | PK                                                                                    |
-| `incident_id`    | `UUID`        | —    |                      | FK → `incidents.id`                                                                   |
-| `unit_id`        | `UUID`        | —    |                      | FK → `units.id`                                                                       |
-| `assigned_by_id` | `UUID`        | —    |                      | FK → `users.id`; Operator/Commander đã giao lệnh                                      |
-| `status`         | `VARCHAR(20)` | —    | `'ASSIGNED'`         | Enum: `ASSIGNED`, `ACCEPTED`, `EN_ROUTE`, `ON_SCENE`, `DONE`, `DECLINED`, `CANCELLED` |
-| `instruction`    | `TEXT`        | ✓    |                      | Chỉ dẫn của Operator khi giao lệnh                                                    |
-| `decline_reason` | `TEXT`        | ✓    |                      | Lý do từ chối; bắt buộc khi `DECLINED` (BR-02)                                        |
-| `cancel_reason`  | `TEXT`        | ✓    |                      | Lý do thu hồi/hủy; bắt buộc khi `CANCELLED` (BR-02)                                   |
-| `result_note`    | `TEXT`        | ✓    |                      | Ghi chú kết quả xử lý khi `DONE`                                                      |
-| `assigned_at`    | `TIMESTAMPTZ` | —    | `NOW()`              | Thời điểm giao lệnh                                                                   |
-| `accepted_at`    | `TIMESTAMPTZ` | ✓    |                      | Thời điểm chấp nhận                                                                   |
-| `en_route_at`    | `TIMESTAMPTZ` | ✓    |                      | Thời điểm bắt đầu di chuyển                                                           |
-| `on_scene_at`    | `TIMESTAMPTZ` | ✓    |                      | Thời điểm đến hiện trường                                                             |
-| `done_at`        | `TIMESTAMPTZ` | ✓    |                      | Thời điểm hoàn thành                                                                  |
-| `declined_at`    | `TIMESTAMPTZ` | ✓    |                      | Thời điểm từ chối                                                                     |
-| `cancelled_at`   | `TIMESTAMPTZ` | ✓    |                      | Thời điểm bị thu hồi                                                                  |
-| `version`        | `INTEGER`     | —    | `1`                  | Khóa lạc quan                                                                         |
-| `created_at`     | `TIMESTAMPTZ` | —    | `NOW()`              |                                                                                       |
-| `updated_at`     | `TIMESTAMPTZ` | —    | `NOW()`              |                                                                                       |
-| `deleted_at`     | `TIMESTAMPTZ` | ✓    |                      | Xóa mềm                                                                               |
+| Cột              | Kiểu          | Null | Mặc định     | Ghi chú                                                                               |
+| ---------------- | ------------- | ---- | ------------ | ------------------------------------------------------------------------------------- |
+| `id`             | `UUID`        | —    |              | PK                                                                                    |
+| `incident_id`    | `UUID`        | —    |              | FK → `incidents.id`                                                                   |
+| `unit_id`        | `UUID`        | —    |              | FK → `units.id`                                                                       |
+| `assigned_by_id` | `UUID`        | —    |              | FK → `users.id`; Operator/Commander đã giao lệnh                                      |
+| `status`         | `VARCHAR(20)` | —    | `'ASSIGNED'` | Enum: `ASSIGNED`, `ACCEPTED`, `EN_ROUTE`, `ON_SCENE`, `DONE`, `DECLINED`, `CANCELLED` |
+| `instruction`    | `TEXT`        | ✓    |              | Chỉ dẫn của Operator khi giao lệnh                                                    |
+| `decline_reason` | `TEXT`        | ✓    |              | Lý do từ chối; bắt buộc khi `DECLINED` (BR-02)                                        |
+| `cancel_reason`  | `TEXT`        | ✓    |              | Lý do thu hồi/hủy; bắt buộc khi `CANCELLED` (BR-02)                                   |
+| `result_note`    | `TEXT`        | ✓    |              | Ghi chú kết quả xử lý khi `DONE`                                                      |
+| `assigned_at`    | `TIMESTAMPTZ` | —    | `NOW()`      | Thời điểm giao lệnh                                                                   |
+| `accepted_at`    | `TIMESTAMPTZ` | ✓    |              | Thời điểm chấp nhận                                                                   |
+| `en_route_at`    | `TIMESTAMPTZ` | ✓    |              | Thời điểm bắt đầu di chuyển                                                           |
+| `on_scene_at`    | `TIMESTAMPTZ` | ✓    |              | Thời điểm đến hiện trường                                                             |
+| `done_at`        | `TIMESTAMPTZ` | ✓    |              | Thời điểm hoàn thành                                                                  |
+| `declined_at`    | `TIMESTAMPTZ` | ✓    |              | Thời điểm từ chối                                                                     |
+| `cancelled_at`   | `TIMESTAMPTZ` | ✓    |              | Thời điểm bị thu hồi                                                                  |
+| `version`        | `INTEGER`     | —    | `1`          | Khóa lạc quan                                                                         |
+| `created_at`     | `TIMESTAMPTZ` | —    | `NOW()`      |                                                                                       |
+| `updated_at`     | `TIMESTAMPTZ` | —    | `NOW()`      |                                                                                       |
+| `deleted_at`     | `TIMESTAMPTZ` | ✓    |              | Xóa mềm                                                                               |
 
 **Ràng buộc:**
 
@@ -471,16 +470,16 @@ Lệnh điều phối — giao lực lượng xử lý sự cố (FR-DISP-01 đ�
 
 Ảnh hiện trường do lực lượng đính kèm (FR-DISP-09).
 
-| Cột              | Kiểu           | Null | Mặc định             | Ghi chú                            |
-| ---------------- | -------------- | ---- | -------------------- | ---------------------------------- |
-| `id`             | `UUID`         | —    | `uuid_generate_v4()` | PK                                 |
-| `dispatch_id`    | `UUID`         | —    |                      | FK → `dispatches.id`               |
-| `uploaded_by_id` | `UUID`         | —    |                      | FK → `users.id`; RESPONDER tải lên |
-| `file_path`      | `VARCHAR(500)` | —    |                      | Đường dẫn file trên server         |
-| `original_name`  | `VARCHAR(255)` | —    |                      | Tên file gốc                       |
-| `file_size`      | `INTEGER`      | —    |                      | Dung lượng (bytes)                 |
-| `mime_type`      | `VARCHAR(100)` | —    |                      | Kiểu MIME                          |
-| `created_at`     | `TIMESTAMPTZ`  | —    | `NOW()`              |                                    |
+| Cột              | Kiểu           | Null | Mặc định | Ghi chú                            |
+| ---------------- | -------------- | ---- | -------- | ---------------------------------- |
+| `id`             | `UUID`         | —    |          | PK                                 |
+| `dispatch_id`    | `UUID`         | —    |          | FK → `dispatches.id`               |
+| `uploaded_by_id` | `UUID`         | —    |          | FK → `users.id`; RESPONDER tải lên |
+| `file_path`      | `VARCHAR(500)` | —    |          | Đường dẫn file trên server         |
+| `original_name`  | `VARCHAR(255)` | —    |          | Tên file gốc                       |
+| `file_size`      | `INTEGER`      | —    |          | Dung lượng (bytes)                 |
+| `mime_type`      | `VARCHAR(100)` | —    |          | Kiểu MIME                          |
+| `created_at`     | `TIMESTAMPTZ`  | —    | `NOW()`  |                                    |
 
 **Ràng buộc:**
 
@@ -490,20 +489,20 @@ Lệnh điều phối — giao lực lượng xử lý sự cố (FR-DISP-01 đ�
 
 ### 3.11 `incident_logs`
 
-Nhật ký bất biến — ghi lại mọi thao tác trên sự cố (FR-LOG-01 đến FR-LOG-03). **Không có cột `updated_at`, `deleted_at`** — không thể sửa/xóa (BR-03, NFR-04).
+Nhật ký bất biến — ghi lại mọi thao tác trên sự cố (FR-LOG-01 đến FR-LOG-03). **Không có cột `updated_at`, `deleted_at`**. Trigger PostgreSQL chặn UPDATE, DELETE và TRUNCATE (BR-03, NFR-04).
 
-| Cột           | Kiểu          | Null | Mặc định             | Ghi chú                                               |
-| ------------- | ------------- | ---- | -------------------- | ----------------------------------------------------- |
-| `id`          | `UUID`        | —    | `uuid_generate_v4()` | PK                                                    |
-| `incident_id` | `UUID`        | —    |                      | FK → `incidents.id`                                   |
-| `actor_id`    | `UUID`        | ✓    |                      | FK → `users.id`; `NULL` khi `actor_type = 'SYSTEM'`   |
-| `actor_type`  | `VARCHAR(10)` | —    |                      | Enum: `USER`, `SYSTEM`                                |
-| `action`      | `VARCHAR(50)` | —    |                      | Loại hành động (xem bảng bên dưới)                    |
-| `from_value`  | `TEXT`        | ✓    |                      | Giá trị cũ (trạng thái hoặc giá trị trường)           |
-| `to_value`    | `TEXT`        | ✓    |                      | Giá trị mới                                           |
-| `reason`      | `TEXT`        | ✓    |                      | Lý do (khi BR-02 yêu cầu)                             |
-| `metadata`    | `JSONB`       | ✓    |                      | Dữ liệu bổ sung: `dispatchId`, `unitId`, `alertId`... |
-| `created_at`  | `TIMESTAMPTZ` | —    | `NOW()`              | Thời điểm hành động                                   |
+| Cột           | Kiểu          | Null | Mặc định | Ghi chú                                               |
+| ------------- | ------------- | ---- | -------- | ----------------------------------------------------- |
+| `id`          | `UUID`        | —    |          | PK                                                    |
+| `incident_id` | `UUID`        | —    |          | FK → `incidents.id`                                   |
+| `actor_id`    | `UUID`        | ✓    |          | FK → `users.id`; `NULL` khi `actor_type = 'SYSTEM'`   |
+| `actor_type`  | `VARCHAR(10)` | —    |          | Enum: `USER`, `SYSTEM`                                |
+| `action`      | `VARCHAR(50)` | —    |          | Loại hành động (xem bảng bên dưới)                    |
+| `from_value`  | `TEXT`        | ✓    |          | Giá trị cũ (trạng thái hoặc giá trị trường)           |
+| `to_value`    | `TEXT`        | ✓    |          | Giá trị mới                                           |
+| `reason`      | `TEXT`        | ✓    |          | Lý do (khi BR-02 yêu cầu)                             |
+| `metadata`    | `JSONB`       | ✓    |          | Dữ liệu bổ sung: `dispatchId`, `unitId`, `alertId`... |
+| `created_at`  | `TIMESTAMPTZ` | —    | `NOW()`  | Thời điểm hành động                                   |
 
 **Các giá trị `action`:**
 
@@ -541,16 +540,16 @@ Nhật ký bất biến — ghi lại mọi thao tác trên sự cố (FR-LOG-01
 
 Thông báo cá nhân (FR-NOTI-01 đến FR-NOTI-03). Lưu vào DB trước, rồi đẩy socket.
 
-| Cột          | Kiểu           | Null | Mặc định             | Ghi chú                                           |
-| ------------ | -------------- | ---- | -------------------- | ------------------------------------------------- |
-| `id`         | `UUID`         | —    | `uuid_generate_v4()` | PK                                                |
-| `user_id`    | `UUID`         | —    |                      | FK → `users.id`; người nhận                       |
-| `type`       | `VARCHAR(30)`  | —    |                      | Enum loại thông báo (xem bảng bên dưới)           |
-| `title`      | `VARCHAR(255)` | —    |                      | Tiêu đề hiển thị                                  |
-| `body`       | `TEXT`         | ✓    |                      | Nội dung chi tiết                                 |
-| `link`       | `VARCHAR(255)` | ✓    |                      | Đường dẫn trong ứng dụng, ví dụ `/incidents/{id}` |
-| `is_read`    | `BOOLEAN`      | —    | `false`              | Đã đọc                                            |
-| `created_at` | `TIMESTAMPTZ`  | —    | `NOW()`              |                                                   |
+| Cột          | Kiểu           | Null | Mặc định | Ghi chú                                           |
+| ------------ | -------------- | ---- | -------- | ------------------------------------------------- |
+| `id`         | `UUID`         | —    |          | PK                                                |
+| `user_id`    | `UUID`         | —    |          | FK → `users.id`; người nhận                       |
+| `type`       | `VARCHAR(30)`  | —    |          | Enum loại thông báo (xem bảng bên dưới)           |
+| `title`      | `VARCHAR(255)` | —    |          | Tiêu đề hiển thị                                  |
+| `body`       | `TEXT`         | ✓    |          | Nội dung chi tiết                                 |
+| `link`       | `VARCHAR(255)` | ✓    |          | Đường dẫn trong ứng dụng, ví dụ `/incidents/{id}` |
+| `is_read`    | `BOOLEAN`      | —    | `false`  | Đã đọc                                            |
+| `created_at` | `TIMESTAMPTZ`  | —    | `NOW()`  |                                                   |
 
 **Các giá trị `type`** (từ [`realtime-events.md`](../02-architecture/realtime-events.md) mục 5.3):
 
@@ -672,8 +671,7 @@ Khoảng cách chính xác tính bằng Haversine trong `common/utils/geo.util.t
 
 Migration đầu tiên (`initial-schema`) nên:
 
-1. Tạo extension `uuid-ossp`.
-2. Tạo toàn bộ bảng theo thứ tự phụ thuộc:
+1. Tạo toàn bộ bảng theo thứ tự phụ thuộc:
    - `incident_types` (không phụ thuộc)
    - `units` (không phụ thuộc)
    - `users` (phụ thuộc `units`)
@@ -686,11 +684,11 @@ Migration đầu tiên (`initial-schema`) nên:
    - `dispatch_attachments` (phụ thuộc `dispatches`, `users`)
    - `incident_logs` (phụ thuộc `incidents`, `users`)
    - `notifications` (phụ thuộc `users`)
-3. Tạo tất cả chỉ mục ở mục 4.
+2. Tạo tất cả chỉ mục ở mục 4 và trigger bảo vệ nhật ký ở mục 3.11.
 
 ```bash
 # Sinh migration (chạy trong container hoặc local)
-pnpm migration:generate -- initial-schema
+pnpm migration:generate src/database/migrations/InitialSchema
 
 # Chạy migration
 pnpm migration:run

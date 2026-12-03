@@ -3,32 +3,34 @@
 > **Master Plan:** [`../implementation-plan.md`](../implementation-plan.md)  
 > **Quy chuẩn bắt buộc:** [`AGENTS.md`](../../../AGENTS.md), [`.agent/rules/10-backend-nestjs.md`](../../../.agent/rules/10-backend-nestjs.md), [`.agent/rules/30-database-typeorm.md`](../../../.agent/rules/30-database-typeorm.md), [`.agent/rules/40-realtime-socketio.md`](../../../.agent/rules/40-realtime-socketio.md), [`.agent/rules/50-security-rbac.md`](../../../.agent/rules/50-security-rbac.md).
 
-> **Quy tắc cho AI Agent:**  
-> 1. Khi bắt đầu phiên làm việc Backend, **đọc bảng Progress Tracker** bên dưới để biết đang ở Epic/Story nào.  
+> **Quy tắc cho AI Agent:**
+>
+> 1. Khi bắt đầu phiên làm việc Backend, **đọc bảng Progress Tracker** bên dưới để biết đang ở Epic/Story nào.
 > 2. Khi hoàn thành một đầu việc hoặc Story (đã pass `pnpm lint`, `pnpm test`, `pnpm build`), **bắt buộc đánh dấu `[x]`** vào checklist và cập nhật trạng thái Epic tương ứng.
 
 ---
 
 ## Progress Tracker (Tổng quan Tiến độ Backend)
 
-| Epic | Tên Epic | Stories | Trạng thái | Ghi chú |
-|---|---|---|---|---|
-| **E0** | Nền móng & Core Foundation | S0.1 `[x]` · S0.2 `[ ]` · S0.3 `[ ]` | `IN PROGRESS` | Đã xong S0.1 (Core Foundation, Zod, Pino, Pool, Docker) |
-| **E1** | Auth & RBAC Guards | S1.1 `[ ]` · S1.2 `[ ]` · S1.3 `[ ]` · S1.4 `[ ]` | `TODO` | Chờ E0 (S0.2, S0.3) |
-| **E2** | Admin: Users & Incident Types | S2.1 `[ ]` · S2.2 `[ ]` · S2.3 `[ ]` | `TODO` | Chờ E1 |
-| **E3** | Uploads & Alerts | S3.1 `[ ]` · S3.2 `[ ]` · S3.3 `[ ]` · S3.4 `[ ]` · S3.5 `[ ]` | `TODO` | Chờ E1, E2 |
-| **E4** | Incidents & Incident Logs | S4.1 `[ ]` · S4.2 `[ ]` · S4.3 `[ ]` · S4.4 `[ ]` · S4.5 `[ ]` | `TODO` | Chờ E3 |
-| **E5** | Units & Gợi ý Điều phối | S5.1 `[ ]` · S5.2 `[ ]` · S5.3 `[ ]` | `TODO` | Chờ E2 |
-| **E6** | Dispatch Engine & Transactions | S6.1 `[ ]` · S6.2 `[ ]` · S6.3 `[ ]` · S6.4 `[ ]` | `TODO` | Chờ E4, E5 |
-| **E7** | Realtime Socket.IO & Listeners | S7.1 `[ ]` · S7.2 `[ ]` | `TODO` | Chờ E1, E6 |
-| **E8** | Notifications & SLA Cron | S8.1 `[ ]` · S8.2 `[ ]` · S8.3 `[ ]` | `TODO` | Chờ E7 |
-| **E9** | Statistics, Simulator & E2E | S9.1 `[ ]` · S9.2 `[ ]` · S9.3 `[ ]` | `TODO` | Chờ E6, E8 |
+| Epic   | Tên Epic                       | Stories                                                        | Trạng thái | Ghi chú                                                       |
+| ------ | ------------------------------ | -------------------------------------------------------------- | ---------- | ------------------------------------------------------------- |
+| **E0** | Nền móng & Core Foundation     | S0.1 `[x]` · S0.2 `[x]` · S0.3 `[x]`                           | `DONE`     | Đã kiểm tra migration, rollback, seed lặp và bộ kiểm thử core |
+| **E1** | Auth & RBAC Guards             | S1.1 `[ ]` · S1.2 `[ ]` · S1.3 `[ ]` · S1.4 `[ ]`              | `TODO`     | E0 đã hoàn thành                                              |
+| **E2** | Admin: Users & Incident Types  | S2.1 `[ ]` · S2.2 `[ ]` · S2.3 `[ ]`                           | `TODO`     | Chờ E1                                                        |
+| **E3** | Uploads & Alerts               | S3.1 `[ ]` · S3.2 `[ ]` · S3.3 `[ ]` · S3.4 `[ ]` · S3.5 `[ ]` | `TODO`     | Chờ E1, E2                                                    |
+| **E4** | Incidents & Incident Logs      | S4.1 `[ ]` · S4.2 `[ ]` · S4.3 `[ ]` · S4.4 `[ ]` · S4.5 `[ ]` | `TODO`     | Chờ E3                                                        |
+| **E5** | Units & Gợi ý Điều phối        | S5.1 `[ ]` · S5.2 `[ ]` · S5.3 `[ ]`                           | `TODO`     | Chờ E2                                                        |
+| **E6** | Dispatch Engine & Transactions | S6.1 `[ ]` · S6.2 `[ ]` · S6.3 `[ ]` · S6.4 `[ ]`              | `TODO`     | Chờ E4, E5                                                    |
+| **E7** | Realtime Socket.IO & Listeners | S7.1 `[ ]` · S7.2 `[ ]`                                        | `TODO`     | Chờ E1, E6                                                    |
+| **E8** | Notifications & SLA Cron       | S8.1 `[ ]` · S8.2 `[ ]` · S8.3 `[ ]`                           | `TODO`     | Chờ E7                                                        |
+| **E9** | Statistics, Simulator & E2E    | S9.1 `[ ]` · S9.2 `[ ]` · S9.3 `[ ]`                           | `TODO`     | Chờ E6, E8                                                    |
 
 ---
 
 ## E0 — Nền móng, Hạ tầng & Core Foundation
 
 ### S0.1 — Core Foundation & Docker Environment (`P0`, Enabler) — **DONE**
+
 - [x] Khung thư mục `bootstrap/`, `config/`, `common/`, `shared/`, `database/`, `modules/health/`.
 - [x] Validate biến môi trường bằng Zod (`src/config/env.validation.ts` + `env-file.ts` hỗ trợ `.env.dev`/`.env.prod`).
 - [x] Cấu hình TypeORM driver `pg`, `SnakeNamingStrategy`, `synchronize: false`, Connection Pool (`src/config/database.config.ts`, `src/database/data-source.ts`).
@@ -38,43 +40,51 @@
 - [x] `setup-app.ts`: Helmet, Cookie Parser, CORS động, `ValidationPipe`, `/api/v1`, Swagger `/api/docs`, Throttler Global Guard.
 - [x] Pass `pnpm lint`, `pnpm test` (7 tests), `pnpm build`.
 
-### S0.2 — Schema 12 bảng, TypeORM Entities, Migration đầu tiên & Seed (`P0`, Enabler)
-- [ ] Khai báo Entities cho toàn bộ 12 bảng theo [`erd.md`](../../03-database/erd.md) kế thừa `BaseUuidEntity` (ngoại trừ `incident_logs` không có `updatedAt`/`deletedAt`):
-  - [ ] `users`, `refresh_tokens`
-  - [ ] `incident_types`, `alerts`, `alert_attachments`
-  - [ ] `incidents`, `incident_attachments` (`@VersionColumn`)
-  - [ ] `units`, `dispatches`, `dispatch_attachments` (`@VersionColumn`)
-  - [ ] `incident_logs`, `notifications`
-- [ ] Sinh migration đầu tiên (`pnpm migration:generate`) gồm đầy đủ FK `ON DELETE RESTRICT`, composite indexes và partial index `IDX_alerts_new_location`.
-- [ ] Chạy `pnpm migration:run` và kiểm tra `pnpm migration:revert` hoạt động sạch.
-- [ ] Viết `src/database/seeds/seed.ts` (idempotent): 5 loại sự cố, 5 đội lực lượng tại TP.HCM, 11 tài khoản mẫu `{Role}@123`.
+### S0.2 — Schema 12 bảng, TypeORM Entities, Migration đầu tiên & Seed (`P0`, Enabler) — **DONE**
 
-### S0.3 — Tầng `common/` dùng chung: Enums, Errors, State Machine & Utils (`P0`, Enabler)
-- [ ] `src/common/enums/`: `UserRole`, `AlertSource`, `AlertStatus`, `IncidentPriority`, `IncidentStatus`, `DispatchStatus`, `UnitType`, `UnitStatus`, `NotificationType`, `LogAction`.
-- [ ] `src/common/errors/`: Các class lỗi nghiệp vụ chuẩn (`InvalidTransitionError`, `ReasonRequiredError`, `ResolutionRequiredError`, `MissingClassificationError`, `UnitNotAvailableError`, `UnitHasActiveDispatchError`, `IncidentNotDispatchableError`, `ForbiddenScopeError`).
-- [ ] `src/common/state-machine/`: Interface `TransitionRule` và hàm thuần `findTransition()`.
-- [ ] `src/common/events/domain-events.ts`: Hằng số tên sự kiện nội bộ `EventEmitter2` và payload interfaces.
-- [ ] `src/common/utils/geo.util.ts` (Haversine distance in meters + bounding box) và `code-generator.util.ts` (`INC-YYYYMMDD-NNNN`).
-- [ ] Unit test đạt 100% cho `geo.util.ts` và `findTransition()`.
+- [x] Khai báo entity cho toàn bộ 12 bảng theo [`erd.md`](../../03-database/erd.md), dùng các lớp cơ sở UUIDv7 tương ứng với cột thời gian của từng bảng:
+  - [x] `users`, `refresh_tokens`
+  - [x] `incident_types`, `alerts`, `alert_attachments`
+  - [x] `incidents` (`@VersionColumn`), `incident_attachments`
+  - [x] `units`, `dispatches` (cả hai có `@VersionColumn`), `dispatch_attachments`
+  - [x] `incident_logs`, `notifications`
+- [x] Sinh migration đầu tiên (`pnpm migration:generate`) gồm đầy đủ FK `ON DELETE RESTRICT`, composite indexes và partial index `IDX_alerts_new_location`.
+- [x] Chạy `pnpm migration:run` và kiểm tra `pnpm migration:revert` hoạt động sạch.
+- [x] Viết `src/database/seeds/seed.ts` (idempotent): 5 loại sự cố, 5 đội lực lượng tại TP.HCM, 11 tài khoản mẫu `{Role}@123`.
+- [x] Xác nhận entity khớp schema sau migration, chạy seed hai lần và pass 4 bài kiểm thử HTTP trên PostgreSQL 16.
+
+### S0.3 — Tầng `common/` dùng chung: Enums, Errors, State Machine & Utils (`P0`, Enabler) — **DONE**
+
+- [x] `src/common/enums/`: `UserRole`, `AlertSource`, `AlertStatus`, `IncidentPriority`, `IncidentStatus`, `DispatchStatus`, `UnitType`, `UnitStatus`, `NotificationType`, `LogAction`.
+- [x] `src/common/errors/`: Các class lỗi nghiệp vụ chuẩn (`InvalidTransitionError`, `ReasonRequiredError`, `ResolutionRequiredError`, `MissingClassificationError`, `UnitNotAvailableError`, `UnitHasActiveDispatchError`, `IncidentNotDispatchableError`, `ForbiddenScopeError`).
+- [x] `src/common/state-machine/`: Interface `TransitionRule` và hàm thuần `findTransition()`.
+- [x] `src/common/events/domain-events.ts`: Hằng số tên sự kiện nội bộ `EventEmitter2` và payload interfaces.
+- [x] `src/common/utils/geo.util.ts` (Haversine distance in meters + bounding box) và `code-generator.util.ts` (`INC-YYYYMMDD-NNNN`).
+- [x] Unit test đạt 100% cho `geo.util.ts` và `findTransition()`.
+- [x] Pass `pnpm lint`, `pnpm test` (20 tests) và `pnpm build` với Node.js 24.
 
 ---
 
 ## E1 — Xác thực, Phiên làm việc & Phân quyền (`auth`)
 
 ### S1.1 — Đăng ký tài khoản `REPORTER` (`POST /api/v1/auth/register`) (`P0`)
+
 - [ ] Tạo `RegisterDto` (email, password min 8, fullName, phone optional).
 - [ ] Implement `AuthService.register()`: kiểm tra trùng email (`409`), hash `bcrypt` (salt 10), ép `role = REPORTER`.
 - [ ] Đánh dấu `@Public()`.
 
 ### S1.2 — Đăng nhập JWT (`POST /api/v1/auth/login`) (`P0`)
+
 - [ ] Tạo `LoginDto` và `JwtStrategy` (`passport-jwt`).
 - [ ] Implement `AuthService.login()`: kiểm tra `isActive`, đối chiếu `bcrypt`, cấp `accessToken` (15m) + `refreshToken` (7d), lưu hash SHA-256 vào `refresh_tokens`.
 
 ### S1.3 — Làm mới phiên & Đăng xuất (`P0`)
+
 - [ ] `POST /api/v1/auth/refresh`: Rotation (thu hồi `revokedAt` token cũ, cấp cặp token mới). Chặn tái sử dụng token đã thu hồi (`401`).
 - [ ] `POST /api/v1/auth/logout`: Thu hồi `refreshToken` hiện tại.
 
 ### S1.4 — `/auth/me` & Hệ thống Guards/Decorators (`P0`)
+
 - [ ] `src/common/decorators/`: `@Public()`, `@Roles(...)`, `@CurrentUser()`.
 - [ ] `src/common/guards/`: `JwtAuthGuard` (đăng ký `APP_GUARD` toàn cục), `RolesGuard`, `ApiKeyGuard` (`x-api-key`).
 - [ ] `GET /api/v1/auth/me`: Trả hồ sơ user (kèm `unitId` nếu `RESPONDER`), loại bỏ `passwordHash`.
@@ -85,15 +95,18 @@
 ## E2 — Quản trị Hệ thống (`users`, `incident-types`)
 
 ### S2.1 — Quản lý tài khoản nội bộ (`ADMIN`) (`P0`)
+
 - [ ] `GET /api/v1/users`: Phân trang, lọc theo `role`, `isActive`, tìm kiếm; không lộ `passwordHash`.
 - [ ] `POST /api/v1/users`: Tạo tài khoản nội bộ; bắt buộc `unitId` hợp lệ nếu `role === RESPONDER` (`FR-UNIT-05`).
 - [ ] `GET /api/v1/users/:id`, `PATCH /api/v1/users/:id`.
 
 ### S2.2 — Phân lại vai trò & Khóa/Mở tài khoản (`P0`)
+
 - [ ] `PATCH /api/v1/users/:id/role`: Đổi vai trò, thu hồi `refresh_tokens`, phát sự kiện nội bộ ngắt socket user.
 - [ ] `PATCH /api/v1/users/:id/status`: Khóa/mở `isActive`, chặn tự khóa chính mình, phát sự kiện ngắt socket khi `isActive = false`.
 
 ### S2.3 — Quản trị danh mục loại sự cố (`incident-types`) (`P0`)
+
 - [ ] `GET /api/v1/incident-types` (mọi role đã đăng nhập).
 - [ ] `POST /api/v1/incident-types`, `PATCH /api/v1/incident-types/:id` (`ADMIN`): giữ nguyên thứ tự mảng `suggestedUnitTypes` (`BR-15`), hỗ trợ vô hiệu hóa `isActive = false` (không xóa cứng).
 
@@ -102,24 +115,29 @@
 ## E3 — Tải tệp & Tiếp nhận Cảnh báo (`uploads`, `alerts`)
 
 ### S3.1 — Upload ảnh an toàn (`POST /api/v1/uploads`) (`P0`)
+
 - [ ] Validate tối đa 5 ảnh, mỗi file ≤ 5 MB (`5,242,880` bytes), whitelist `image/jpeg`, `image/png`, `image/webp`.
 - [ ] Kiểm tra magic bytes (không chỉ tin `mimetype`/đuôi file), đổi tên bằng UUIDv7, lưu vào `UPLOAD_DIR`.
 - [ ] Endpoint phục vụ ảnh an toàn, chống Path Traversal.
 
 ### S3.2 — Gửi báo cáo `REPORTER` (`POST /api/v1/alerts`) (`P0`)
+
 - [ ] Tạo Alert `source = REPORTER`, `status = NEW`, gắn tối đa 5 ảnh vào `alert_attachments`.
 - [ ] Áp dụng rate limit chống spam cho Reporter (`429 RATE_LIMIT_EXCEEDED`, `FR-ALERT-08`).
 - [ ] Emit `alert.created` sau commit.
 
 ### S3.3 — Nhập cảnh báo thủ công & Webhook tự động (`P0`)
+
 - [ ] `POST /api/v1/alerts/manual` (`OPERATOR`): hỗ trợ cờ "Lưu và xác nhận ngay" (`NEW → CONFIRMED` trong 1 transaction).
 - [ ] `POST /api/v1/alerts/automated` (`@Public()` + `ApiKeyGuard`): kiểm tra `x-api-key`, lưu `source = AUTOMATED`, `status = NEW` (`BR-14`).
 
 ### S3.4 — Hàng đợi `NEW` & Kiểm tra trùng lặp (`P0`)
+
 - [ ] `GET /api/v1/alerts`: Sắp xếp theo ưu tiên và `receivedAt`, lọc theo `status`.
 - [ ] `GET /api/v1/alerts/:id/check-duplicate`: Bounding box + Haversine ≤ 100m, lệch ≤ 10 phút (`FR-ALERT-07`, `BR-11`).
 
 ### S3.5 — Xử lý Alert: Confirm, Dismiss, Merge (`P0`)
+
 - [ ] Tạo `alerts/alert-transitions.ts`.
 - [ ] `POST /api/v1/alerts/:id/confirm` (`TR-AL-01`): Transaction tạo `Incident` (`CONFIRMED`, mã `INC-YYYYMMDD-NNNN`), cập nhật Alert, ghi `incident_logs`, emit `alert.resolved` + `incident.created`.
 - [ ] `POST /api/v1/alerts/:id/dismiss` (`TR-AL-02`): Bắt buộc `reason` (`422 REASON_REQUIRED`), ghi `handledAt`, emit `alert.resolved`.
@@ -130,24 +148,29 @@
 ## E4 — Quản lý Sự cố & Nhật ký Bất biến (`incidents`, `incident-logs`)
 
 ### S4.1 — Tạo sự cố trực tiếp & Xác nhận `NEW → CONFIRMED` (`P0`)
+
 - [ ] `POST /api/v1/incidents` (`OPERATOR`, `COMMANDER`): sinh mã duy nhất `INC-YYYYMMDD-NNNN` (`BR-01`).
 - [ ] `POST /api/v1/incidents/:id/confirm` (`TR-IN-01`): kiểm tra đủ loại, priority, tọa độ.
 
 ### S4.2 — Danh sách, Chi tiết (`allowedActions`) & Che SĐT (`P0`)
+
 - [ ] `GET /api/v1/incidents`: Phân trang, lọc đa tiêu chí, tìm kiếm theo mã/tiêu đề; áp dụng Data Scope (`REPORTER` own, `RESPONDER` được giao, `OPERATOR`/`COMMANDER`/`ADMIN` toàn bộ).
 - [ ] `GET /api/v1/incidents/:id`: Trả về kèm `allowedActions` tính từ `incident-transitions.ts` + role.
 - [ ] Che `reporter.phone` với mọi role không phải `OPERATOR`/`COMMANDER` (`BR-09`).
 
 ### S4.3 — Cập nhật thông tin & Đổi mức ưu tiên (`P0`)
+
 - [ ] `PATCH /api/v1/incidents/:id`: Kiểm tra `@VersionColumn`, ghi log giá trị cũ/mới.
 - [ ] `PATCH /api/v1/incidents/:id/priority`: Bắt buộc `reason` (`BR-12`), ghi log, emit `incident.updated`.
 
 ### S4.4 — Đóng, Hủy & Mở lại sự cố (`P0`)
+
 - [ ] `POST /api/v1/incidents/:id/close` (`TR-IN-07`): `RESOLVED → CLOSED`, bắt buộc `resolutionNote` (`422 RESOLUTION_REQUIRED`).
 - [ ] `POST /api/v1/incidents/:id/cancel` (`TR-IN-08`): Bắt buộc `reason`; transaction lock `INCIDENT → DISPATCH → UNIT`, thu hồi mọi lệnh active, giải phóng Unit.
 - [ ] `POST /api/v1/incidents/:id/reopen` (`TR-IN-09`, chỉ `COMMANDER`): `RESOLVED/CLOSED → CONFIRMED`, bắt buộc `reason`, giữ lệnh cũ, không reset SLA.
 
 ### S4.5 — Nhật ký bất biến `incident-logs` (`P0`)
+
 - [ ] `IncidentLogsService.record(...)` chạy trong cùng transaction của nghiệp vụ.
 - [ ] `GET /api/v1/incidents/:id/logs`: Timeline theo thời gian (chặn `REPORTER`).
 - [ ] Đảm bảo bảng `incident_logs` không có API sửa/xóa (`FR-LOG-02`).
@@ -157,14 +180,17 @@
 ## E5 — Quản lý Lực lượng & Gợi ý Điều phối (`units`)
 
 ### S5.1 — Danh bạ lực lượng (`P0`)
+
 - [ ] `GET /api/v1/units`, `POST /api/v1/units`, `PATCH /api/v1/units/:id` (`ADMIN`, `OPERATOR`). Chặn đặt tay `BUSY`.
 
 ### S5.2 — Ca trực & Vị trí lực lượng (`P0`)
+
 - [ ] `units/unit-transitions.ts`.
 - [ ] `PATCH /api/v1/units/:id/status`: `AVAILABLE ↔ OFFLINE` (chặn `BUSY → OFFLINE` bằng `409 UNIT_HAS_ACTIVE_DISPATCH`, kiểm tra scope `unitId` cho `RESPONDER`).
 - [ ] `PATCH /api/v1/units/:id/location`: Cập nhật tọa độ thủ công, emit `unit.updated`.
 
 ### S5.3 — Gợi ý lực lượng điều phối (`P0`)
+
 - [ ] `GET /api/v1/units/suggestions?incidentId=...`: Lọc `AVAILABLE`, sắp xếp theo thứ tự `suggestedUnitTypes` trước (`BR-15`), khoảng cách Haversine (mét) tăng dần sau.
 
 ---
@@ -172,20 +198,24 @@
 ## E6 — Động cơ Điều phối Hiện trường (`dispatch`)
 
 ### S6.1 — Giao lệnh điều phối thủ công (`POST /api/v1/dispatches`) (`P0`)
+
 - [ ] Lock bi quan theo đúng thứ tự **`INCIDENT → DISPATCH → UNIT`** trong 1 transaction.
 - [ ] Kiểm tra Incident dispatchable, kiểm tra Unit `AVAILABLE` (`409 UNIT_NOT_AVAILABLE`), kiểm tra `@VersionColumn`.
 - [ ] Tạo Dispatch `ASSIGNED`, Unit → `BUSY`, recompute `deriveIncidentStatus`, ghi `incident_logs`.
 - [ ] Emit `dispatch.assigned`, `dispatch.updated`, `unit.updated`, `incident.updated` sau commit.
 
 ### S6.2 — Thu hồi lệnh điều phối (`POST /api/v1/dispatches/:id/cancel`) (`P0`)
+
 - [ ] Bắt buộc `reason`; transaction đặt Dispatch `CANCELLED`, giải phóng Unit nếu hết lệnh active, recompute `deriveIncidentStatus`, ghi log.
 
 ### S6.3 — Việc của tôi & Chấp nhận/Từ chối (`RESPONDER`) (`P0`)
+
 - [ ] `GET /api/v1/dispatches/my-tasks` (lọc `unitId === user.unitId`).
 - [ ] `POST /api/v1/dispatches/:id/accept`: Kiểm tra scope `unitId`, `ASSIGNED → ACCEPTED`.
 - [ ] `POST /api/v1/dispatches/:id/decline`: Bắt buộc `reason`; `ASSIGNED → DECLINED`, Unit → `AVAILABLE`, `deriveIncidentStatus` về `CONFIRMED` nếu hết lệnh active (`BR-08`), không tự giao lại.
 
 ### S6.4 — Cập nhật tiến độ & Hàm suy diễn trạng thái (`P0`)
+
 - [ ] `POST /api/v1/dispatches/:id/en-route` (`ACCEPTED → EN_ROUTE`).
 - [ ] `POST /api/v1/dispatches/:id/on-scene` (`EN_ROUTE → ON_SCENE` → Incident `IN_PROGRESS`, ghi `firstOnSceneAt`).
 - [ ] `POST /api/v1/dispatches/:id/done` (`ON_SCENE → DONE` + `resultNote` + ≤ 5 ảnh `dispatch_attachments` → Unit `AVAILABLE` → Incident `RESOLVED` nếu hết lệnh active và có ≥ 1 `DONE`).
@@ -196,11 +226,13 @@
 ## E7 — Thời gian thực Socket.IO (`realtime`)
 
 ### S7.1 — `RealtimeGateway`, JWT Handshake & Rooms (`P0`)
+
 - [ ] Middleware handshake xác thực JWT (từ chối `UNAUTHORIZED` nếu lỗi hoặc user bị khóa).
 - [ ] Tự động join phòng `Rooms.user(id)`, `Rooms.role(role)`, `Rooms.unit(unitId)`.
 - [ ] Hẹn giờ ngắt kết nối theo `exp` của token và lắng nghe lệnh ngắt socket khi Admin khóa/đổi role user.
 
 ### S7.2 — `RealtimeListener` & Event Routing (`P0`)
+
 - [ ] `events/socket-events.ts`: Định nghĩa đủ 9 sự kiện chuẩn kèm `BaseEventPayload` (`eventId`, `occurredAt`).
 - [ ] `realtime.listener.ts`: Lắng nghe `@OnEvent(...)` sau commit, phát payload tối giản (không SĐT/mô tả dài/ảnh) bằng `.to(...).emit(...)`.
 
@@ -209,12 +241,15 @@
 ## E8 — Thông báo Cá nhân & Giám sát SLA (`notifications`, `sla`)
 
 ### S8.1 — `NotificationsListener` lưu DB trước khi emit (`P1`)
+
 - [ ] Lắng nghe domain events → `INSERT` bảng `notifications` → emit `notification.created` tới `user:{userId}`.
 
 ### S8.2 — API Thông báo cá nhân (`P1`)
+
 - [ ] `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `PATCH /api/v1/notifications/:id/read` (kiểm tra scope `own`), `POST /api/v1/notifications/mark-all-read`.
 
 ### S8.3 — Cron quét vi phạm SLA (`P1`)
+
 - [ ] Cài `@nestjs/schedule`, tạo `sla.constants.ts` và `@Cron` theo `SLA_CHECK_INTERVAL_SECONDS` (30s).
 - [ ] Đánh dấu breach một lần (không reset khi reopen), lưu notification và emit `sla.breached` tới `role:OPERATOR`, `role:COMMANDER`.
 
@@ -223,12 +258,15 @@
 ## E9 — Thống kê, Giả lập & Kiểm thử E2E (`statistics`, `scripts`, `test`)
 
 ### S9.1 — API KPI Tổng quan & SLA Breached (`P1`)
+
 - [ ] `GET /api/v1/statistics/overview` & `GET /api/v1/statistics/sla-breached` (`OPERATOR`, `COMMANDER`, `ADMIN`).
 
 ### S9.2 — API Biểu đồ & Thời gian phản hồi (`P1`)
+
 - [ ] `GET /api/v1/statistics/incidents-by-type` & `GET /api/v1/statistics/incidents-timeline` (`OPERATOR`, `COMMANDER`, `ADMIN`).
 - [ ] `GET /api/v1/statistics/response-times` (chỉ `COMMANDER`, `ADMIN`; trả `403` với `OPERATOR`).
 
 ### S9.3 — Script Giả lập & E2E Golden Flow (`P0`)
+
 - [ ] `scripts/simulate-alerts.ts` (`pnpm simulate`): Bắn cảnh báo tự động qua `POST /api/v1/alerts/automated` kèm `x-api-key`.
 - [ ] E2E Test (`test/`): Kiểm thử toàn bộ **Luồng Vàng MVP** (Alert → Confirm → Suggest & Dispatch → Accept → En-route → On-scene → Done → Close), kiểm tra che SĐT (`BR-09`) và Soft Delete (`BR-03`).

@@ -3,12 +3,15 @@
   "rootDir": "..",
   "testRegex": ".e2e-spec.ts$",
   "transform": {
-    "^.+\\.ts$": [
+    "^.+\\.[jt]s$": [
       "ts-jest",
       {
-        "tsconfig": "tsconfig.json"
+        "tsconfig": {
+          "allowJs": true
+        }
       }
     ]
   },
+  "transformIgnorePatterns": ["/node_modules/(?!\\.pnpm/|uuid/)"],
   "testEnvironment": "node"
 }
