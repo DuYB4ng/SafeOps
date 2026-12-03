@@ -7,7 +7,7 @@ import { Unit } from './entities/unit.entity';
 export class UnitsDirectoryService {
   constructor(private readonly db: DataSource) {}
 
-  async requireUnit(id: string, manager: EntityManager): Promise<void> {
+  async requireUnit(id: string, manager: EntityManager): Promise<string> {
     const unit = await manager.getRepository(Unit).findOne({
       where: { id },
       lock: { mode: 'pessimistic_read' },
@@ -17,6 +17,7 @@ export class UnitsDirectoryService {
         code: 'INVALID_UNIT',
         message: 'Choose an existing unit',
       });
+    return unit.id;
   }
 
   options() {

@@ -106,6 +106,8 @@
 
 Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng việc revoke mọi refresh token trong một transaction; sau commit phát `user.sessions-invalidated` (`eventId`, `occurredAt`, `userId`, `reason`: ROLE_CHANGED/ACCOUNT_LOCKED/UNIT_CHANGED). RealtimeModule/S7.1 hiện lắng nghe, gửi control event `session.invalidated` rồi ngắt room `user:{userId}`; FE logout theo E1. JWT REST đọc trạng thái/role/unit hiện tại từ DB theo E1. Mở khóa không phục hồi token đã revoke. `GET /users/unit-options` (ADMIN) trả danh sách `{id,name,type}` chưa xóa để FE chọn unit, không triển khai CRUD units của E5. Hợp đồng socket và cách kiểm thử tại [realtime events](../02-architecture/realtime-events.md#21-nền-tảng-socket-phục-vụ-nghiệm-thu-e2) và [socket acceptance](../../backend/postman/SOCKET.md).
 
+**S2.2 — Định danh UUID:** UUID trong URL và `unitId` không phân biệt chữ hoa/thường. Kiểm tra tự khóa dựa trên ID của tài khoản đã đọc và khóa trong transaction; mọi biến thể của UUID chính mình đều trả `422 SELF_LOCK_FORBIDDEN`, không sửa dữ liệu, thu hồi phiên hoặc phát sự kiện. Payload sự kiện và room dùng ID chuẩn từ database. Gửi lại cùng role/unit (kể cả `unitId` khác cách viết hoa/thường) không phải thay đổi quyền và không thu hồi phiên; đặt lại `isActive: true` cho tài khoản đang hoạt động cũng không thu hồi phiên.
+
 | Phương thức | Đường dẫn                    | Vai trò | Mô tả                                                    |
 | ----------- | ---------------------------- | ------- | -------------------------------------------------------- |
 | `GET`       | `/api/v1/users`              | ADMIN   | Lấy danh sách người dùng (lọc theo role, status)         |
@@ -121,6 +123,8 @@ Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng 
 ### 3.3 Danh mục loại sự cố (`/api/v1/incident-types`)
 
 **E2 payload/handoff:** mặc định `GET /incident-types` trả mảng đang hoạt động, thứ tự `displayOrder`, `code`, `id`; ADMIN có thể gửi `isActive=false` hoặc `includeInactive=true` để quản trị, vai trò khác bị 403 khi xin dữ liệu không hoạt động. GET chi tiết loại không hoạt động chỉ ADMIN xem. POST nhận `code` (1–50 ký tự A–Z/0–9/_), `name` (1–100), `description?`, `suggestedUnitTypes` (mảng enum UnitType không trùng, giữ nguyên thứ tự), `displayOrder?` (số nguyên ≥0), `isActive?` (boolean). PATCH nhận các trường tương tự, đều optional; `description: null` xóa mô tả. Trùng code trả `409 INCIDENT_TYPE_CODE_EXISTS`. DELETE là alias vô hiệu hóa, trả 204 và giữ nguyên bản ghi/liên kết lịch sử; PATCH `{isActive:false}` trả bản ghi. UUID/DTO sai trả 400; không tồn tại trả 404.
+
+**S2.3 — Ràng buộc dữ liệu:** `code` và `name` được trim; tên/mô tả chứa ký tự NUL (`U+0000`, PostgreSQL không lưu được) bị từ chối bằng `400 VALIDATION_FAILED` ở cả POST và PATCH. `description: null` vẫn hợp lệ để xóa mô tả. Mã loại sự cố duy nhất trên cả danh mục đang hoạt động và đã vô hiệu hóa; tạo/sửa đồng thời trùng mã trả `409 INCIDENT_TYPE_CODE_EXISTS` cho request xung đột, không ghi một phần các trường còn lại. DELETE lặp lại trên loại đã vô hiệu hóa vẫn trả 204; các cảnh báo/sự cố đang tham chiếu giữ nguyên liên kết. Kích hoạt lại dùng cùng ID. Mảng `suggestedUnitTypes: []` hợp lệ khi không có chuyên môn gợi ý.
 
 | Phương thức | Đường dẫn                    | Vai trò       | Mô tả                                      |
 | ----------- | ---------------------------- | ------------- | ------------------------------------------ |

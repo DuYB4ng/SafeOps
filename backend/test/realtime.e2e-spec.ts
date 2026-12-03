@@ -218,7 +218,7 @@ describe('S7.1 / E2 real Socket.IO + HTTP + PostgreSQL', () => {
       .expect(403);
   });
 
-  it('locks an account, disconnects all its devices, leaves another user connected and rejects a new handshake', async () => {
+  it('locks by uppercase UUID, disconnects all devices, leaves another user connected and rejects a new handshake', async () => {
     const user = await account(UserRole.OPERATOR);
     const first = socket(user.accessToken);
     const second = socket(user.accessToken);
@@ -228,7 +228,7 @@ describe('S7.1 / E2 real Socket.IO + HTTP + PostgreSQL', () => {
     first.on('session.invalidated', (payload) => reasons.push(payload.reason));
     second.on('session.invalidated', (payload) => reasons.push(payload.reason));
     const closed = Promise.all([disconnected(first), disconnected(second)]);
-    await adminPatch(user.user.id, 'status', { isActive: false }).expect(200);
+    await adminPatch(user.user.id.toUpperCase(), 'status', { isActive: false }).expect(200);
     expect(await closed).toEqual(['io server disconnect', 'io server disconnect']);
     expect(reasons).toEqual(['ACCOUNT_LOCKED', 'ACCOUNT_LOCKED']);
     expect(other.connected).toBe(true);
@@ -239,7 +239,7 @@ describe('S7.1 / E2 real Socket.IO + HTTP + PostgreSQL', () => {
       .expect(401);
   });
 
-  it('role change disconnects existing socket and reconnect uses the current database role/unit', async () => {
+  it('role change by uppercase UUID disconnects the socket and reconnect uses the current database role/unit', async () => {
     const user = await account(UserRole.OPERATOR);
     const client = socket(user.accessToken);
     await connected(client);
@@ -248,7 +248,7 @@ describe('S7.1 / E2 real Socket.IO + HTTP + PostgreSQL', () => {
       reason = payload.reason;
     });
     const closed = disconnected(client);
-    await adminPatch(user.user.id, 'role', { role: 'RESPONDER', unitId }).expect(200);
+    await adminPatch(user.user.id.toUpperCase(), 'role', { role: 'RESPONDER', unitId }).expect(200);
     await closed;
     expect(reason).toBe('ROLE_CHANGED');
     await request(url)
@@ -276,9 +276,9 @@ describe('S7.1 / E2 real Socket.IO + HTTP + PostgreSQL', () => {
     });
     const closed = disconnected(client);
     await request(url)
-      .patch(`/api/v1/users/${user.user.id}`)
+      .patch(`/api/v1/users/${user.user.id.toUpperCase()}`)
       .set('Authorization', `Bearer ${admin.accessToken}`)
-      .send({ unitId: nextUnitId })
+      .send({ unitId: nextUnitId.toUpperCase() })
       .expect(200);
     await closed;
     expect(reason).toBe('UNIT_CHANGED');
@@ -315,7 +315,8 @@ describe('S7.1 / E2 real Socket.IO + HTTP + PostgreSQL', () => {
     expect((await rejected(socket(user.accessToken))).message).toBe('UNAUTHORIZED');
     const client = socket(admin.accessToken);
     await connected(client);
-    await adminPatch(admin.user.id, 'status', { isActive: false }).expect(422);
+    for (const id of [admin.user.id, admin.user.id.toUpperCase()])
+      await adminPatch(id, 'status', { isActive: false }).expect(422);
     expect(client.connected).toBe(true);
   });
 

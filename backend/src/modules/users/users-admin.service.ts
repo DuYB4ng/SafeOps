@@ -119,12 +119,13 @@ export class UsersAdminService {
   }
 
   changeStatus(id: string, input: ChangeUserStatusDto, actorId: string) {
-    if (id === actorId && !input.isActive)
-      throw new UnprocessableEntityException({
-        code: 'SELF_LOCK_FORBIDDEN',
-        message: 'You cannot lock your own account',
-      });
     return this.mutate(id, (user) => {
+      // PostgreSQL UUIDs are case-insensitive; compare the locked, canonical identity.
+      if (user.id === actorId && !input.isActive)
+        throw new UnprocessableEntityException({
+          code: 'SELF_LOCK_FORBIDDEN',
+          message: 'You cannot lock your own account',
+        });
       const locked = !input.isActive;
       user.isActive = input.isActive;
       return Promise.resolve(locked ? 'ACCOUNT_LOCKED' : undefined);
@@ -146,14 +147,14 @@ export class UsersAdminService {
         if (!user) throw new NotFoundException('User not found');
         const reason = await change(user, manager);
         await manager.save(User, user);
-        if (reason) await this.sessions.revokeAll(id, manager);
+        if (reason) await this.sessions.revokeAll(user.id, manager);
         return { user: toAdminUser(user), reason };
       });
       if (result.reason) {
         const event: UserSessionsInvalidatedEvent = {
           eventId: randomUUID(),
           occurredAt: new Date().toISOString(),
-          userId: id,
+          userId: result.user.id,
           reason: result.reason,
         };
         // Database transaction has committed; E7 subscribes to disconnect user:{userId}.
@@ -181,8 +182,7 @@ export class UsersAdminService {
         code: 'UNIT_REQUIRED',
         message: 'RESPONDER requires a unitId',
       });
-    await this.units.requireUnit(unitId, manager);
-    return unitId;
+    return this.units.requireUnit(unitId, manager);
   }
 
   private async safe<T>(operation: () => Promise<T>): Promise<T> {

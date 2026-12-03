@@ -7,10 +7,12 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { setupApp } from '../src/bootstrap/setup-app';
-import { UserRole, UnitType } from '../src/common/enums';
+import { AlertSource, IncidentPriority, UserRole, UnitType } from '../src/common/enums';
 import { DomainEvents, UserSessionsInvalidatedEvent } from '../src/common/events/domain-events';
 import { RefreshToken } from '../src/modules/auth/entities/refresh-token.entity';
+import { Alert } from '../src/modules/alerts/entities/alert.entity';
 import { IncidentType } from '../src/modules/incident-types/entities/incident-type.entity';
+import { Incident } from '../src/modules/incidents/entities/incident.entity';
 import { Unit } from '../src/modules/units/entities/unit.entity';
 import { User } from '../src/modules/users/entities/user.entity';
 
@@ -395,7 +397,7 @@ describe('E2 Admin HTTP + PostgreSQL (E0 schema / E1 real authentication)', () =
     const second = await login(user.email);
     const count = events.length;
     const response = await request(url)
-      .patch(`/api/v1/users/${user.id}/role`)
+      .patch(`/api/v1/users/${user.id.toUpperCase()}/role`)
       .set('Authorization', authorization())
       .send({ role: 'RESPONDER', unitId })
       .expect(200);
@@ -467,9 +469,9 @@ describe('E2 Admin HTTP + PostgreSQL (E0 schema / E1 real authentication)', () =
     app.get(EventEmitter2).on(DomainEvents.USER_SESSIONS_INVALIDATED, listener);
     try {
       await request(url)
-        .patch(`/api/v1/users/${user.id}`)
+        .patch(`/api/v1/users/${user.id.toUpperCase()}`)
         .set('Authorization', authorization())
-        .send({ unitId: next.id })
+        .send({ unitId: next.id.toUpperCase() })
         .expect(200);
       expect(await Promise.all(committed)).toEqual([next.id]);
       expect(events.at(-1)).toMatchObject({ userId: user.id, reason: 'UNIT_CHANGED' });
@@ -515,6 +517,60 @@ describe('E2 Admin HTTP + PostgreSQL (E0 schema / E1 real authentication)', () =
       .send({ refreshToken: pair.refreshToken })
       .expect(401);
     await login(user.email);
+  });
+
+  it('rejects every casing of the admin own UUID without changing the account or sessions', async () => {
+    const user = await create(UserRole.ADMIN);
+    const pair = await login(user.email);
+    const before = await db.getRepository(User).findOneByOrFail({ id: user.id });
+    const count = events.length;
+    for (const id of [user.id, user.id.toUpperCase()]) {
+      const response = await request(url)
+        .patch(`/api/v1/users/${id}/status`)
+        .set('Authorization', `Bearer ${pair.accessToken}`)
+        .send({ isActive: false })
+        .expect(422);
+      expect(response.body).toMatchObject({ error: 'SELF_LOCK_FORBIDDEN' });
+    }
+    expect(await db.getRepository(User).findOneByOrFail({ id: user.id })).toEqual(before);
+    expect(events).toHaveLength(count);
+    expect(
+      await db.getRepository(RefreshToken).countBy({ userId: user.id, isRevoked: false }),
+    ).toBe(1);
+    await request(url)
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken: pair.refreshToken })
+      .expect(200);
+  });
+
+  it('keeps sessions when the requested role/unit or active status is unchanged, regardless of UUID casing', async () => {
+    const user = await create(UserRole.RESPONDER, { unitId });
+    const pair = await login(user.email);
+    const count = events.length;
+    for (const [path, body] of [
+      ['role', { role: 'RESPONDER', unitId: unitId.toUpperCase() }],
+      ['status', { isActive: true }],
+    ] as const) {
+      const response = await request(url)
+        .patch(`/api/v1/users/${user.id.toUpperCase()}/${path}`)
+        .set('Authorization', authorization())
+        .send(body)
+        .expect(200);
+      expect(profile(response)).toMatchObject({ id: user.id, role: 'RESPONDER', unitId });
+    }
+    await request(url)
+      .patch(`/api/v1/users/${user.id.toUpperCase()}`)
+      .set('Authorization', authorization())
+      .send({ unitId: unitId.toUpperCase() })
+      .expect(200);
+    expect(events).toHaveLength(count);
+    expect(
+      await db.getRepository(RefreshToken).countBy({ userId: user.id, isRevoked: false }),
+    ).toBe(1);
+    await request(url)
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken: pair.refreshToken })
+      .expect(200);
   });
 
   it('rolls back user changes and emits nothing when PostgreSQL rejects session revocation', async () => {
@@ -701,6 +757,197 @@ describe('E2 Admin HTTP + PostgreSQL (E0 schema / E1 real authentication)', () =
         .set('Authorization', authorization())
         .send(change)
         .expect(400);
+  });
+
+  it.each(['name', 'description'] as const)(
+    'rejects NUL in catalog %s on create and patch without changing stored data',
+    async (field) => {
+      const code = `N_${randomUUID().replaceAll('-', '').toUpperCase()}`;
+      const body = { code, name: 'Valid type', suggestedUnitTypes: ['SECURITY'] };
+      const invalid = { [field]: 'Before\u0000After' };
+      const rejected = await request(url)
+        .post('/api/v1/incident-types')
+        .set('Authorization', authorization())
+        .send({ ...body, ...invalid })
+        .expect(400);
+      expect(rejected.body).toMatchObject({ error: 'VALIDATION_FAILED' });
+      expect(await db.getRepository(IncidentType).countBy({ code })).toBe(0);
+
+      const created = await request(url)
+        .post('/api/v1/incident-types')
+        .set('Authorization', authorization())
+        .send(body)
+        .expect(201);
+      const item = (created.body as Envelope<IncidentType>).data;
+      const before = await db.getRepository(IncidentType).findOneByOrFail({ id: item.id });
+      const patched = await request(url)
+        .patch(`/api/v1/incident-types/${item.id}`)
+        .set('Authorization', authorization())
+        .send({ displayOrder: 10, ...invalid })
+        .expect(400);
+      expect(patched.body).toMatchObject({ error: 'VALIDATION_FAILED' });
+      expect(await db.getRepository(IncidentType).findOneByOrFail({ id: item.id })).toEqual(before);
+    },
+  );
+
+  it('handles concurrent duplicate creates and renames without partial updates or reusing inactive codes', async () => {
+    const code = `U_${randomUUID().replaceAll('-', '').toUpperCase()}`;
+    const body = { code, name: 'Unique type', suggestedUnitTypes: ['SECURITY'] };
+    const creates = await Promise.all(
+      [0, 1].map(() =>
+        request(url)
+          .post('/api/v1/incident-types')
+          .set('Authorization', authorization())
+          .send(body),
+      ),
+    );
+    expect(creates.map((response) => response.status).sort()).toEqual([201, 409]);
+    expect(creates.find((response) => response.status === 409)!.body).toMatchObject({
+      error: 'INCIDENT_TYPE_CODE_EXISTS',
+    });
+    expect(await db.getRepository(IncidentType).countBy({ code })).toBe(1);
+    const first = (
+      creates.find((response) => response.status === 201)!.body as Envelope<IncidentType>
+    ).data;
+    const created = await request(url)
+      .post('/api/v1/incident-types')
+      .set('Authorization', authorization())
+      .send({ ...body, code: `${code}_B`, name: 'Second type' })
+      .expect(201);
+    const second = (created.body as Envelope<IncidentType>).data;
+    const records = [first, second];
+    const nextCode = `${code}_C`;
+    const renames = await Promise.all(
+      records.map((item) =>
+        request(url)
+          .patch(`/api/v1/incident-types/${item.id}`)
+          .set('Authorization', authorization())
+          .send({ code: nextCode, name: 'Renamed type', suggestedUnitTypes: ['MEDICAL'] }),
+      ),
+    );
+    expect(renames.map((response) => response.status).sort()).toEqual([200, 409]);
+    const rejectedIndex = renames.findIndex((response) => response.status === 409);
+    expect(renames[rejectedIndex].body).toMatchObject({ error: 'INCIDENT_TYPE_CODE_EXISTS' });
+    const unchanged = records[rejectedIndex];
+    expect(
+      await db.getRepository(IncidentType).findOneByOrFail({ id: unchanged.id }),
+    ).toMatchObject({
+      code: unchanged.code,
+      name: unchanged.name,
+      suggestedUnitTypes: ['SECURITY'],
+    });
+    const winner = records[renames.findIndex((response) => response.status === 200)];
+    await request(url)
+      .delete(`/api/v1/incident-types/${winner.id}`)
+      .set('Authorization', authorization())
+      .expect(204);
+    await request(url)
+      .post('/api/v1/incident-types')
+      .set('Authorization', authorization())
+      .send({ ...body, code: nextCode })
+      .expect(409);
+    await request(url)
+      .patch(`/api/v1/incident-types/${unchanged.id}`)
+      .set('Authorization', authorization())
+      .send({ code: nextCode, displayOrder: 100 })
+      .expect(409);
+    expect(
+      await db.getRepository(IncidentType).findOneByOrFail({ id: unchanged.id }),
+    ).toMatchObject({
+      code: unchanged.code,
+      displayOrder: unchanged.displayOrder,
+    });
+  });
+
+  it('disables and reactivates a referenced type without breaking history or exposing inactive data to other roles', async () => {
+    const created = await request(url)
+      .post('/api/v1/incident-types')
+      .set('Authorization', authorization())
+      .send({
+        code: `H_${randomUUID().replaceAll('-', '').toUpperCase()}`,
+        name: 'Historical type',
+        description: 'Original description',
+        suggestedUnitTypes: ['MEDICAL', 'SECURITY'],
+        displayOrder: 8,
+      })
+      .expect(201);
+    const item = (created.body as Envelope<IncidentType>).data;
+    const incidents = db.getRepository(Incident);
+    const incident = await incidents.save(
+      incidents.create({
+        code: `E2-${randomUUID().replaceAll('-', '').slice(0, 24)}`,
+        title: 'Existing incident',
+        incidentTypeId: item.id,
+        priority: IncidentPriority.HIGH,
+        latitude: 10.7625,
+        longitude: 106.66,
+        createdById: admin.user.id,
+      }),
+    );
+    const alerts = db.getRepository(Alert);
+    const alert = await alerts.save(
+      alerts.create({
+        source: AlertSource.REPORTER,
+        reporterId: accounts.get(UserRole.REPORTER)!.user.id,
+        incidentTypeId: item.id,
+        description: 'Existing alert',
+        latitude: 10.7625,
+        longitude: 106.66,
+      }),
+    );
+    const beforeIncident = await incidents.findOneByOrFail({ id: incident.id });
+    const beforeAlert = await alerts.findOneByOrFail({ id: alert.id });
+    for (const id of [item.id, item.id.toUpperCase()]) {
+      const disabled = await request(url)
+        .delete(`/api/v1/incident-types/${id}`)
+        .set('Authorization', authorization())
+        .expect(204);
+      expect(disabled.text).toBe('');
+    }
+    for (const [role, pair] of accounts) {
+      if (role === UserRole.ADMIN) continue;
+      const active = await request(url)
+        .get('/api/v1/incident-types')
+        .set('Authorization', `Bearer ${pair.accessToken}`)
+        .expect(200);
+      expect(
+        (active.body as Envelope<IncidentType[]>).data.some((type) => type.id === item.id),
+      ).toBe(false);
+      for (const query of [{ includeInactive: 'true' }, { isActive: 'false' }])
+        await request(url)
+          .get('/api/v1/incident-types')
+          .query(query)
+          .set('Authorization', `Bearer ${pair.accessToken}`)
+          .expect(403);
+      await request(url)
+        .get(`/api/v1/incident-types/${item.id}`)
+        .set('Authorization', `Bearer ${pair.accessToken}`)
+        .expect(404);
+    }
+    const inactive = await request(url)
+      .get('/api/v1/incident-types?isActive=false')
+      .set('Authorization', authorization())
+      .expect(200);
+    expect(
+      (inactive.body as Envelope<IncidentType[]>).data.some((type) => type.id === item.id),
+    ).toBe(true);
+    const reactivated = await request(url)
+      .patch(`/api/v1/incident-types/${item.id.toUpperCase()}`)
+      .set('Authorization', authorization())
+      .send({ isActive: true, displayOrder: 0, description: null, suggestedUnitTypes: [] })
+      .expect(200);
+    expect((reactivated.body as Envelope<IncidentType>).data).toMatchObject({
+      id: item.id,
+      code: item.code,
+      name: item.name,
+      isActive: true,
+      displayOrder: 0,
+      description: null,
+      suggestedUnitTypes: [],
+    });
+    expect(await incidents.findOneByOrFail({ id: incident.id })).toEqual(beforeIncident);
+    expect(await alerts.findOneByOrFail({ id: alert.id })).toEqual(beforeAlert);
+    expect(await db.getRepository(IncidentType).countBy({ id: item.id })).toBe(1);
   });
 
   it('serializes concurrent role/profile changes and blocks refresh rotation across role revocation', async () => {

@@ -15,14 +15,15 @@ corepack.cmd pnpm --dir backend test:socket:isolated
 ```
 
 Lệnh dùng runner E0/E1/E2 hiện có, apply migration E0 vào PostgreSQL 16 tạm,
-chạy HTTP + Socket.IO client thật và dọn container do nó tạo. Có **47 tests**:
-37 HTTP hồi quy và 10 Socket.IO. Các bài socket kiểm chứng:
+chạy HTTP + Socket.IO client thật và dọn container do nó tạo. Có **53 tests**:
+43 HTTP hồi quy và 10 Socket.IO. Các bài socket kiểm chứng:
 
 - Room đúng cả 5 role; bỏ qua role/unit/room do client cố truyền lên.
 - Từ chối token thiếu/sai/refresh/hết hạn/sai thuật toán và user xóa mềm/khóa.
 - Origin được kiểm tra ở cả polling và WebSocket; CORS dùng `CORS_ORIGIN` E0.
 - Khóa E2 ngắt cả hai thiết bị, không ngắt user khác; handshake mới bị từ chối.
 - Đổi role hoặc unit qua API E2 ngắt socket cũ; kết nối mới dùng scope DB mới.
+- URL dùng UUID viết hoa vẫn ngắt đúng socket khi khóa/đổi role/đổi unit; tự khóa bằng UUID viết hoa bị chặn và không ngắt socket.
 - Token hết hạn ngắt socket; refresh E1 cấp token mới có thể kết nối lại.
 - Rollback thu hồi phiên không phát tín hiệu/ngắt socket.
 - Handshake đang đọc DB cũng bị hủy nếu E2 thu hồi phiên trong lúc đó.

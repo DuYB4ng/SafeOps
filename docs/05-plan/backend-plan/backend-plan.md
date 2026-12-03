@@ -16,7 +16,7 @@
 | ------ | ------------------------------ | -------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | **E0** | Nền móng & Core Foundation     | S0.1 `[x]` · S0.2 `[x]` · S0.3 `[x]`                           | `DONE`        | Đã kiểm tra migration, rollback, seed lặp và bộ kiểm thử core                                                                        |
 | **E1** | Auth & RBAC Guards             | S1.1 `[x]` · S1.2 `[x]` · S1.3 `[x]` · S1.4 `[x]`              | `DONE`        | 03/12/2026: lint/build, 26 unit tests, 20 HTTP/PostgreSQL E2E tests, Docker dev/prod và Linux bcrypt runtime pass                    |
-| **E2** | Admin: Users & Incident Types  | S2.1 `[x]` · S2.2 `[x]` · S2.3 `[x]`                           | `DONE`        | 03/12/2026: lint/build, 26 unit tests, 37 HTTP/PostgreSQL tests (17 E2 + 20 E0/E1), Docker production build pass; API đã bàn giao FE |
+| **E2** | Admin: Users & Incident Types  | S2.1 `[x]` · S2.2 `[x]` · S2.3 `[x]`                           | `DONE`        | 04/12/2026: rà soát S2.2–S2.3; lint/build, 26 unit tests và 53 HTTP/PostgreSQL/Socket.IO tests PASS; API đã bàn giao FE |
 | **E3** | Uploads & Alerts               | S3.1 `[ ]` · S3.2 `[ ]` · S3.3 `[ ]` · S3.4 `[ ]` · S3.5 `[ ]` | `TODO`        | Chờ E1, E2                                                                                                                           |
 | **E4** | Incidents & Incident Logs      | S4.1 `[ ]` · S4.2 `[ ]` · S4.3 `[ ]` · S4.4 `[ ]` · S4.5 `[ ]` | `TODO`        | Chờ E3                                                                                                                               |
 | **E5** | Units & Gợi ý Điều phối        | S5.1 `[ ]` · S5.2 `[ ]` · S5.3 `[ ]`                           | `TODO`        | Chờ E2                                                                                                                               |
@@ -127,11 +127,29 @@
 - [x] `PATCH /api/v1/users/:id/status`: Khóa/mở `isActive`, chặn tự khóa chính mình, phát sự kiện ngắt socket khi `isActive = false`.
 - [x] Transaction khóa account trước refresh token; login/refresh E1 dùng cùng thứ tự để không lọt phiên mới khi E2 thu hồi; đổi unit RESPONDER cũng thu hồi phiên.
 
+#### Rà soát S2.2 — 04/12/2026
+
+- [x] Tái hiện lỗi bằng test trước khi sửa: UUID viết hoa vượt kiểm tra tự khóa; khóa/đổi role bằng UUID viết hoa bỏ sót ngắt socket; cùng unit khác cách viết hoa/thường bị coi là thay đổi quyền.
+- [x] Kiểm tra tự khóa trên tài khoản đã khóa trong transaction, trả `422 SELF_LOCK_FORBIDDEN` với cả UUID thường/hoa; dữ liệu, refresh token và socket được giữ nguyên khi bị từ chối.
+- [x] Dùng ID chuẩn từ database để thu hồi phiên và phát `user.sessions-invalidated`; kiểm chứng ngắt mọi thiết bị đúng user sau commit, không ngắt user khác.
+- [x] Chuẩn hóa `unitId` từ bản ghi Unit đã kiểm tra; gửi lại cùng role/unit hoặc trạng thái đang active không thu hồi phiên hay phát sự kiện đổi quyền.
+- [x] `pnpm lint`, `pnpm test` (**7 suites / 26 tests**), `pnpm build` và `pnpm test:e2e` (**4 suites / 49 tests**, gồm **19 E2 Admin + 20 E0/E1 + 10 Socket.IO**) PASS. E2E dùng PostgreSQL 16 tạm, migration thật và HTTP/Socket.IO thật; runner đã dọn container kiểm thử.
+- [x] Cập nhật API contract §3.2, backend README và hướng dẫn socket. Phạm vi xác nhận là backend S2.2; frontend E2 vẫn thuộc checklist riêng.
+
 ### S2.3 — Quản trị danh mục loại sự cố (`incident-types`) (`P0`) — **DONE**
 
 - [x] `GET /api/v1/incident-types` (mọi role đã đăng nhập).
 - [x] `POST /api/v1/incident-types`, `PATCH /api/v1/incident-types/:id` (`ADMIN`): giữ nguyên thứ tự mảng `suggestedUnitTypes` (`BR-15`), hỗ trợ vô hiệu hóa `isActive = false` (không xóa cứng).
 - [x] GET chi tiết, DELETE alias vô hiệu hóa trả 204; ADMIN xem danh mục không hoạt động và kích hoạt lại; PATCH đồng thời không ghi đè trường không gửi.
+
+#### Rà soát S2.3 — 04/12/2026
+
+- [x] Tái hiện lỗi POST tên/mô tả chứa NUL trả 500 từ PostgreSQL; bổ sung validation cho cả POST/PATCH để trả `400 VALIDATION_FAILED`, không ghi dữ liệu lỗi. `description: null` vẫn xóa mô tả hợp lệ.
+- [x] Kiểm chứng tạo đồng thời trùng mã chỉ một request trả 201, request còn lại trả `409 INCIDENT_TYPE_CODE_EXISTS`; sửa đồng thời về cùng mã chỉ một request thành công, request xung đột không ghi dở các trường khác. Mã của loại đã vô hiệu hóa vẫn được giữ.
+- [x] Kiểm chứng DELETE lặp lại trả 204, cảnh báo/sự cố đang tham chiếu giữ nguyên dữ liệu và liên kết; kích hoạt lại cùng ID, hỗ trợ `displayOrder: 0` và `suggestedUnitTypes: []`.
+- [x] Cả bốn vai trò không phải ADMIN chỉ thấy danh mục hoạt động; yêu cầu danh mục không hoạt động trả 403, đọc chi tiết loại không hoạt động trả 404. Thứ tự chuyên môn BR-15 và cập nhật PATCH đồng thời tiếp tục PASS.
+- [x] `pnpm lint`, `pnpm test` (**7 suites / 26 tests**), `pnpm build` và `pnpm test:e2e` (**4 suites / 53 tests**, gồm **23 E2 Admin + 20 E0/E1 + 10 Socket.IO**) PASS. Dùng PostgreSQL 16 tạm, migration thật và HTTP/Socket.IO thật; runner đã dọn container.
+- [x] Đồng bộ API contract §3.3, giới hạn/ý nghĩa trường trong Swagger, backend README và số lượng test trong hướng dẫn socket. Phạm vi hoàn thành là backend S2.3.
 
 ### Checklist nghiệm thu & bàn giao E2 — 03/12/2026
 

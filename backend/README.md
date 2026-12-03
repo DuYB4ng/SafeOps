@@ -196,6 +196,14 @@ POST/PATCH and DELETE require ADMIN; DELETE returns 204 and only sets isActive
 to false. PATCH with isActive true reactivates the same record. Default ordering
 is displayOrder, code, id; suggestedUnitTypes retains the exact supplied order.
 
+S2.3 rejects NUL (U+0000) in names/descriptions with 400 VALIDATION_FAILED on
+POST/PATCH. Description null clears the text; an empty suggestedUnitTypes array
+clears recommendations. Codes remain unique across active and inactive types.
+Concurrent duplicate creates or renames return 409 INCIDENT_TYPE_CODE_EXISTS
+without partially applying other fields. Repeated DELETE returns 204 and keeps
+existing alert/incident references; reactivation uses the same ID. Swagger lists
+field limits and the ordered, unique unit-type array contract.
+
 ```json
 {
   "code": "FIRE_RESPONSE",
@@ -211,6 +219,16 @@ refresh from escaping an E2 role change or account lock. A responder unit change
 also revokes sessions because it changes the scope of future socket rooms.
 Unlocking does not reactivate revoked refresh tokens. E1 JWT validation continues
 to read the current role/unit/status from the database on each REST request.
+
+S2.2 accepts uppercase and lowercase UUIDs as the same identity. Self-lock checks
+use the account loaded under the transaction lock and always return
+`422 SELF_LOCK_FORBIDDEN` for the current admin. Session events use the database
+user ID so uppercase URL parameters still disconnect the correct socket rooms.
+Unit IDs are resolved to their database form before comparison: resubmitting the
+same role/unit, including an uppercase unitId, does not revoke sessions or emit
+a scope change. Setting an already active account to active also preserves its
+sessions. Regression tests cover rejected self-lock without mutation, canonical
+event routing, and retained refresh tokens for unchanged permissions.
 
 After commit, E2 publishes `DomainEvents.USER_SESSIONS_INVALIDATED`
 (`user.sessions-invalidated`) through EventEmitter2 with only eventId, occurredAt,
