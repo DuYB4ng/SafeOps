@@ -58,7 +58,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
             error?: string;
             message?: string | string[];
           };
-          error = payload.code ?? payload.error ?? error;
+          const explicitCode = payload.code ?? payload.error;
+          if (typeof explicitCode === 'string' && /^[A-Z][A-Z0-9_]*$/.test(explicitCode)) {
+            error = explicitCode;
+          }
           message = payload.message ?? exception.message;
         }
       }

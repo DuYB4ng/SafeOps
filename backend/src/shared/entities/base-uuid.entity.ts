@@ -7,18 +7,12 @@ import {
 } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 
-export abstract class BaseUuidEntity {
+export abstract class CreatedUuidEntity {
   @PrimaryColumn('uuid')
   id!: string;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
-
-  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
-  updatedAt!: Date;
-
-  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', nullable: true })
-  deletedAt!: Date | null;
 
   @BeforeInsert()
   protected generateId(): void {
@@ -26,4 +20,14 @@ export abstract class BaseUuidEntity {
       this.id = uuidv7();
     }
   }
+}
+
+export abstract class UpdatedUuidEntity extends CreatedUuidEntity {
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
+  updatedAt!: Date;
+}
+
+export abstract class BaseUuidEntity extends UpdatedUuidEntity {
+  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', nullable: true })
+  deletedAt!: Date | null;
 }

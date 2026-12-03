@@ -33,8 +33,8 @@ docker compose --env-file .env up -d --build
 ```
 
 - Health: http://localhost:3001/api/v1/health (executes SELECT 1)
-- Swagger: http://localhost:3001/api
-- OpenAPI JSON: http://localhost:3001/api-json
+- Swagger: http://localhost:3001/api/docs
+- OpenAPI JSON: http://localhost:3001/api/docs-json
 - Logs: `docker compose logs --tail=50 backend`
 
 To run Node locally: `docker compose up -d db`, then `pnpm start:dev`.
@@ -62,10 +62,11 @@ pnpm migration:revert
 pnpm seed
 ```
 
-No business entities/migrations/data are included at this stage. The seed
-entrypoint checks the connection and reports that no business seeds exist.
-Migration commands will be useful when business entities are introduced.
-Do not enable synchronize. The base entity intentionally has no version column.
+Run the initial migration on a development database before running the demo seed.
+The migration creates all 12 tables from the [ERD](../docs/03-database/erd.md).
+The seed inserts five incident types, five units and eleven accounts. Running it
+again preserves existing records. Demo seeding is disabled in production.
+Keep `synchronize` disabled and use a disposable database when testing rollback.
 
 ## Production image
 
