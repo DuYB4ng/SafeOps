@@ -53,14 +53,25 @@ export class AuthService {
       const user = await this.users.findForLogin(input.email);
       const matches = await compare(input.password, user?.passwordHash ?? DUMMY_HASH);
       if (!user || !user.isActive || !matches) throw this.unauthorized();
-      const pair = await this.db.transaction((manager) => this.issuePair(user, manager));
-      return { ...pair, user: toAuthenticatedUser(user) };
+      return this.db.transaction(async (manager) => {
+        // Same account -> token lock order as E2 revocation. Recheck after password verification.
+        const current = await this.users.findCurrentById(user.id, manager, true);
+        if (!current?.isActive) throw this.unauthorized();
+        const pair = await this.issuePair(current, manager);
+        return { ...pair, user: toAuthenticatedUser(current) };
+      });
     });
   }
 
   refresh(rawToken: string) {
     return this.safe(() =>
       this.db.transaction(async (manager) => {
+        const repository = manager.getRepository(RefreshToken);
+        const candidate = await repository.findOne({ where: { tokenHash: tokenHash(rawToken) } });
+        if (!candidate || candidate.isRevoked || candidate.expiresAt.getTime() <= Date.now())
+          throw this.unauthorized();
+        const user = await this.users.findCurrentById(candidate.userId, manager, true);
+        if (!user?.isActive) throw this.unauthorized();
         const record = await manager.getRepository(RefreshToken).findOne({
           where: { tokenHash: tokenHash(rawToken) },
           lock: { mode: 'pessimistic_write' },
@@ -68,8 +79,6 @@ export class AuthService {
         if (!record || record.isRevoked || record.expiresAt.getTime() <= Date.now()) {
           throw this.unauthorized();
         }
-        const user = await this.users.findCurrentById(record.userId, manager);
-        if (!user?.isActive) throw this.unauthorized();
         await manager.update(RefreshToken, { id: record.id }, { isRevoked: true });
         return this.issuePair(user, manager);
       }),

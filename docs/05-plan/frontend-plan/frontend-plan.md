@@ -59,6 +59,8 @@
 
 ## E2 — Quản trị Hệ thống (`app/(dashboard)/admin/`)
 
+**Backend đã bàn giao 03/12/2026:** S2.1–S2.3 backend DONE. Payload/query/error và unit picker tại [API contract §3.2–3.3](../../04-api/api-contract.md); ví dụ tích hợp tại [backend README](../../../backend/README.md#e2-admin-api-handoff). FE dùng `/users/unit-options` để chọn unit cho RESPONDER và `includeInactive=true` để quản trị danh mục. Các checkbox UI bên dưới vẫn chưa hoàn thành.
+
 - [ ] Trang `/admin/users`: Danh sách người dùng (lọc role/trạng thái), modal tạo user nội bộ (bắt buộc chọn `Unit` khi role là `RESPONDER`), khóa/mở tài khoản, đổi vai trò.
 - [ ] Trang `/admin/incident-types`: Danh sách loại sự cố, tạo/sửa loại sự cố và sắp xếp thứ tự `suggestedUnitTypes`, vô hiệu hóa loại sự cố.
 
@@ -99,6 +101,8 @@
 ---
 
 ## E7 — Socket.IO Sync & Bản đồ Trực tuyến (`providers/SocketProvider.tsx`, `features/map/`)
+
+**Nền tảng BE/FE bổ sung 03/12/2026:** S7.1 backend đã xác thực JWT/rooms/expiry và ngắt socket khi E2 thu hồi phiên. `SocketProvider` dùng `session-lifecycle.ts` để refresh E1 khi token hết hạn, logout khi khóa/đổi quyền/unit; không lặp refresh hoặc reconnect sau cleanup. `.env.example` có NEXT_PUBLIC_SOCKET_URL. Frontend lint/typecheck/build và 28 test liên quan auth/socket/realtime PASS. Xem [hợp đồng và hướng dẫn test](../../../backend/postman/SOCKET.md). E7 vẫn IN PROGRESS vì routing nghiệp vụ/backend E3–E6 và `/map` API thật chưa hoàn tất.
 
 - [x] Bản đồ Leaflet `/map` (dynamic `ssr: false`, tâm TP.HCM `[10.7625, 106.6600]`, gom cụm marker, bộ lọc cục bộ).
 - [x] Tạo `src/lib/socket.ts` & `src/providers/SocketProvider.tsx` kết nối bằng access token, cập nhật trạng thái kết nối vào `ui.store.ts`.

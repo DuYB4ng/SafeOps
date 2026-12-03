@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import { SafeOpsIoAdapter } from '../modules/realtime/socket-io.adapter';
 import {
   API_DEFAULT_VERSION,
   API_PREFIX,
@@ -12,6 +13,7 @@ import {
 export function setupApp(app: INestApplication): void {
   const config = app.get(ConfigService);
   const corsOrigins = config.getOrThrow<string[]>('app.corsOrigins');
+  app.useWebSocketAdapter(new SafeOpsIoAdapter(app, corsOrigins));
 
   app.use(helmet());
   app.use(cookieParser());
@@ -51,11 +53,7 @@ export function setupApp(app: INestApplication): void {
     .setVersion('1.0')
     .addBearerAuth()
     .build();
-  SwaggerModule.setup(
-    SWAGGER_DOCS_PATH,
-    app,
-    SwaggerModule.createDocument(app, swaggerConfig),
-  );
+  SwaggerModule.setup(SWAGGER_DOCS_PATH, app, SwaggerModule.createDocument(app, swaggerConfig));
 
   app.enableShutdownHooks();
 }

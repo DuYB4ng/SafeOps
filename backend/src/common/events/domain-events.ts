@@ -14,6 +14,7 @@ export interface EventLocation {
 }
 
 export const DomainEvents = {
+  USER_SESSIONS_INVALIDATED: 'user.sessions-invalidated',
   ALERT_CREATED: 'alert.created',
   ALERT_RESOLVED: 'alert.resolved',
   INCIDENT_CREATED: 'incident.created',
@@ -29,6 +30,11 @@ export type DomainEventName = (typeof DomainEvents)[keyof typeof DomainEvents];
 export interface BaseEventPayload {
   eventId: string;
   occurredAt: string;
+}
+
+export interface UserSessionsInvalidatedEvent extends BaseEventPayload {
+  userId: string;
+  reason: 'ROLE_CHANGED' | 'ACCOUNT_LOCKED' | 'UNIT_CHANGED';
 }
 
 export interface AlertCreatedEvent extends BaseEventPayload {
@@ -106,6 +112,7 @@ export interface SlaBreachedEvent extends BaseEventPayload {
 
 // Listeners map internal routing data to the public Socket.IO payload.
 export interface DomainEventPayloads {
+  [DomainEvents.USER_SESSIONS_INVALIDATED]: UserSessionsInvalidatedEvent;
   [DomainEvents.ALERT_CREATED]: AlertCreatedEvent;
   [DomainEvents.ALERT_RESOLVED]: AlertResolvedEvent;
   [DomainEvents.INCIDENT_CREATED]: IncidentCreatedEvent;

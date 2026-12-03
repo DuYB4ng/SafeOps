@@ -62,7 +62,6 @@ describe('AuthService boundaries', () => {
     await expect(service.refresh('revoked-token')).rejects.toThrow();
     expect(findOne).toHaveBeenCalledWith({
       where: { tokenHash: tokenHash('revoked-token') },
-      lock: { mode: 'pessimistic_write' },
     });
     expect(findCurrentById).not.toHaveBeenCalled();
   });

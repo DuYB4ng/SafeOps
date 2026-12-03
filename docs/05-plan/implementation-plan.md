@@ -9,15 +9,15 @@
 
 ## Quy ước
 
-| Field                     | Ý nghĩa                                                                  |
-| ------------------------- | ------------------------------------------------------------------------ |
-| **Type**                  | Epic / Story / Enabler (task hạ tầng)                                    |
-| **[FE] / [BE] / [FE+BE]** | Story thuộc frontend (Next.js) / backend (NestJS) / cả hai               |
-| **AC**                    | Acceptance Criteria — viết theo format Given/When/Then                   |
-| **Happy path**            | Luồng thành công                                                         |
-| **Error paths**           | Nhánh lỗi + hành vi mong đợi                                             |
-| **Tech note**             | Bảng DB / endpoint / cơ chế kỹ thuật gợi ý                               |
-| **Priority**              | P0 (phải có cho MVP) · P1 (quan trọng) · P2 (có thì tốt / mở rộng)       |
+| Field                     | Ý nghĩa                                                            |
+| ------------------------- | ------------------------------------------------------------------ |
+| **Type**                  | Epic / Story / Enabler (task hạ tầng)                              |
+| **[FE] / [BE] / [FE+BE]** | Story thuộc frontend (Next.js) / backend (NestJS) / cả hai         |
+| **AC**                    | Acceptance Criteria — viết theo format Given/When/Then             |
+| **Happy path**            | Luồng thành công                                                   |
+| **Error paths**           | Nhánh lỗi + hành vi mong đợi                                       |
+| **Tech note**             | Bảng DB / endpoint / cơ chế kỹ thuật gợi ý                         |
+| **Priority**              | P0 (phải có cho MVP) · P1 (quan trọng) · P2 (có thì tốt / mở rộng) |
 
 **Glossary:**
 
@@ -29,6 +29,7 @@
 - **Soft Delete (`deleted_at`):** Không xóa cứng các thực thể nghiệp vụ cốt lõi.
 
 **Phân công đội ngũ tham chiếu:**
+
 - **Backend (4):** **BE1 (Lead)** — Core, DB/Migrations, State Machine, Dispatch Lock; **BE2** — Auth, Users, Incident Types, Incident Logs, Notifications; **BE3** — Uploads, Alerts, Duplicate Check, Incidents; **BE4** — Units, Dispatch, Realtime Socket.IO, SLA, Statistics.
 - **Frontend (2):** **FE1** — Layout, Auth, Reports, Alerts, Incident Detail/Dispatch Modal, Admin; **FE2** — API/Socket Providers, Map Leaflet, Incidents List, My Tasks, Dashboard/Statistics.
 
@@ -44,7 +45,7 @@
 | **E3 — Tải tệp & Tiếp nhận Cảnh báo (Uploads & Alerts)**     | S3.1 Upload ảnh an toàn · S3.2 Gửi báo cáo REPORTER · S3.3 Nhập tay & Webhook tự động · S3.4 Hàng đợi & Kiểm tra trùng · S3.5 Xử lý Alert | P0       |
 | **E4 — Quản lý Sự cố & Nhật ký Bất biến**                    | S4.1 Tạo & Xác nhận sự cố · S4.2 Danh sách, Chi tiết & Che SĐT · S4.3 Cập nhật thông tin & Đổi ưu tiên · S4.4 Đóng/Hủy/Mở lại · S4.5 Logs | P0       |
 | **E5 — Quản lý Lực lượng & Gợi ý Điều phối (Units)**         | S5.1 Quản lý danh bạ lực lượng · S5.2 Ca trực & Vị trí lực lượng · S5.3 Thuật toán gợi ý lực lượng (Haversine)                            | P0       |
-| **E6 — Động cơ Điều phối Hiện trường (Dispatch Engine)**     | S6.1 Giao lệnh điều phối (Locking) · S6.2 Thu hồi lệnh · S6.3 Việc của tôi & Nhận/Từ chối · S6.4 Cập nhật tiến độ & Suy diễn trạng thái    | P0       |
+| **E6 — Động cơ Điều phối Hiện trường (Dispatch Engine)**     | S6.1 Giao lệnh điều phối (Locking) · S6.2 Thu hồi lệnh · S6.3 Việc của tôi & Nhận/Từ chối · S6.4 Cập nhật tiến độ & Suy diễn trạng thái   | P0       |
 | **E7 — Bản đồ Số & Đồng bộ Thời gian thực (Map & Socket)**   | S7.1 Socket.IO Gateway & Rooms · S7.2 Domain Events & Listener · S7.3 Frontend Socket Sync · S7.4 Bản đồ Leaflet trực tuyến               | P0       |
 | **E8 — Thông báo Cá nhân & Giám sát SLA**                    | S8.1 Lưu & phát thông báo cá nhân · S8.2 Xem & đánh dấu đã đọc · S8.3 Cron quét vi phạm SLA                                               | P1       |
 | **E9 — Dashboard Phân tích, Thống kê & Demo Tải**            | S9.1 KPI & Sự cố cần chú ý · S9.2 Thống kê theo loại, thời gian & SLA · S9.3 Script giả lập & E2E Golden Flow                             | P1       |
@@ -53,7 +54,7 @@
 
 ## E0 — Nền móng, Hạ tầng & Core Foundation
 
-> **Mục tiêu:** Dựng khung ứng dụng, cấu hình môi trường, cơ sở dữ liệu và hạ tầng kết nối để mọi module nghiệp vụ phát triển song song. *(Lưu ý: Khung Docker, Zod env validation, Pino logger, Throttler, `BaseUuidEntity`, `AllExceptionsFilter`, `TransformInterceptor` ở Backend và bộ UI Figma M0-18/M0-19 ở Frontend đã được khởi tạo).*
+> **Mục tiêu:** Dựng khung ứng dụng, cấu hình môi trường, cơ sở dữ liệu và hạ tầng kết nối để mọi module nghiệp vụ phát triển song song. _(Lưu ý: Khung Docker, Zod env validation, Pino logger, Throttler, `BaseUuidEntity`, `AllExceptionsFilter`, `TransformInterceptor` ở Backend và bộ UI Figma M0-18/M0-19 ở Frontend đã được khởi tạo)._
 
 ### S0.1 — [BE] Core Foundation & Docker Environment (P0, Enabler — Đã khởi tạo)
 
@@ -65,10 +66,11 @@
 - Given request thành công hoặc lỗi, When trả về client, Then đi qua `TransformInterceptor` / `AllExceptionsFilter` kèm `x-request-id`.
 
 **Error paths:**
-| Tình huống | Hành vi mong đợi |
-|---|---|
-| Thiếu biến môi trường hoặc `POSTGRES_SYNCHRONIZE=true` | App dừng khởi động ngay (fail-fast) với thông báo lỗi rõ ràng |
-| Database không sẵn sàng | `GET /api/v1/health` trả `503 SERVICE_UNAVAILABLE` không lộ credentials |
+
+| Tình huống                                             | Hành vi mong đợi                                                        |
+| ------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Thiếu biến môi trường hoặc `POSTGRES_SYNCHRONIZE=true` | App dừng khởi động ngay (fail-fast) với thông báo lỗi rõ ràng           |
+| Database không sẵn sàng                                | `GET /api/v1/health` trả `503 SERVICE_UNAVAILABLE` không lộ credentials |
 
 **Tech note:** `src/bootstrap/setup-app.ts`, `src/config/*`, `src/common/filters/`, `src/common/interceptors/`, `src/common/middlewares/correlation-id.middleware.ts`, `src/shared/entities/base-uuid.entity.ts`.
 
@@ -85,10 +87,11 @@
 - Chạy `pnpm migration:run` tạo schema sạch; chạy `pnpm seed` nạp đủ 5 loại sự cố, 5 đội lực lượng, 11 tài khoản mẫu (`{Role}@123`).
 
 **Error paths:**
-| Tình huống | Hành vi mong đợi |
-|---|---|
+
+| Tình huống                         | Hành vi mong đợi                                                        |
+| ---------------------------------- | ----------------------------------------------------------------------- |
 | Chạy `pnpm seed` lặp lại nhiều lần | Seed phải idempotent (upsert/kiểm tra tồn tại), không lỗi duplicate key |
-| Chạy `migration:revert` | Rollback sạch sẽ các bảng và index đã tạo |
+| Chạy `migration:revert`            | Rollback sạch sẽ các bảng và index đã tạo                               |
 
 **Tech note:** `src/database/migrations/`, `src/database/seeds/seed.ts`, `src/database/data-source.ts`. Thống nhất kiểu khóa chính UUIDv7 sinh tại ứng dụng qua `BaseUuidEntity`.
 
@@ -119,10 +122,11 @@
 - `src/types/` phản ánh đúng response format `{ success, statusCode, data, meta?, timestamp, requestId }` và enum từ Backend.
 
 **Error paths:**
-| Tình huống | Hành vi mong đợi |
-|---|---|
-| Refresh token thất bại hoặc hết hạn | Xóa phiên ở client, điều hướng về `/login` |
-| Backend trả lỗi theo format chuẩn | Parse được `statusCode`, `error`, `message` để hiển thị Toast/Form error |
+
+| Tình huống                          | Hành vi mong đợi                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------ |
+| Refresh token thất bại hoặc hết hạn | Xóa phiên ở client, điều hướng về `/login`                               |
+| Backend trả lỗi theo format chuẩn   | Parse được `statusCode`, `error`, `message` để hiển thị Toast/Form error |
 
 **Tech note:** `src/services/api-client.ts`, `src/providers/QueryProvider.tsx`, `src/providers/AuthProvider.tsx`, `src/lib/query-keys.ts`, `src/stores/`.
 
@@ -142,14 +146,16 @@
 - Given client gửi kèm field `role: 'ADMIN'`, When gửi request, Then `ValidationPipe` (`forbidNonWhitelisted`) từ chối `400` hoặc server bỏ qua và luôn ép `REPORTER`.
 
 **Happy path:**
+
 1. Nhập thông tin đăng ký trên `/register`.
 2. Backend kiểm tra trùng email, băm mật khẩu, lưu vào `users`.
 3. Trả `201 Created`, Frontend thông báo thành công và chuyển về `/login`.
 
 **Error paths:**
-| Tình huống | Hành vi mong đợi |
-|---|---|
-| Email đã tồn tại | Trả `409` / thông báo email đã được sử dụng |
+
+| Tình huống                                  | Hành vi mong đợi                                |
+| ------------------------------------------- | ----------------------------------------------- |
+| Email đã tồn tại                            | Trả `409` / thông báo email đã được sử dụng     |
 | Mật khẩu < 8 ký tự hoặc email sai định dạng | Chặn ở Zod form + DTO (`400 VALIDATION_FAILED`) |
 
 **Tech note:** `POST /api/v1/auth/register` (`@Public()`) · bảng `users` · `FR-AUTH-04`.
@@ -166,15 +172,17 @@
 - Given tài khoản bị khóa (`isActive = false`) hoặc sai mật khẩu, When đăng nhập, Then trả `401 UNAUTHORIZED` với cùng thông báo an toàn.
 
 **Happy path:**
+
 1. Nhập email + password trên `/login`.
 2. Backend đối chiếu `bcrypt.compare`, kiểm tra `isActive`.
 3. Sinh cặp token, lưu bản ghi `refresh_tokens` (`expiresAt`).
 4. Frontend lưu phiên và điều hướng về trang mặc định theo role (`/reports` cho REPORTER, `/my-tasks` cho RESPONDER, `/dashboard` hoặc `/map` cho SOC/ADMIN).
 
 **Error paths:**
-| Tình huống | Hành vi mong đợi |
-|---|---|
-| Sai email hoặc mật khẩu | Trả `401 UNAUTHORIZED` ("Email hoặc mật khẩu không đúng") |
+
+| Tình huống                                    | Hành vi mong đợi                                          |
+| --------------------------------------------- | --------------------------------------------------------- |
+| Sai email hoặc mật khẩu                       | Trả `401 UNAUTHORIZED` ("Email hoặc mật khẩu không đúng") |
 | Tài khoản bị vô hiệu hóa (`isActive = false`) | Trả `401 UNAUTHORIZED` với cùng thông báo sai credentials |
 
 **Tech note:** `POST /api/v1/auth/login` (`@Public()`) · bảng `refresh_tokens` · `FR-AUTH-01`.
@@ -191,10 +199,11 @@
 - Given người dùng bấm đăng xuất, When `POST /api/v1/auth/logout`, Then thu hồi `refreshToken` hiện tại, xóa token phía client và ngắt kết nối Socket.IO.
 
 **Error paths:**
-| Tình huống | Hành vi mong đợi |
-|---|---|
+
+| Tình huống                                          | Hành vi mong đợi                                            |
+| --------------------------------------------------- | ----------------------------------------------------------- |
 | Refresh token đã thu hồi / hết hạn / bị tái sử dụng | Trả `401 UNAUTHORIZED`, client xóa phiên và chuyển `/login` |
-| Logout khi access token sắp hết hạn | Vẫn xóa phiên ở client sạch sẽ |
+| Logout khi access token sắp hết hạn                 | Vẫn xóa phiên ở client sạch sẽ                              |
 
 **Tech note:** `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` · `FR-AUTH-02`.
 
@@ -211,10 +220,11 @@
 - `GET /api/v1/auth/me` trả đầy đủ hồ sơ user hiện tại (kèm `unitId` nếu là `RESPONDER`), không trả `passwordHash`.
 
 **Error paths:**
-| Tình huống | Mã trả về |
-|---|---|
-| Thiếu hoặc sai JWT token | `401 UNAUTHORIZED` |
-| Đúng JWT nhưng sai vai trò | `403 FORBIDDEN_ROLE` |
+
+| Tình huống                                             | Mã trả về             |
+| ------------------------------------------------------ | --------------------- |
+| Thiếu hoặc sai JWT token                               | `401 UNAUTHORIZED`    |
+| Đúng JWT nhưng sai vai trò                             | `403 FORBIDDEN_ROLE`  |
 | Đúng vai trò nhưng sai phạm vi sở hữu (`own` / `unit`) | `403 FORBIDDEN_SCOPE` |
 
 **Tech note:** `src/common/guards/jwt-auth.guard.ts`, `roles.guard.ts`, `api-key.guard.ts` · `src/common/decorators/` (`@Public`, `@Roles`, `@CurrentUser`) · `FR-AUTH-05`.
@@ -236,6 +246,8 @@
 
 ## E2 — Quản trị Hệ thống (Admin: Users & Incident Types)
 
+**Bàn giao backend 03/12/2026:** S2.1–S2.3 backend **DONE**, tái sử dụng schema E0 và Auth/RBAC E1. Xem [backend plan](backend-plan/backend-plan.md#e2--quản-trị-hệ-thống-users-incident-types), [API contract §3.2–3.3](../04-api/api-contract.md) và [backend README](../../backend/README.md#e2-admin-api-handoff). Frontend E2 vẫn TODO; S7.1 được triển khai sớm theo yêu cầu kiểm thử E2, đã tiếp nhận tín hiệu sau commit và ngắt socket thật; S7.2 và E7 tổng thể chưa hoàn thành.
+
 > **Business requirement:** Chỉ `ADMIN` được quản lý tài khoản nội bộ, gán vai trò, khóa tài khoản và quản trị danh mục loại sự cố (`FR-ADMIN-01`, `FR-ADMIN-02`).
 
 ### S2.1 — [FE+BE] Quản lý tài khoản nội bộ (`ADMIN`) (P0)
@@ -248,10 +260,11 @@
 - Given `GET /api/v1/users`, When lọc theo `role`, `isActive` hoặc tìm kiếm tên/email, Then trả danh sách phân trang, không lộ `passwordHash`.
 
 **Error paths:**
-| Tình huống | Hành vi mong đợi |
-|---|---|
+
+| Tình huống                         | Hành vi mong đợi                                 |
+| ---------------------------------- | ------------------------------------------------ |
 | Tạo `RESPONDER` không gắn `unitId` | Trả `400/422` yêu cầu chọn đơn vị (`FR-UNIT-05`) |
-| Email đã tồn tại | Trả `409` |
+| Email đã tồn tại                   | Trả `409`                                        |
 
 **Tech note:** `GET/POST /api/v1/users`, `GET/PATCH /api/v1/users/:id` · UI `/admin/users`.
 
@@ -267,8 +280,9 @@
 - Given tài khoản bị khóa, When người dùng đó gọi API hoặc handshake Socket.IO, Then bị từ chối.
 
 **Error paths:**
-| Tình huống | Hành vi mong đợi |
-|---|---|
+
+| Tình huống                                                              | Hành vi mong đợi       |
+| ----------------------------------------------------------------------- | ---------------------- |
 | Admin tự khóa chính mình hoặc đổi role thành `RESPONDER` thiếu `unitId` | Chặn với lỗi `400/422` |
 
 **Tech note:** `PATCH /api/v1/users/:id/role`, `PATCH /api/v1/users/:id/status` · `io.in(Rooms.user(id)).disconnectSockets()`.
@@ -302,10 +316,11 @@
 - Given tối đa 5 ảnh thuộc định dạng `image/jpeg`, `image/png`, `image/webp` và mỗi file ≤ 5 MB, When `POST /api/v1/uploads` (`multipart/form-data`), Then kiểm tra cả MIME header lẫn magic numbers, đổi tên file bằng UUIDv7, lưu vào `UPLOAD_DIR` và trả danh sách URL/metadata.
 
 **Error paths:**
-| Tình huống | Hành vi mong đợi |
-|---|---|
-| File > 5 MB hoặc > 5 file | Từ chối `400 VALIDATION_FAILED` (`BR-10`) |
-| File giả mạo đuôi (magic bytes không phải ảnh) | Từ chối `400` |
+
+| Tình huống                                     | Hành vi mong đợi                          |
+| ---------------------------------------------- | ----------------------------------------- |
+| File > 5 MB hoặc > 5 file                      | Từ chối `400 VALIDATION_FAILED` (`BR-10`) |
+| File giả mạo đuôi (magic bytes không phải ảnh) | Từ chối `400`                             |
 
 **Tech note:** `POST /api/v1/uploads`, phục vụ ảnh tĩnh an toàn · `NFR-02`, `50-security-rbac.md`.
 
@@ -335,8 +350,9 @@
 - **Tự động (`AUTOMATED`):** `POST /api/v1/alerts/automated` bảo vệ bằng `ApiKeyGuard` (`x-api-key = ALERT_API_KEY`); loại sự cố và priority từ cảm biến chỉ là đề xuất (`BR-14`), Alert luôn khởi tạo ở `NEW`.
 
 **Error paths:**
-| Tình huống | Hành vi mong đợi |
-|---|---|
+
+| Tình huống                         | Hành vi mong đợi       |
+| ---------------------------------- | ---------------------- |
 | Webhook thiếu hoặc sai `x-api-key` | Trả `401 UNAUTHORIZED` |
 
 **Tech note:** `ApiKeyGuard` · UI `/alerts/new` · `FR-ALERT-02`, `FR-ALERT-03`.
@@ -367,11 +383,12 @@
 - **Gộp (`POST /api/v1/alerts/:id/merge`, `TR-AL-03`):** Chọn `targetIncidentId` đang mở (`NEW`, `CONFIRMED`, `DISPATCHED`, `IN_PROGRESS`); chuyển `NEW → MERGED`, gán `alert.incidentId`, ghi `incident_logs` trên sự cố đích; phát `alert.resolved`, `incident.updated`.
 
 **Error paths:**
-| Tình huống | Hành vi mong đợi |
-|---|---|
-| Thao tác trên Alert không còn ở `NEW` | Trả `409 INVALID_TRANSITION` |
-| Xác nhận thiếu loại hoặc mức ưu tiên | Trả `422 MISSING_CLASSIFICATION` |
-| Loại bỏ thiếu lý do | Trả `422 REASON_REQUIRED` |
+
+| Tình huống                            | Hành vi mong đợi                 |
+| ------------------------------------- | -------------------------------- |
+| Thao tác trên Alert không còn ở `NEW` | Trả `409 INVALID_TRANSITION`     |
+| Xác nhận thiếu loại hoặc mức ưu tiên  | Trả `422 MISSING_CLASSIFICATION` |
+| Loại bỏ thiếu lý do                   | Trả `422 REASON_REQUIRED`        |
 
 **Tech note:** `alerts/alert-transitions.ts` · `incidents.service.ts` · `incident-logs.service.ts`.
 
@@ -421,9 +438,10 @@
 - `PATCH /api/v1/incidents/:id/priority` bắt buộc có `reason` (`BR-12`), ghi log thay đổi mức ưu tiên và phát `incident.updated`.
 
 **Error paths:**
-| Tình huống | Hành vi mong đợi |
-|---|---|
-| Đổi ưu tiên không nhập lý do | Trả `422 REASON_REQUIRED` |
+
+| Tình huống                        | Hành vi mong đợi                  |
+| --------------------------------- | --------------------------------- |
+| Đổi ưu tiên không nhập lý do      | Trả `422 REASON_REQUIRED`         |
 | Xung đột version do sửa đồng thời | Trả `409 CONCURRENT_MODIFICATION` |
 
 **Tech note:** `incidents.service.ts` · `incident_logs` (`oldValue`, `newValue`, `reason`).
@@ -548,10 +566,11 @@
 - **Từ chối (`POST /api/v1/dispatches/:id/decline`):** Bắt buộc `reason` (`422 REASON_REQUIRED`); trong 1 transaction chuyển `ASSIGNED → DECLINED`, trả `Unit` về `AVAILABLE`, suy diễn lại `Incident` (về `CONFIRMED` nếu không còn lệnh hoạt động, **không tự động giao lại** theo `BR-08`), ghi log và tạo thông báo cho Operator.
 
 **Error paths:**
-| Tình huống | Hành vi mong đợi |
-|---|---|
+
+| Tình huống                                      | Hành vi mong đợi          |
+| ----------------------------------------------- | ------------------------- |
 | Responder của Đội B thao tác lên lệnh của Đội A | Trả `403 FORBIDDEN_SCOPE` |
-| Từ chối không nhập lý do | Trả `422 REASON_REQUIRED` |
+| Từ chối không nhập lý do                        | Trả `422 REASON_REQUIRED` |
 
 **Tech note:** UI `/my-tasks` và `/my-tasks/[id]`.
 
@@ -577,6 +596,8 @@
 > **Business requirement:** Mọi cập nhật trạng thái phát sinh sau commit phải đồng bộ tức thì tới đúng phòng (Room) mà không làm lộ dữ liệu nhạy cảm (`BR-09`, `NFR-06`).
 
 ### S7.1 — [BE] Socket.IO Gateway, JWT Handshake & Room Routing (P0)
+
+**Backend DONE 03/12/2026:** triển khai sớm để test E2; Gateway/JWT E1/rooms/expiry và ngắt nhiều thiết bị sau commit đã kiểm thử socket thật. FE có lifecycle tương ứng và hướng dẫn [socket acceptance](../../backend/postman/SOCKET.md). Không đánh DONE thay S7.2/S7.4 hoặc toàn bộ E7.
 
 **Story:** _Là_ backend, _tôi cần_ cổng WebSocket xác thực JWT và tự động phân phòng theo user/role/unit, _để_ truyền phát sự kiện đúng đối tượng.
 
@@ -723,14 +744,14 @@
 
 ## Non-functional requirements (NFR)
 
-| NFR                  | Yêu cầu                                                                                                                    |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| NFR                  | Yêu cầu                                                                                                                       |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | **Bảo mật & RBAC**   | Mật khẩu băm `bcrypt` (salt 10); Refresh token lưu hash SHA-256; RBAC & Scope kiểm tra tại Backend Guards; che SĐT (`BR-09`). |
-| **Rate limiting**    | `@nestjs/throttler` toàn cục + giới hạn tần suất gửi báo cáo chống spam cho `REPORTER` (`429 RATE_LIMIT_EXCEEDED`).        |
-| **Transaction/Lock** | Mọi chuyển trạng thái chạy trong 1 transaction; khóa bi quan `INCIDENT → DISPATCH → UNIT` + `@VersionColumn` chống deadlock. |
-| **Realtime & UTC**   | Socket.IO chỉ đẩy tín hiệu tối giản sau commit; reconnect refetch REST; toàn bộ timestamp DB & API dùng UTC (`TIMESTAMPTZ`). |
-| **File Upload**      | Chỉ nhận `image/jpeg`, `image/png`, `image/webp` (kiểm tra magic bytes), tối đa 5 MB/file và tối đa 5 ảnh/lần gửi.         |
-| **Validation**       | Email chuẩn, mật khẩu tối thiểu 8 ký tự, tọa độ hợp lệ (`@IsLatitude`/`@IsLongitude`), `ValidationPipe` whitelist strict.  |
+| **Rate limiting**    | `@nestjs/throttler` toàn cục + giới hạn tần suất gửi báo cáo chống spam cho `REPORTER` (`429 RATE_LIMIT_EXCEEDED`).           |
+| **Transaction/Lock** | Mọi chuyển trạng thái chạy trong 1 transaction; khóa bi quan `INCIDENT → DISPATCH → UNIT` + `@VersionColumn` chống deadlock.  |
+| **Realtime & UTC**   | Socket.IO chỉ đẩy tín hiệu tối giản sau commit; reconnect refetch REST; toàn bộ timestamp DB & API dùng UTC (`TIMESTAMPTZ`).  |
+| **File Upload**      | Chỉ nhận `image/jpeg`, `image/png`, `image/webp` (kiểm tra magic bytes), tối đa 5 MB/file và tối đa 5 ảnh/lần gửi.            |
+| **Validation**       | Email chuẩn, mật khẩu tối thiểu 8 ký tự, tọa độ hợp lệ (`@IsLatitude`/`@IsLongitude`), `ValidationPipe` whitelist strict.     |
 
 ---
 

@@ -19,7 +19,11 @@ export class UsersService {
     return matches.length === 1 ? matches[0] : null;
   }
 
-  findCurrentById(id: string, manager?: EntityManager): Promise<User | null> {
+  findCurrentById(id: string, manager?: EntityManager, lock = false): Promise<User | null> {
+    if (manager && lock)
+      return manager
+        .getRepository(User)
+        .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
     return (manager?.getRepository(User) ?? this.users).findOneBy({ id });
   }
 
@@ -29,21 +33,36 @@ export class UsersService {
     fullName: string;
     phone?: string;
   }): Promise<User> {
+    return this.createInternal({ ...input, role: UserRole.REPORTER, unitId: null });
+  }
+
+  async createInternal(
+    input: {
+      email: string;
+      passwordHash: string;
+      fullName: string;
+      phone?: string | null;
+      role: UserRole;
+      unitId: string | null;
+    },
+    manager?: EntityManager,
+  ): Promise<User> {
+    const repository = manager?.getRepository(User) ?? this.users;
     const email = input.email.trim().toLowerCase();
-    const exists = await this.users
+    const exists = await repository
       .createQueryBuilder('user')
       .where('LOWER(BTRIM(user.email)) = :email', { email })
       .getExists();
     if (exists) throw this.duplicateEmail();
     try {
-      return await this.users.save(
-        this.users.create({
+      return await repository.save(
+        repository.create({
           email,
           passwordHash: input.passwordHash,
           fullName: input.fullName,
           phone: input.phone ?? null,
-          role: UserRole.REPORTER,
-          unitId: null,
+          role: input.role,
+          unitId: input.unitId,
           isActive: true,
         }),
       );

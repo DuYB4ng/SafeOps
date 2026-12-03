@@ -35,6 +35,6 @@ import { ttlSeconds } from './token.util';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [ApiKeyGuard],
+  exports: [ApiKeyGuard, JwtModule, JwtStrategy],
 })
 export class AuthModule {}

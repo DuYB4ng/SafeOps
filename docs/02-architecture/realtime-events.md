@@ -20,18 +20,26 @@
 
 ## 2. Kết nối và xác thực
 
-| Hạng mục                            | Quy định                                                                                                                                                        |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Thư viện                            | `socket.io` (server, qua `@nestjs/websockets` + `@nestjs/platform-socket.io`), `socket.io-client` (web)                                                         |
-| Địa chỉ                             | Cùng host backend, đường dẫn mặc định `/socket.io`; namespace mặc định `/`                                                                                      |
-| CORS                                | Chỉ cho phép origin trong biến môi trường `CORS_ORIGIN`                                                                                                         |
-| Xác thực                            | Client gửi access token qua `io(url, { auth: { token } })`. Server kiểm tra JWT ở middleware lúc handshake; sai hoặc hết hạn thì từ chối với lỗi `UNAUTHORIZED` |
-| Token hết hạn khi đang kết nối      | Server hẹn giờ theo `exp` của token và ngắt kết nối khi tới hạn. Client làm mới token (refresh) rồi kết nối lại với token mới                                   |
-| Người dùng bị khóa hoặc đổi vai trò | Server gọi `io.in('user:{id}').disconnectSockets()`; client tự kết nối lại và nhận các phòng mới                                                                |
-| Nhiều tab/thiết bị                  | Cho phép; mỗi kết nối vào cùng các phòng của người dùng                                                                                                         |
-| Triển khai                          | Một instance backend, **không cần Redis adapter**. Nếu sau này chạy nhiều instance thì mới thêm                                                                 |
+| Hạng mục                            | Quy định                                                                                                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thư viện                            | `socket.io` (server, qua `@nestjs/websockets` + `@nestjs/platform-socket.io`), `socket.io-client` (web)                                                                   |
+| Địa chỉ                             | Cùng host backend, đường dẫn mặc định `/socket.io`; namespace mặc định `/`                                                                                                |
+| CORS                                | Chỉ cho phép origin trong biến môi trường `CORS_ORIGIN`                                                                                                                   |
+| Xác thực                            | Client gửi access token qua `io(url, { auth: { token } })`. Server kiểm tra JWT ở middleware lúc handshake; sai hoặc hết hạn thì từ chối với lỗi `UNAUTHORIZED`           |
+| Token hết hạn khi đang kết nối      | Server hẹn giờ theo `exp` của token và ngắt kết nối khi tới hạn. Client làm mới token (refresh) rồi kết nối lại với token mới                                             |
+| Người dùng bị khóa hoặc đổi vai trò | Sau commit E2, server gửi `session.invalidated`, rồi ngắt mọi socket `user:{id}`; FE xóa phiên qua AuthService E1 và yêu cầu đăng nhập lại vì refresh token đã bị thu hồi |
+| Nhiều tab/thiết bị                  | Cho phép; mỗi kết nối vào cùng các phòng của người dùng                                                                                                                   |
+| Triển khai                          | Một instance backend, **không cần Redis adapter**. Nếu sau này chạy nhiều instance thì mới thêm                                                                           |
 
 Không có sự kiện từ client lên server trong MVP, ngoại trừ các sự kiện hệ thống của Socket.IO. Mọi hành động nghiệp vụ đi qua REST.
+
+### 2.1 Nền tảng socket phục vụ nghiệm thu E2
+
+Gateway dùng JWT HS256 của E1, tái sử dụng `JwtStrategy.validate()` để kiểm tra user còn hoạt động/chưa xóa và lấy role/unit mới nhất. Token phải nằm trong `auth.token`, không nhận query token hoặc room do client tự chọn. CORS và kiểm tra Origin của WebSocket cùng dùng `CORS_ORIGIN`; công cụ kiểm thử không gửi Origin vẫn được xác thực bằng JWT. Không thêm REST endpoint phát sự kiện thử.
+
+Hai tín hiệu điều khiển riêng, không nằm trong 9 sự kiện nghiệp vụ: `session.invalidated` có `{reason: 'ROLE_CHANGED'|'ACCOUNT_LOCKED'|'UNIT_CHANGED'}` và `session.expired` có `{reason:'TOKEN_EXPIRED'}`. Sau mỗi tín hiệu server chủ động disconnect. Với expired, FE gọi refresh E1 và reconnect bằng token mới; nếu refresh thất bại thì logout. Với invalidated, FE logout ngay, không thử refresh đã bị revoke. Nếu lỡ tín hiệu và chỉ thấy `io server disconnect`, FE thử khôi phục qua E1 một lần; server không tự reconnect bằng token cũ. Network disconnect vẫn dùng backoff Socket.IO hiện có.
+
+Đăng ký socket đang handshake trước khi đọc user từ DB để tín hiệu E2 cũng hủy được kết nối đang xác thực; không để một handshake đang chờ lọt qua lần thu hồi phiên. Xóa timer và registry khi disconnect/shutdown. Nền tảng này triển khai S7.1 sớm để kiểm thử E2; routing 9 sự kiện nghiệp vụ S7.2 và bản đồ dữ liệu thật chưa được xác nhận hoàn thành.
 
 ---
 
@@ -87,7 +95,7 @@ interface BaseEventPayload {
 ### 4.3 Payload
 
 ```ts
-export type AlertSource = "REPORTER" | "OPERATOR" | "AUTOMATED";
+export type AlertSource = 'REPORTER' | 'OPERATOR' | 'AUTOMATED';
 
 export interface AlertCreatedPayload extends BaseEventPayload {
   alertId: string;
@@ -101,7 +109,7 @@ export interface AlertCreatedPayload extends BaseEventPayload {
 
 export interface AlertResolvedPayload extends BaseEventPayload {
   alertId: string;
-  resolution: "CONFIRMED" | "DISMISSED" | "MERGED";
+  resolution: 'CONFIRMED' | 'DISMISSED' | 'MERGED';
   incidentId?: string; // có khi CONFIRMED hoặc MERGED
   // lý do loại bỏ KHÔNG đưa vào đây: lấy qua REST theo quyền
 }
@@ -151,7 +159,7 @@ export interface UnitUpdatedPayload extends BaseEventPayload {
 }
 
 export interface SlaBreachedPayload extends BaseEventPayload {
-  kind: "CONFIRM" | "DISPATCH";
+  kind: 'CONFIRM' | 'DISPATCH';
   alertId?: string; // khi kind = CONFIRM
   incidentId?: string; // khi kind = DISPATCH
   priority: IncidentPriority;
@@ -201,14 +209,14 @@ Dùng chung tên với sự kiện socket để dễ truy vết, khai báo ở `
 
 ```ts
 export const DomainEvents = {
-  ALERT_CREATED: "alert.created",
-  ALERT_RESOLVED: "alert.resolved",
-  INCIDENT_CREATED: "incident.created",
-  INCIDENT_UPDATED: "incident.updated",
-  DISPATCH_ASSIGNED: "dispatch.assigned",
-  DISPATCH_UPDATED: "dispatch.updated",
-  UNIT_UPDATED: "unit.updated",
-  SLA_BREACHED: "sla.breached",
+  ALERT_CREATED: 'alert.created',
+  ALERT_RESOLVED: 'alert.resolved',
+  INCIDENT_CREATED: 'incident.created',
+  INCIDENT_UPDATED: 'incident.updated',
+  DISPATCH_ASSIGNED: 'dispatch.assigned',
+  DISPATCH_UPDATED: 'dispatch.updated',
+  UNIT_UPDATED: 'unit.updated',
+  SLA_BREACHED: 'sla.breached',
 } as const;
 ```
 

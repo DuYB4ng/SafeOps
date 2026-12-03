@@ -50,7 +50,8 @@ pnpm test
 pnpm test:e2e
 ```
 
-E2E starts the actual application and queries the database configured in .env.
+E2E starts the actual application against a disposable PostgreSQL database
+configured by the runner; it does not query the development database in .env.
 It also simulates a query failure to verify the 503 error contract.
 
 ## Database tools
@@ -145,6 +146,86 @@ regressions. Auth tests listen on a real ephemeral HTTP port. The runner removes
 only its own container, including on failure; it never resets dev volumes. Do not
 set SAFEOPS_E1_TEST_ISOLATED manually to run tests against a development database.
 Boundary fixture routes exist only in the test module, not the production app.
+
+## E2 Admin API handoff
+
+Postman acceptance collection and isolated launch instructions:
+[postman/README.md](postman/README.md). Run `pnpm postman:e2` for manual Postman
+testing or `pnpm postman:e2:verify` to execute the same collection with Newman.
+Both use a separate temporary database with the existing E0 migration/seed and
+the real E1 login flow.
+
+E2 reuses the E0 schema and E1 authentication. No migration or schema reset is
+needed; run the existing migrations and seed on a development database as above.
+Request DTOs are available in Swagger at `/api/docs`; the full payload and error
+contract is in [API contract sections 3.2–3.3](../docs/04-api/api-contract.md).
+
+All `/users` endpoints require an ADMIN access token:
+
+- `GET /api/v1/users?page=1&limit=20&role=RESPONDER&isActive=true&search=name`
+  returns the standard paginated envelope. Search matches name/email literally,
+  ignoring case. Defaults: page 1, limit 20; maximum limit 100.
+- `GET /api/v1/users/unit-options` returns `{id,name,type}[]` for the unit picker.
+  This is only an E2 lookup, not the E5 units management API.
+- `POST /api/v1/users` creates an internal account; `GET/PATCH /users/:id` reads
+  or changes its profile. Profile PATCH accepts only fullName, phone and unitId.
+- `PATCH /api/v1/users/:id/role` changes role/unit; `PATCH /users/:id/status`
+  accepts `{ "isActive": false }` or true. Self-lock is rejected with 422.
+
+Example create body (substitute an actual unit UUID, never a token or hash):
+
+```json
+{
+  "email": "responder@example.test",
+  "password": "Example-only-123!",
+  "fullName": "New responder",
+  "role": "RESPONDER",
+  "unitId": "<unit UUID from /users/unit-options>"
+}
+```
+
+RESPONDER requires a unit that exists and is not soft deleted; all other roles
+require a null/omitted unit. Email is normalized by the same UsersService used by
+E1 registration; duplicates return 409 EMAIL_ALREADY_EXISTS. Passwords use bcrypt
+10, with the E1 minimum of 8 characters and maximum of 72 UTF-8 bytes. No password,
+hash or refresh-token information is returned in account-management responses.
+
+`GET /api/v1/incident-types` is available to all authenticated roles and returns
+active types. ADMIN can request `?includeInactive=true` or `?isActive=false`.
+POST/PATCH and DELETE require ADMIN; DELETE returns 204 and only sets isActive
+to false. PATCH with isActive true reactivates the same record. Default ordering
+is displayOrder, code, id; suggestedUnitTypes retains the exact supplied order.
+
+```json
+{
+  "code": "FIRE_RESPONSE",
+  "name": "Fire response",
+  "suggestedUnitTypes": ["FIRE_FIGHTING", "SECURITY", "MEDICAL"],
+  "displayOrder": 1
+}
+```
+
+Session revocation and the account mutation commit in one transaction. Login and
+refresh lock the same account before issuing tokens, preventing a concurrent
+refresh from escaping an E2 role change or account lock. A responder unit change
+also revokes sessions because it changes the scope of future socket rooms.
+Unlocking does not reactivate revoked refresh tokens. E1 JWT validation continues
+to read the current role/unit/status from the database on each REST request.
+
+After commit, E2 publishes `DomainEvents.USER_SESSIONS_INVALIDATED`
+(`user.sessions-invalidated`) through EventEmitter2 with only eventId, occurredAt,
+userId and reason (ROLE_CHANGED, ACCOUNT_LOCKED or UNIT_CHANGED). The separate
+RealtimeModule now subscribes and disconnects `user:{userId}` through the S7.1
+Gateway. It reuses E1 JWT validation, joins server-selected rooms, and expires
+sockets with their access token. Frontend SocketProvider handles expiry through
+E1 refresh and logs out on E2 invalidation. See [socket setup and acceptance](postman/SOCKET.md)
+for configuration, `socket:watch`, and `pnpm test:socket:isolated`. Business event
+routing S7.2 remains separate work.
+
+Run `pnpm test:e2:isolated` (or `pnpm test:e2e`) for E2 HTTP/PostgreSQL tests plus
+all E0/E1 regressions. Both use the existing disposable PostgreSQL 16 runner,
+apply real migrations and remove only the test container. The frontend Epic 2
+screens remain a separate handoff; no frontend story is marked complete here.
 
 ## Production image (commands)
 
