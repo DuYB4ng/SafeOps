@@ -12,18 +12,18 @@
 
 ## Progress Tracker (Tổng quan Tiến độ Frontend)
 
-| Epic   | Tên Epic                                         | Trạng thái    | Ghi chú                                                                                                                                                                                                 |
-| ------ | ------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **E0** | Nền móng UI & API Client                         | `DONE`        | Đã xong UI Figma M0-18/M0-19 và toàn bộ hạ tầng `api-client`, `QueryProvider`, `AuthProvider`, `query-keys`, `ui.store`, `types` đồng bộ Backend.                                                       |
-| **E1** | Auth & Bảo vệ Route                              | `IN PROGRESS` | 07/12/2026: đã sửa 3 lỗi guard/route; lint/typecheck/build PASS, 13 route tests + 8 Reporter tests PASS, 37 checks với backend E1 thật PASS. Còn AppShell/Sidebar và kiểm chứng backend GitHub a9fde83. |
-| **E2** | Admin (`/admin/users`, `/admin/incident-types`)  | `TODO`        | Chưa có UI & API hooks                                                                                                                                                                                  |
-| **E3** | Báo cáo Reporter & Hàng đợi Alerts               | `IN PROGRESS` | Đã có UI `/reports/*` và `/profile` (fixture; profile: 3 tests PASS). Chưa nối upload/alert API; chưa có `/alerts`, `/alerts/new`.                                                                      |
-| **E4** | Danh sách & Chi tiết Sự cố (`/incidents`)        | `TODO`        | Chưa có `/incidents`, `/incidents/[id]` (mới có bảng mẫu ở Dashboard)                                                                                                                                   |
-| **E5** | Lực lượng (`/units`) & Gợi ý Điều phối           | `IN PROGRESS` | Đã có `DispatchDialog` mẫu. Chưa có `/units` và API gợi ý                                                                                                                                               |
-| **E6** | Điều phối & Việc của tôi (`/my-tasks`)           | `TODO`        | Đã có landing `/my-tasks` cho RESPONDER để tránh 404; chưa có danh sách nhiệm vụ, `/my-tasks/[id]` và mutation hooks.                                                                                   |
-| **E7** | Socket.IO Sync & Bản đồ Trực tuyến               | `IN PROGRESS` | Đã có Leaflet `/map` (fixture), `lib/socket.ts`, `SocketProvider`, `event-handlers.ts` (dedupe 50 + debounce 300ms + reconnect refetch). Còn nối `/map` với API thật.                                   |
-| **E8** | Thông báo (`/notifications`) & SLA UI            | `TODO`        | Chưa có chuông thông báo thật & `/notifications`                                                                                                                                                        |
-| **E9** | Dashboard Thống kê (`/dashboard`, `/statistics`) | `IN PROGRESS` | Đã có UI `/dashboard` (fixture). Chưa nối API thật và trang `/statistics`                                                                                                                               |
+| Epic   | Tên Epic                                         | Trạng thái    | Ghi chú                                                                                                                                                               |
+| ------ | ------------------------------------------------ | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **E0** | Nền móng UI & API Client                         | `DONE`        | Đã xong UI Figma M0-18/M0-19 và toàn bộ hạ tầng `api-client`, `QueryProvider`, `AuthProvider`, `query-keys`, `ui.store`, `types` đồng bộ Backend.                     |
+| **E1** | Auth & Bảo vệ Route                              | `DONE`        | 07/12/2026: đã nối login/register/refresh/logout, gắn `RouteGuard` toàn `(dashboard)` và bổ sung `AppShell` lọc menu `Sidebar` theo 5 vai trò.                        |
+| **E2** | Admin (`/admin/users`, `/admin/incident-types`)  | `DONE`        | Đã hoàn thiện UI + TanStack Query hooks nối đầy đủ API Backend E2 (`/users`, `/users/unit-options`, `/incident-types?includeInactive=true`).                          |
+| **E3** | Báo cáo Reporter & Hàng đợi Alerts               | `IN PROGRESS` | Đã có UI `/reports/*` và `/profile` (fixture; profile: 3 tests PASS). Chưa nối upload/alert API; chưa có `/alerts`, `/alerts/new`.                                    |
+| **E4** | Danh sách & Chi tiết Sự cố (`/incidents`)        | `TODO`        | Chưa có `/incidents`, `/incidents/[id]` (mới có bảng mẫu ở Dashboard)                                                                                                 |
+| **E5** | Lực lượng (`/units`) & Gợi ý Điều phối           | `IN PROGRESS` | Đã có `DispatchDialog` mẫu. Chưa có `/units` và API gợi ý                                                                                                             |
+| **E6** | Điều phối & Việc của tôi (`/my-tasks`)           | `TODO`        | Đã có landing `/my-tasks` cho RESPONDER để tránh 404; chưa có danh sách nhiệm vụ, `/my-tasks/[id]` và mutation hooks.                                                 |
+| **E7** | Socket.IO Sync & Bản đồ Trực tuyến               | `IN PROGRESS` | Đã có Leaflet `/map` (fixture), `lib/socket.ts`, `SocketProvider`, `event-handlers.ts` (dedupe 50 + debounce 300ms + reconnect refetch). Còn nối `/map` với API thật. |
+| **E8** | Thông báo (`/notifications`) & SLA UI            | `TODO`        | Chưa có chuông thông báo thật & `/notifications`                                                                                                                      |
+| **E9** | Dashboard Thống kê (`/dashboard`, `/statistics`) | `IN PROGRESS` | Đã có UI `/dashboard` (fixture). Chưa nối API thật và trang `/statistics`                                                                                             |
 
 ---
 
@@ -73,10 +73,10 @@ Phạm vi GitHub: đã fetch `origin/development`, hiện là `a9fde83`, có th�
 
 ## E2 — Quản trị Hệ thống (`app/(dashboard)/admin/`)
 
-**Backend đã bàn giao 03/12/2026:** S2.1–S2.3 backend DONE. Payload/query/error và unit picker tại [API contract §3.2–3.3](../../04-api/api-contract.md); ví dụ tích hợp tại [backend README](../../../backend/README.md#e2-admin-api-handoff). FE dùng `/users/unit-options` để chọn unit cho RESPONDER và `includeInactive=true` để quản trị danh mục. Các checkbox UI bên dưới vẫn chưa hoàn thành.
+**Backend đã bàn giao 03/12/2026:** S2.1–S2.3 backend DONE. Payload/query/error và unit picker tại [API contract §3.2–3.3](../../04-api/api-contract.md); ví dụ tích hợp tại [backend README](../../../backend/README.md#e2-admin-api-handoff). FE dùng `/users/unit-options` để chọn unit cho RESPONDER và `includeInactive=true` để quản trị danh mục.
 
-- [ ] Trang `/admin/users`: Danh sách người dùng (lọc role/trạng thái), modal tạo user nội bộ (bắt buộc chọn `Unit` khi role là `RESPONDER`), khóa/mở tài khoản, đổi vai trò.
-- [ ] Trang `/admin/incident-types`: Danh sách loại sự cố, tạo/sửa loại sự cố và sắp xếp thứ tự `suggestedUnitTypes`, vô hiệu hóa loại sự cố.
+- [x] Trang `/admin/users`: Danh sách người dùng phân trang (tìm kiếm tên/email, lọc role/trạng thái), modal tạo/sửa user nội bộ (bắt buộc chọn `Unit` từ `/users/unit-options` khi role là `RESPONDER`), khóa/mở tài khoản (chặn tự khóa chính mình), đổi vai trò (`PATCH /users/:id/role`).
+- [x] Trang `/admin/incident-types`: Danh sách loại sự cố (`includeInactive=true`), tạo/sửa loại sự cố, thêm/xóa và sắp xếp thứ tự `suggestedUnitTypes` (`BR-15`), vô hiệu hóa mềm (`DELETE`) & kích hoạt lại (`PATCH`).
 
 ---
 
