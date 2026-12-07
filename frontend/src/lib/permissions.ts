@@ -111,7 +111,7 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   { id: 'map', label: 'Bản đồ tác chiến', href: '/map', roles: ['OPERATOR', 'COMMANDER', 'ADMIN'] },
   { id: 'units', label: 'Lực lượng', href: '/units', roles: ['OPERATOR', 'COMMANDER', 'ADMIN'] },
   { id: 'my-tasks', label: 'Nhiệm vụ của tôi', href: '/my-tasks', roles: ['RESPONDER'] },
-  { id: 'reports', label: 'Báo cáo của tôi', href: '/reports', roles: ['REPORTER'] },
+  { id: 'reports', label: 'Báo cáo của tôi', href: '/', roles: ['REPORTER'] },
   {
     id: 'statistics',
     label: 'Thống kê & SLA',

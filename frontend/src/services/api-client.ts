@@ -1,4 +1,4 @@
-import type { ApiErrorResponse, ApiResponse } from '@/types/api';
+import type { ApiErrorResponse, ApiResponse, PaginatedData, PaginatedResponse } from '@/types/api';
 
 export class ApiError extends Error {
   constructor(
@@ -30,7 +30,13 @@ type ClientOptions = {
 };
 
 export function createApiClient(options: ClientOptions) {
-  async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
+  async function executeRaw(
+    path: string,
+    init: RequestOptions = {},
+  ): Promise<{
+    status: number;
+    payload: unknown;
+  }> {
     const { auth = true, notify = true, ...requestInit } = init;
     // Only relative API paths are accepted so a caller cannot leak a Bearer token to another host.
     if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
@@ -70,7 +76,9 @@ export function createApiClient(options: ClientOptions) {
         retried = true;
         assertCurrentSession();
       }
-      if (response.status === 204 && response.ok) return undefined as T;
+      if (response.status === 204 && response.ok) {
+        return { status: 204, payload: undefined };
+      }
       const payload: unknown = await response.json().catch(() => null);
       assertCurrentSession();
       if (!response.ok) {
@@ -96,14 +104,7 @@ export function createApiClient(options: ClientOptions) {
           typeof error?.requestId === 'string' ? error.requestId : undefined,
         );
       }
-      if (!payload || typeof payload !== 'object' || !('data' in payload)) {
-        throw new ApiError(
-          response.status,
-          'INVALID_RESPONSE',
-          'Phản hồi từ máy chủ không hợp lệ.',
-        );
-      }
-      return (payload as ApiResponse<T>).data;
+      return { status: response.status, payload };
     } catch (cause) {
       if (cause instanceof Error && cause.name === 'AbortError') throw cause;
       const error =
@@ -114,5 +115,43 @@ export function createApiClient(options: ClientOptions) {
       throw error;
     }
   }
-  return { request };
+
+  async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
+    const { status, payload } = await executeRaw(path, init);
+    if (status === 204) return undefined as T;
+    if (!payload || typeof payload !== 'object' || !('data' in payload)) {
+      const error = new ApiError(status, 'INVALID_RESPONSE', 'Phản hồi từ máy chủ không hợp lệ.');
+      if (init.notify !== false) options.onError?.(error);
+      throw error;
+    }
+    return (payload as ApiResponse<T>).data;
+  }
+
+  async function requestPaginated<T>(
+    path: string,
+    init: RequestOptions = {},
+  ): Promise<PaginatedData<T>> {
+    const { status, payload } = await executeRaw(path, init);
+    if (
+      !payload ||
+      typeof payload !== 'object' ||
+      !('data' in payload) ||
+      !Array.isArray((payload as PaginatedResponse<T>).data) ||
+      !('meta' in payload) ||
+      typeof (payload as PaginatedResponse<T>).meta !== 'object' ||
+      !(payload as PaginatedResponse<T>).meta
+    ) {
+      const error = new ApiError(
+        status,
+        'INVALID_RESPONSE',
+        'Phản hồi phân trang từ máy chủ không hợp lệ.',
+      );
+      if (init.notify !== false) options.onError?.(error);
+      throw error;
+    }
+    const typed = payload as PaginatedResponse<T>;
+    return { data: typed.data, meta: typed.meta };
+  }
+
+  return { request, requestPaginated };
 }
