@@ -108,7 +108,12 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
     href: '/incidents',
     roles: ['OPERATOR', 'COMMANDER', 'ADMIN'],
   },
-  { id: 'map', label: 'Bản đồ tác chiến', href: '/map', roles: ['OPERATOR', 'COMMANDER', 'ADMIN'] },
+  {
+    id: 'map',
+    label: 'Bản đồ trực tuyến',
+    href: '/map',
+    roles: ['OPERATOR', 'COMMANDER', 'ADMIN'],
+  },
   { id: 'units', label: 'Lực lượng', href: '/units', roles: ['OPERATOR', 'COMMANDER', 'ADMIN'] },
   { id: 'my-tasks', label: 'Nhiệm vụ của tôi', href: '/my-tasks', roles: ['RESPONDER'] },
   { id: 'reports', label: 'Báo cáo của tôi', href: '/', roles: ['REPORTER'] },
@@ -135,4 +140,25 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
 
 export function getNavItemsForRole(role: UserRole): AppNavItem[] {
   return APP_NAV_ITEMS.filter((item) => item.roles.includes(role));
+}
+
+const IMPLEMENTED_ROUTE_PREFIXES: readonly string[] = [
+  '/dashboard',
+  '/map',
+  '/admin/users',
+  '/admin/incident-types',
+  '/my-tasks',
+  '/new',
+  '/profile',
+  '/forbidden',
+];
+
+/**
+ * Kiểm tra route đã có page thật hay chưa (tránh rơi vào dynamic route `/[id]` của Reporter gây 403 giả).
+ */
+export function isImplementedRoute(href: string): boolean {
+  if (href === '/') return true;
+  return IMPLEMENTED_ROUTE_PREFIXES.some(
+    (prefix) => href === prefix || href.startsWith(`${prefix}/`),
+  );
 }

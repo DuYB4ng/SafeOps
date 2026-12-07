@@ -20,13 +20,20 @@ import {
   UsersRound,
   X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Header } from '@/components/layout/Header';
 import { Sidebar, type SidebarItem } from '@/components/layout/Sidebar';
 import { ConnectionBanner } from '@/components/common/ConnectionBanner';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
-import { getNavItemsForRole, ROLE_DEFAULT_ROUTE, ROLE_LABELS } from '@/lib/permissions';
+import {
+  getNavItemsForRole,
+  isImplementedRoute,
+  ROLE_DEFAULT_ROUTE,
+  ROLE_LABELS,
+} from '@/lib/permissions';
+import type { UserRole } from '@/types/enums';
 import { useUiStore } from '@/stores/ui.store';
 
 const NAV_ICONS: Record<string, ReactNode> = {
@@ -42,6 +49,15 @@ const NAV_ICONS: Record<string, ReactNode> = {
   'admin-users': <UserCog size={16} />,
   'admin-incident-types': <Tags size={16} />,
 };
+
+export function buildRoleSidebarItems(role: UserRole): SidebarItem[] {
+  return getNavItemsForRole(role).map((item) => ({
+    id: item.id,
+    label: item.label,
+    href: item.href,
+    icon: NAV_ICONS[item.id] ?? <FolderKanban size={16} />,
+  }));
+}
 
 type AppShellProps = {
   children: ReactNode;
@@ -72,12 +88,7 @@ export function AppShell({
   useKeyboardShortcut('Escape', () => setSidebarOpen(false));
 
   const role = user?.role ?? 'OPERATOR';
-  const navItems: SidebarItem[] = getNavItemsForRole(role).map((item) => ({
-    id: item.id,
-    label: item.label,
-    href: item.href,
-    icon: NAV_ICONS[item.id] ?? <FolderKanban size={16} />,
-  }));
+  const navItems = buildRoleSidebarItems(role);
 
   const activeItem =
     [...navItems]
@@ -165,11 +176,15 @@ export function AppShell({
           onNavigate={(id) => {
             const target = navItems.find((item) => item.id === id);
             setSidebarOpen(false);
-            if (target) {
-              router.push(target.href);
+            if (!target) return undefined;
+            if (!isImplementedRoute(target.href)) {
+              toast.info(`${target.label} · Chưa triển khai`, {
+                description: 'Màn hình này thuộc Epic tiếp theo trong lộ trình phát triển.',
+              });
               return false;
             }
-            return undefined;
+            router.push(target.href);
+            return false;
           }}
           header={
             <div className="dashboard-workspace">
