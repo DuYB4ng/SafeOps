@@ -12,18 +12,18 @@
 
 ## Progress Tracker (Tổng quan Tiến độ Backend)
 
-| Epic   | Tên Epic                       | Stories                                                        | Trạng thái | Ghi chú                                                       |
-| ------ | ------------------------------ | -------------------------------------------------------------- | ---------- | ------------------------------------------------------------- |
-| **E0** | Nền móng & Core Foundation     | S0.1 `[x]` · S0.2 `[x]` · S0.3 `[x]`                           | `DONE`     | Đã kiểm tra migration, rollback, seed lặp và bộ kiểm thử core |
-| **E1** | Auth & RBAC Guards             | S1.1 `[x]` · S1.2 `[x]` · S1.3 `[x]` · S1.4 `[x]`              | `DONE`     | 03/12/2026: lint/build, 26 unit tests, 20 HTTP/PostgreSQL E2E tests, Docker dev/prod và Linux bcrypt runtime pass |
-| **E2** | Admin: Users & Incident Types  | S2.1 `[ ]` · S2.2 `[ ]` · S2.3 `[ ]`                           | `TODO`     | Chờ E1                                                        |
-| **E3** | Uploads & Alerts               | S3.1 `[ ]` · S3.2 `[ ]` · S3.3 `[ ]` · S3.4 `[ ]` · S3.5 `[ ]` | `TODO`     | Chờ E1, E2                                                    |
-| **E4** | Incidents & Incident Logs      | S4.1 `[ ]` · S4.2 `[ ]` · S4.3 `[ ]` · S4.4 `[ ]` · S4.5 `[ ]` | `TODO`     | Chờ E3                                                        |
-| **E5** | Units & Gợi ý Điều phối        | S5.1 `[ ]` · S5.2 `[ ]` · S5.3 `[ ]`                           | `TODO`     | Chờ E2                                                        |
-| **E6** | Dispatch Engine & Transactions | S6.1 `[ ]` · S6.2 `[ ]` · S6.3 `[ ]` · S6.4 `[ ]`              | `TODO`     | Chờ E4, E5                                                    |
-| **E7** | Realtime Socket.IO & Listeners | S7.1 `[ ]` · S7.2 `[ ]`                                        | `TODO`     | Chờ E1, E6                                                    |
-| **E8** | Notifications & SLA Cron       | S8.1 `[ ]` · S8.2 `[ ]` · S8.3 `[ ]`                           | `TODO`     | Chờ E7                                                        |
-| **E9** | Statistics, Simulator & E2E    | S9.1 `[ ]` · S9.2 `[ ]` · S9.3 `[ ]`                           | `TODO`     | Chờ E6, E8                                                    |
+| Epic   | Tên Epic                       | Stories                                                        | Trạng thái | Ghi chú                                                                                                                                                 |
+| ------ | ------------------------------ | -------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **E0** | Nền móng & Core Foundation     | S0.1 `[x]` · S0.2 `[x]` · S0.3 `[x]`                           | `DONE`     | Đã kiểm tra migration, rollback, seed lặp và bộ kiểm thử core; 04/12/2026 sửa TS5103 khiến API không khởi động, login FE → Docker pass                  |
+| **E1** | Auth & RBAC Guards             | S1.1 `[x]` · S1.2 `[x]` · S1.3 `[x]` · S1.4 `[x]`              | `DONE`     | 07/12/2026: kiểm thử lại 0fc66c4, lint/build + 26 unit + 20 HTTP/PostgreSQL PASS; auth qua frontend thật pass 5 vai trò. GitHub a9fde83 chưa được chạy. |
+| **E2** | Admin: Users & Incident Types  | S2.1 `[ ]` · S2.2 `[ ]` · S2.3 `[ ]`                           | `TODO`     | Chờ E1                                                                                                                                                  |
+| **E3** | Uploads & Alerts               | S3.1 `[ ]` · S3.2 `[ ]` · S3.3 `[ ]` · S3.4 `[ ]` · S3.5 `[ ]` | `TODO`     | Chờ E1, E2                                                                                                                                              |
+| **E4** | Incidents & Incident Logs      | S4.1 `[ ]` · S4.2 `[ ]` · S4.3 `[ ]` · S4.4 `[ ]` · S4.5 `[ ]` | `TODO`     | Chờ E3                                                                                                                                                  |
+| **E5** | Units & Gợi ý Điều phối        | S5.1 `[ ]` · S5.2 `[ ]` · S5.3 `[ ]`                           | `TODO`     | Chờ E2                                                                                                                                                  |
+| **E6** | Dispatch Engine & Transactions | S6.1 `[ ]` · S6.2 `[ ]` · S6.3 `[ ]` · S6.4 `[ ]`              | `TODO`     | Chờ E4, E5                                                                                                                                              |
+| **E7** | Realtime Socket.IO & Listeners | S7.1 `[ ]` · S7.2 `[ ]`                                        | `TODO`     | Chờ E1, E6                                                                                                                                              |
+| **E8** | Notifications & SLA Cron       | S8.1 `[ ]` · S8.2 `[ ]` · S8.3 `[ ]`                           | `TODO`     | Chờ E7                                                                                                                                                  |
+| **E9** | Statistics, Simulator & E2E    | S9.1 `[ ]` · S9.2 `[ ]` · S9.3 `[ ]`                           | `TODO`     | Chờ E6, E8                                                                                                                                              |
 
 ---
 

@@ -19,9 +19,12 @@ export type AuthUser = {
   fullName: string;
   role: UserRole;
   unitId: string | null;
+  phone?: string | null;
+  isActive?: boolean;
 };
 
 export type LoginRequest = { email: string; password: string };
+export type RegisterRequest = LoginRequest & { fullName: string; phone?: string };
 export type AccessTokenResponse = { accessToken: string; expiresIn: number };
 export type LoginResponse = AccessTokenResponse & { user: AuthUser };
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous' | 'error';

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   CircleHelp,
   FilePlus2,
@@ -32,6 +32,7 @@ import {
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
 import type { ConnectionStatus } from '@/types/ui';
 import { reporterReports } from '../fixtures';
+import { useAuth } from '@/hooks/useAuth';
 
 const navigation: readonly SidebarItem[] = [
   {
@@ -50,11 +51,13 @@ const navigation: readonly SidebarItem[] = [
     badge: '3',
   },
   { id: 'map', label: 'Bản đồ khu vực', href: '/new#location', icon: <Map size={17} /> },
-  { id: 'profile', label: 'Cá nhân & tài khoản', href: '#profile', icon: <UserRound size={17} /> },
+  { id: 'profile', label: 'Cá nhân & tài khoản', href: '/profile', icon: <UserRound size={17} /> },
 ];
 
 export function ReporterShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user } = useAuth();
   const compact = pathname !== '/';
   const [mobileNav, setMobileNav] = useState(false);
   const connection: ConnectionStatus = 'reconnecting';
@@ -117,7 +120,7 @@ export function ReporterShell({ children }: { children: ReactNode }) {
             activeId={pathname === '/new' ? 'new' : 'home'}
             onNavigate={(id) => {
               setMobileNav(false);
-              if (id === 'notifications' || id === 'profile') {
+              if (id === 'notifications') {
                 setTopic(id);
                 return false;
               }
@@ -148,8 +151,8 @@ export function ReporterShell({ children }: { children: ReactNode }) {
           className="reporter-header"
           variant="dashboard"
           connectionStatus={connection}
-          userName="Nguyễn Văn An"
-          userSubtitle="Cư dân · REPORTER"
+          userName={user?.fullName ?? (pathname === '/profile' ? 'Tài khoản' : 'Nguyễn Văn An')}
+          userSubtitle={user ? `Tài khoản · ${user.role}` : 'Cư dân · REPORTER'}
           notificationCount={3}
           brand={
             compact ? (
@@ -163,7 +166,7 @@ export function ReporterShell({ children }: { children: ReactNode }) {
           }
           onMenuClick={() => setMobileNav((current) => !current)}
           onNotificationsClick={() => setTopic('notifications')}
-          onUserClick={() => setTopic('profile')}
+          onUserClick={() => router.push('/profile')}
           search={
             !compact && (
               <form className="reporter-global-search" action="/">

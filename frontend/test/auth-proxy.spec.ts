@@ -125,14 +125,20 @@ test('logout clears cookies on upstream failure and never exposes upstream diagn
 test('me forwards Bearer authentication, filters user fields and returns safe network errors', async () => {
   globalThis.fetch = async (_input, init) => {
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer access');
-    return Response.json({ data: user });
+    return Response.json({
+      data: { ...user, phone: '0901234567', isActive: true, privateField: 'private-value' },
+    });
   };
   const response = await GET(
     request('me', { headers: { authorization: 'Bearer access' } }),
     context('me'),
   );
   expect(response.status).toBe(200);
-  expect(await response.text()).not.toContain('passwordHash');
+  const profile = await response.json();
+  expect(profile.data.phone).toBe('0901234567');
+  expect(profile.data.isActive).toBe(true);
+  expect(profile.data).not.toHaveProperty('passwordHash');
+  expect(profile.data).not.toHaveProperty('privateField');
   globalThis.fetch = async () => {
     throw new Error('private-infrastructure');
   };
@@ -143,4 +149,60 @@ test('me forwards Bearer authentication, filters user fields and returns safe ne
   expect(failed.status).toBe(503);
   expect(failed.headers.get('set-cookie')).toBeNull();
   expect(await failed.text()).not.toContain('private-infrastructure');
+});
+
+test('register forwards only DTO fields, returns 201 and never sets a session cookie', async () => {
+  globalThis.fetch = async (input, init) => {
+    expect(String(input)).toBe('http://backend.test/api/v1/auth/register');
+    expect(JSON.parse(String(init?.body))).toEqual({
+      email: user.email,
+      password: 'abcdefgh',
+      fullName: user.fullName,
+      phone: '+84 912 345 678',
+    });
+    return Response.json({ success: true, statusCode: 201, data: user }, { status: 201 });
+  };
+  const response = await POST(
+    request('register', {
+      body: JSON.stringify({
+        email: user.email,
+        password: 'abcdefgh',
+        fullName: user.fullName,
+        phone: '+84 912 345 678',
+        role: 'ADMIN',
+        terms: true,
+      }),
+    }),
+    context('register'),
+  );
+  expect(response.status).toBe(201);
+  expect(response.headers.get('set-cookie')).toBeNull();
+  expect(await response.text()).not.toContain('passwordHash');
+});
+
+test('register maps the real backend error envelope without leaking diagnostics', async () => {
+  globalThis.fetch = async () =>
+    Response.json(
+      {
+        success: false,
+        error: 'EMAIL_ALREADY_EXISTS',
+        message: 'private://database',
+      },
+      { status: 409 },
+    );
+  const response = await POST(
+    request('register', {
+      body: JSON.stringify({
+        email: user.email,
+        password: 'abcdefgh',
+        fullName: user.fullName,
+      }),
+    }),
+    context('register'),
+  );
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({
+    code: 'EMAIL_ALREADY_EXISTS',
+    message: 'Email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác.',
+  });
 });

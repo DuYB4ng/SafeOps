@@ -232,13 +232,13 @@
 
 #### Tích hợp frontend M1-13
 
-Backend vẫn dùng hợp đồng JSON bên dưới. Trình duyệt gọi các route cùng origin của Next.js: `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`. Next.js chuyển tiếp đến `/api/v1/auth/*` tại `API_URL` (biến môi trường chỉ phía server).
+Backend vẫn dùng hợp đồng JSON bên dưới. Trình duyệt gọi các route cùng origin của Next.js: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`. Next.js chuyển tiếp đến `/api/v1/auth/*` tại `API_URL` (biến môi trường chỉ phía server).
 
 Lớp trung gian giữ `refreshToken` trong cookie `safeops_refresh`, HttpOnly, SameSite=Lax, Secure khi production, Path=/api/auth, thời hạn tối đa 7 ngày. Refresh token không xuất hiện trong response gửi về trình duyệt. Khi refresh thành công, cookie được thay bằng token mới. Logout xóa cookie kể cả khi backend không phản hồi thành công; frontend báo lỗi nếu chưa xác nhận được thu hồi token phía backend. POST yêu cầu Origin trùng origin ứng dụng để chống yêu cầu từ website khác. Backend cần thu hồi token khi logout và triển khai rotation theo hợp đồng.
 
 Access token chỉ giữ trong bộ nhớ tab. Khi F5, AuthProvider gọi refresh rồi `/me`; không dùng dữ liệu user lưu trong browser storage để coi là đã đăng nhập. Request nghiệp vụ gọi `NEXT_PUBLIC_API_URL` (mặc định `/api/v1`) với Bearer token, retry tối đa một lần sau 401; các request đồng thời dùng chung một lần refresh. 403 không kích hoạt refresh. Lỗi mạng không bị coi là phiên bị thu hồi. Các route auth không dùng interceptor refresh đệ quy.
 
-Backend local hiện chưa có Auth: M1-13 được kiểm chứng bằng mock theo contract; nghiệm thu tích hợp thật cần backend Auth hoàn thành. Route guard, AppShell theo vai trò và form đăng ký tích hợp thuộc các task tiếp theo.
+Backend E1 đã có Auth. Form đăng ký gửi đúng DTO, trả 201 và mời đăng nhập, không tự tạo phiên. Validation mật khẩu đăng ký theo backend: tối thiểu 8 ký tự, tối đa 72 byte UTF-8; không bắt buộc số/ký tự đặc biệt. Sau login, client gọi `/me` trước khi xác nhận phiên và chuyển tới trang mặc định theo vai trò (REPORTER `/`, OPERATOR/COMMANDER/ADMIN `/dashboard`, RESPONDER `/my-tasks`). Tham số `next` chỉ được dùng nếu là đường dẫn nội bộ và vai trò có quyền truy cập; `/my-tasks` vẫn chờ triển khai E6. Với phiên đang có, trang login cho phép tiếp tục hoặc đăng xuất. AppShell và menu theo vai trò vẫn là phần việc riêng.
 
 Mỗi request cần xác thực gắn với revision của phiên khi gửi. Client kiểm tra lại revision sau response đầu tiên, sau refresh, sau response retry và sau khi đọc JSON. Nếu phiên đã thay đổi do logout hoặc đăng nhập tài khoản khác, request kết thúc bằng `SESSION_CHANGED`, không trả dữ liệu, không xóa phiên mới và không hiển thị Toast. Chỉ response retry 401 còn thuộc phiên hiện tại mới được xóa phiên và báo lỗi xác thực.
 
@@ -308,7 +308,7 @@ Mỗi request cần xác thực gắn với revision của phiên khi gửi. Cli
 - `POST /auth/refresh`: body `{refreshToken}`; khóa record trong transaction, thu hồi cũ + tạo mới nguyên tử. Trả 200 `{accessToken,refreshToken,expiresIn}` trong `data`. Token sai/hết hạn/đã thu hồi hoặc user không hoạt động trả 401. Hai request cùng token: chỉ một thành công; lỗi tạo token mới rollback việc thu hồi cũ.
 - `POST /auth/logout`: Bearer JWT và body `{refreshToken}` bắt buộc. Thu hồi đúng token của user hiện tại; trả 200 `data:{loggedOut:true}`. Lặp lại với token đã thu hồi/hết hạn của chính user vẫn 200; token không tồn tại 401, token thuộc user khác 403 `FORBIDDEN_SCOPE`, body thiếu/sai 400. Không logout mọi thiết bị. Access token đã cấp còn hiệu lực tới exp nếu user vẫn hoạt động; chưa có denylist/session revocation cho access token.
 - `GET /auth/me`: hồ sơ allowlist như register, không có passwordHash. Đây là hồ sơ own; quyền xem phone người báo cáo trên dữ liệu nghiệp vụ vẫn theo BR-09.
-- Backend nhận refresh token qua JSON; Next proxy giữ cookie HttpOnly `safeops_refresh` và không đưa refresh token vào browser JSON. Backend không chuyển sang cookie-only. Frontend register chưa ghép; proxy đọc lỗi `code` cần FE đồng bộ với trường `error` của backend. Các thay đổi FE và Socket.IO thuộc task khác.
+- Backend nhận refresh token qua JSON; Next proxy giữ cookie HttpOnly `safeops_refresh` và không đưa refresh token vào browser JSON. Backend không chuyển sang cookie-only. Next proxy hỗ trợ register và đọc mã lỗi từ `error` (tương thích `code` cũ); thông báo tiếng Việt cho email trùng, dữ liệu không hợp lệ, sai thông tin đăng nhập và giới hạn tần suất, không chuyển tiếp chẩn đoán nội bộ. Socket.IO thuộc task khác.
 - Envelope success/error giữ mục 2; không bọc data hai lần, không trả raw entity/hash/token trong lỗi. Health và Swagger vẫn public; `@Public()` chỉ miễn JWT, không miễn throttling hoặc ApiKeyGuard.
 
 ### 4.2 Module Alerts

@@ -1,4 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { mockSession } from './helpers/auth';
+
+test.beforeEach(async ({ page }) => {
+  await mockSession(page, 'REPORTER');
+});
 
 const firstReport = '/RPT-20261109-001';
 const png = Buffer.from(
@@ -55,7 +60,7 @@ test('validates image formats, size and count, then removes selected previews', 
     mimeType: 'image/svg+xml',
     buffer: Buffer.from('<svg />'),
   });
-  await expect(page.locator('.reporter-evidence-uploader').getByRole('alert')).toContainText(
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
     'chỉ nhận JPG, PNG hoặc WebP',
   );
   await input.setInputFiles({
@@ -63,9 +68,7 @@ test('validates image formats, size and count, then removes selected previews', 
     mimeType: 'image/png',
     buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
   });
-  await expect(page.locator('.reporter-evidence-uploader').getByRole('alert')).toContainText(
-    'vượt quá 5 MB',
-  );
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('vượt quá 5 MB');
   await input.setInputFiles(
     Array.from({ length: 6 }, (_, index) => ({
       name: `photo-${index}.png`,
@@ -74,12 +77,10 @@ test('validates image formats, size and count, then removes selected previews', 
     })),
   );
   await expect(page.getByRole('img', { name: /Ảnh đã chọn:/ })).toHaveCount(5);
-  await expect(page.locator('.reporter-evidence-uploader').getByRole('alert')).toContainText(
-    'Tối đa 5 ảnh',
-  );
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Tối đa 5 ảnh');
   await page.getByRole('button', { name: 'Xóa ảnh photo-0.png', exact: true }).click();
   await expect(page.getByRole('img', { name: /Ảnh đã chọn:/ })).toHaveCount(4);
-  await expect(page.locator('.reporter-evidence-uploader').getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
 });
 
 test('restores a deliberately saved draft after reload and requests GPS on demand', async ({
@@ -134,9 +135,12 @@ test('details support lightbox and supplemental validation without exposing phon
   );
 });
 
-test('unknown report IDs return not found', async ({ page }) => {
-  const response = await page.goto('/unknown-report');
-  expect(response?.status()).toBe(404);
+test('unknown report IDs show the not-found screen', async ({ page }) => {
+  await page.goto('/unknown-report');
+  // The guarded layout can stream HTTP 200 before Next renders the not-found boundary.
+  await expect(
+    page.getByRole('heading', { name: 'Không tìm thấy nội dung yêu cầu' }),
+  ).toBeVisible();
 });
 
 test('Reporter pages fit mobile and the sidebar navigates to the create form', async ({ page }) => {

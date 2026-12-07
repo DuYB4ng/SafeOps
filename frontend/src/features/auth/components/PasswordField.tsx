@@ -29,9 +29,7 @@ export function PasswordField({ value, onChange, error, register }: PasswordFiel
           onChange={(event) => onChange(event.target.value)}
           autoComplete={register ? 'new-password' : 'current-password'}
           required
-          placeholder={
-            register ? 'Ít nhất 8 ký tự, gồm số & ký tự đặc biệt' : 'Nhập mật khẩu của bạn'
-          }
+          placeholder={register ? 'Ít nhất 8 ký tự' : 'Nhập mật khẩu của bạn'}
           aria-invalid={Boolean(error)}
           aria-describedby={
             [error && 'password-error', register && 'password-hint'].filter(Boolean).join(' ') ||
@@ -65,7 +63,7 @@ export function PasswordField({ value, onChange, error, register }: PasswordFiel
             ))}
           </div>
           <span className="sr-only" id="password-hint">
-            Ít nhất 8 ký tự, gồm số và ký tự đặc biệt. {strength.label}.
+            Ít nhất 8 ký tự, tối đa 72 byte UTF-8. {strength.label}.
           </span>
         </>
       )}

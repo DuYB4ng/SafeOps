@@ -1,6 +1,9 @@
 // Khóa TanStack Query tập trung theo Quy tắc 20 mục 3 & realtime-events.md mục 6.2.
 
 export const queryKeys = {
+  auth: {
+    me: (userId: string, revision: number) => ['auth', 'me', userId, revision] as const,
+  },
   alerts: {
     all: ['alerts'] as const,
     list: (filters?: Record<string, unknown>) => ['alerts', 'list', filters ?? {}] as const,

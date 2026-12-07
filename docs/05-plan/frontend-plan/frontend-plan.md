@@ -12,18 +12,18 @@
 
 ## Progress Tracker (Tổng quan Tiến độ Frontend)
 
-| Epic   | Tên Epic                                         | Trạng thái    | Ghi chú                                                                                                                                                                        |
-| ------ | ------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **E0** | Nền móng UI & API Client                         | `DONE`        | Đã xong UI Figma M0-18/M0-19 và toàn bộ hạ tầng `api-client`, `QueryProvider`, `AuthProvider`, `query-keys`, `ui.store`, `types` đồng bộ Backend.                              |
-| **E1** | Auth & Bảo vệ Route                              | `IN PROGRESS` | Đã có UI `/login`, `/register`, `auth.service` (PR #10), `permissions.ts`, `RouteGuard`, trang `403`/`404`. Còn gắn `AppShell` lọc menu `Sidebar` và kiểm tra nối `/register`. |
-| **E2** | Admin (`/admin/users`, `/admin/incident-types`)  | `TODO`        | Chưa có UI & API hooks                                                                                                                                                         |
-| **E3** | Báo cáo Reporter & Hàng đợi Alerts               | `IN PROGRESS` | Đã có UI `/reports/*` (fixture). Chưa nối upload/alert API; chưa có `/alerts`, `/alerts/new`.                                                                                  |
-| **E4** | Danh sách & Chi tiết Sự cố (`/incidents`)        | `TODO`        | Chưa có `/incidents`, `/incidents/[id]` (mới có bảng mẫu ở Dashboard)                                                                                                          |
-| **E5** | Lực lượng (`/units`) & Gợi ý Điều phối           | `IN PROGRESS` | Đã có `DispatchDialog` mẫu. Chưa có `/units` và API gợi ý                                                                                                                      |
-| **E6** | Điều phối & Việc của tôi (`/my-tasks`)           | `TODO`        | Chưa có `/my-tasks`, `/my-tasks/[id]` và mutation hooks                                                                                                                        |
-| **E7** | Socket.IO Sync & Bản đồ Trực tuyến               | `IN PROGRESS` | Đã có Leaflet `/map` (fixture), `lib/socket.ts`, `SocketProvider`, `event-handlers.ts` (dedupe 50 + debounce 300ms + reconnect refetch). Còn nối `/map` với API thật.          |
-| **E8** | Thông báo (`/notifications`) & SLA UI            | `TODO`        | Chưa có chuông thông báo thật & `/notifications`                                                                                                                               |
-| **E9** | Dashboard Thống kê (`/dashboard`, `/statistics`) | `IN PROGRESS` | Đã có UI `/dashboard` (fixture). Chưa nối API thật và trang `/statistics`                                                                                                      |
+| Epic   | Tên Epic                                         | Trạng thái    | Ghi chú                                                                                                                                                                                                 |
+| ------ | ------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **E0** | Nền móng UI & API Client                         | `DONE`        | Đã xong UI Figma M0-18/M0-19 và toàn bộ hạ tầng `api-client`, `QueryProvider`, `AuthProvider`, `query-keys`, `ui.store`, `types` đồng bộ Backend.                                                       |
+| **E1** | Auth & Bảo vệ Route                              | `IN PROGRESS` | 07/12/2026: đã sửa 3 lỗi guard/route; lint/typecheck/build PASS, 13 route tests + 8 Reporter tests PASS, 37 checks với backend E1 thật PASS. Còn AppShell/Sidebar và kiểm chứng backend GitHub a9fde83. |
+| **E2** | Admin (`/admin/users`, `/admin/incident-types`)  | `TODO`        | Chưa có UI & API hooks                                                                                                                                                                                  |
+| **E3** | Báo cáo Reporter & Hàng đợi Alerts               | `IN PROGRESS` | Đã có UI `/reports/*` và `/profile` (fixture; profile: 3 tests PASS). Chưa nối upload/alert API; chưa có `/alerts`, `/alerts/new`.                                                                      |
+| **E4** | Danh sách & Chi tiết Sự cố (`/incidents`)        | `TODO`        | Chưa có `/incidents`, `/incidents/[id]` (mới có bảng mẫu ở Dashboard)                                                                                                                                   |
+| **E5** | Lực lượng (`/units`) & Gợi ý Điều phối           | `IN PROGRESS` | Đã có `DispatchDialog` mẫu. Chưa có `/units` và API gợi ý                                                                                                                                               |
+| **E6** | Điều phối & Việc của tôi (`/my-tasks`)           | `TODO`        | Đã có landing `/my-tasks` cho RESPONDER để tránh 404; chưa có danh sách nhiệm vụ, `/my-tasks/[id]` và mutation hooks.                                                                                   |
+| **E7** | Socket.IO Sync & Bản đồ Trực tuyến               | `IN PROGRESS` | Đã có Leaflet `/map` (fixture), `lib/socket.ts`, `SocketProvider`, `event-handlers.ts` (dedupe 50 + debounce 300ms + reconnect refetch). Còn nối `/map` với API thật.                                   |
+| **E8** | Thông báo (`/notifications`) & SLA UI            | `TODO`        | Chưa có chuông thông báo thật & `/notifications`                                                                                                                                                        |
+| **E9** | Dashboard Thống kê (`/dashboard`, `/statistics`) | `IN PROGRESS` | Đã có UI `/dashboard` (fixture). Chưa nối API thật và trang `/statistics`                                                                                                                               |
 
 ---
 
@@ -48,12 +48,26 @@
 
 ## E1 — Xác thực & Bảo vệ Route (`features/auth/`)
 
+**Phạm vi sửa route 07/12/2026:** Gắn `RouteGuard` ở layout `(dashboard)` để mọi trang ứng dụng kiểm tra phiên trước khi render; nhóm Reporter (`/`, `/new`, `/[id]`, `/profile`) chỉ dành cho REPORTER. Dashboard/map tiếp tục theo quyền trong `permissions.ts`. Bổ sung trang đích `/my-tasks` cho RESPONDER với thông báo chức năng nhiệm vụ chưa sẵn sàng; không hiển thị danh sách rỗng giả hay thao tác điều phối khi E6/API chưa triển khai. Kiểm thử UI cũ phải khởi tạo phiên tương ứng thay vì mở trang bảo vệ khi anonymous.
+
+- [x] Sửa 3 lỗi route được yêu cầu: anonymous về login, REPORTER bị chặn khỏi dashboard/map, RESPONDER vào `/my-tasks` không còn 404. `lint`, `typecheck`, `build` PASS. 13 tests trong `route-guard.spec.ts` và 8 Reporter tests PASS (21/21 trong lượt chạy cuối). Kiểm thử Chromium → Next production → Nest/PostgreSQL tạm với backend `0fc66c4`: 37/37 checks PASS cho đăng ký, 5 vai trò, redirect, guard, refresh/rotation và logout; không có `pageerror`. Kiểm tra trang RESPONDER ở chiều rộng 320px và ảnh chụp desktop.
+
+Lượt hồi quy toàn frontend đạt 88/89, lỗi còn lại ở selector upload ảnh cũ. Đã sửa selector bằng `main` + role `alert` để không trùng Next route announcer; lượt chạy lại toàn bộ Reporter + route guard đạt 21/21 và kết thúc với exit code 0. Test ID không tồn tại kiểm tra màn hình 404; khi layout stream, HTTP response có thể là 200 trước khi Next render not-found boundary. Chạy Playwright với cấu hình tạm dùng Next server riêng để tránh quá trình teardown webServer bị treo trên môi trường hiện tại. Kết quả lịch sử dưới đây mô tả lần kiểm thử trước khi sửa.
+
+**Kiểm thử lại 07/12/2026:** Backend local không có thay đổi source so với commit E1 `0fc66c4`; frontend dùng working tree hiện tại, gồm các chỉnh sửa chưa commit. Backend: lint/build, 26 unit tests và 20 HTTP/PostgreSQL tests PASS. Frontend: lint/typecheck/build PASS. Bộ Playwright hiện có ghi nhận 75 tests PASS, 1 FAIL ở `reports.spec.ts:48` do selector `.reporter-evidence-uploader` không còn trong shared uploader; sau khi đã xuất đủ 76 kết quả, tiến trình không kết thúc và phải ngắt ở giai đoạn kết thúc chạy test. Không coi đây là một lượt full-suite pass.
+
+Kiểm chứng bổ sung bằng Chromium → Next production → Nest → PostgreSQL 16 tạm thời, không mock auth và không dùng DB dev: **31 checks PASS, 6 FAIL**. Đăng ký thật 201; cả 5 vai trò login/me 200, refresh sau reload 200 và xoay cookie HttpOnly, logout proxy 204 và xóa cookie; không có lỗi JavaScript `pageerror`. Các mục FAIL: anonymous vẫn vào `/dashboard`, `/map`, `/`, `/new` (4); REPORTER vẫn vào `/dashboard` (1); RESPONDER được redirect `/my-tasks` nhưng hiển thị 404 (1). `/profile` chặn anonymous đúng. `RouteGuard` chưa gắn vào dashboard layout, hiện chỉ được dùng ở profile. Route Reporter thực tế là `/`, `/new`, `/[id]`, không phải `/reports/*` như một số mục plan ghi.
+
+Phạm vi GitHub: đã fetch `origin/development`, hiện là `a9fde83`, có thêm Epic 2 và thay đổi auth so với `0fc66c4`. Đã tạo bản sao tạm để đối chiếu; chưa chạy bản mới vì thiếu dependency và yêu cầu cài dependency bị từ chối. Kết quả ở trên chỉ xác nhận backend E1 `0fc66c4` với frontend working tree. Chưa sửa lỗi nghiệp vụ/route trong lượt kiểm thử này; giữ E1 ở `IN PROGRESS`.
+
 - [x] Giao diện `/login` và `/register` + validation form (`features/auth/`).
-- [ ] Nối `POST /api/v1/auth/register` trên `/register` (bắt buộc role `REPORTER`, hiển thị lỗi từ API).
-- [ ] Nối `POST /api/v1/auth/login`, lưu phiên, gọi `GET /api/v1/auth/me` và điều hướng mặc định theo vai trò.
-- [ ] Nối `POST /api/v1/auth/logout` (xóa phiên + ngắt Socket).
+- [x] Nối `POST /api/v1/auth/register` trên `/register` (bắt buộc role `REPORTER`, hiển thị lỗi từ API).
+- [x] Nối `POST /api/v1/auth/login`, lưu phiên, gọi `GET /api/v1/auth/me` và điều hướng mặc định theo vai trò.
+- [x] Nối `POST /api/v1/auth/logout` (xóa phiên + ngắt Socket).
 - [x] Tạo `src/lib/permissions.ts` (phân quyền route, `BR-09`, menu theo 5 vai trò); còn tích hợp `AppShell` cho `Sidebar`.
 - [x] Tạo `src/components/common/RouteGuard.tsx` và trang lỗi `403`/`404` (`ErrorState.tsx`, `not-found.tsx`, `forbidden/page.tsx`) bảo vệ route theo phiên Auth.
+
+**Kiểm chứng tích hợp form Auth (03/12/2026):** `corepack pnpm --dir frontend lint`, `typecheck`, `build` PASS; Playwright `auth.spec.ts`, `auth-session.spec.ts`, `auth-proxy.spec.ts`, `auth-client.spec.ts`: **34 passed**. Kiểm tra DTO đăng ký, email trùng và thử lại, validation theo giới hạn bcrypt, `/me` sau login, redirect nội bộ theo quyền, refresh sau reload và logout. Browser tests dùng mock theo contract; proxy tests mô phỏng envelope backend thật (`error`), không phải kiểm chứng với Nest/PostgreSQL đang chạy. Backend `localhost:3001` chưa phản hồi trong lượt này. Reporter chuyển về `/` theo route hiện có; `/my-tasks` của Responder chờ E6. Đồng bộ root lockfile với các dependency Auth backend đã có trong package.json sau khi pull development.
 
 ---
 
@@ -65,6 +79,8 @@
 ---
 
 ## E3 — Báo cáo Reporter & Hàng đợi Cảnh báo (`features/reports/`, `features/alerts/`)
+
+- [x] Thiết kế UI `/profile` cho REPORTER: hồ sơ, thông tin cư dân, tùy chọn thông báo, bảo mật và hoạt động cá nhân. Bản xem thử chỉ giữ dữ liệu trong bộ nhớ trang; họ tên/email từ Auth khi có phiên. Chưa có API cập nhật hồ sơ, avatar, mật khẩu hoặc tùy chọn thông báo, không thông báo lưu tài khoản thành công. Đăng xuất dùng Auth hiện có. Thống kê vẫn ghi rõ fixture. Giữ `folder-structure.md` theo yêu cầu người dùng. Kiểm chứng 03/12/2026: lint/typecheck/build PASS; 3 profile tests PASS (validation, reset, thông báo, điều hướng, responsive 1280/390/320). Chạy thêm 8 tests Reporter: 7 PASS, 1 FAIL do selector `.reporter-evidence-uploader` cũ không còn trong shared uploader từ trước, chưa sửa ngoài phạm vi trang profile.
 
 - [x] Giao diện `/reports`, `/reports/new`, `/reports/[id]` với dữ liệu fixture.
 - [ ] Tích hợp `POST /api/v1/uploads` cho `EvidenceUploader` (validate JPEG/PNG/WebP, ≤ 5 MB, ≤ 5 ảnh).

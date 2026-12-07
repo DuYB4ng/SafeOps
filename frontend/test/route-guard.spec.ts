@@ -1,0 +1,65 @@
+import { expect, test } from '@playwright/test';
+import { mockSession } from './helpers/auth';
+
+for (const path of ['/dashboard', '/map', '/', '/new', '/profile', '/my-tasks']) {
+  test(`anonymous ${path} redirects to login before protected content renders`, async ({
+    page,
+  }) => {
+    await page.route('**/api/auth/refresh', (route) =>
+      route.fulfill({ status: 401, json: { code: 'UNAUTHORIZED' } }),
+    );
+    await page.goto(path);
+    await expect(page).toHaveURL(`/login?next=${encodeURIComponent(path)}`);
+    await expect(page.getByLabel('Địa chỉ email', { exact: true })).toBeVisible();
+  });
+}
+
+for (const path of ['/dashboard', '/map', '/my-tasks']) {
+  test(`REPORTER cannot open ${path}`, async ({ page }) => {
+    await mockSession(page, 'REPORTER');
+    await page.goto(path);
+    await expect(
+      page.getByRole('heading', { name: 'Bạn không có quyền truy cập trang này' }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Về khu vực của bạn' }).click();
+    await expect(page).toHaveURL('/');
+    await expect(page.locator('.reporter-report-card')).toHaveCount(3);
+  });
+}
+
+test('RESPONDER has a real landing route, mobile layout and logout', async ({ page }) => {
+  let signedIn = true;
+  await mockSession(page, 'RESPONDER');
+  await page.route('**/api/auth/refresh', (route) =>
+    route.fulfill(
+      signedIn
+        ? { json: { data: { accessToken: 'ui-test-access', expiresIn: 900 } } }
+        : { status: 401, json: { code: 'UNAUTHORIZED' } },
+    ),
+  );
+  await page.route('**/api/auth/logout', (route) => {
+    signedIn = false;
+    return route.fulfill({ status: 204 });
+  });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto('/my-tasks');
+  await expect(page.getByRole('heading', { name: 'Nhiệm vụ của tôi' })).toBeVisible();
+  await expect(page.getByText('Chức năng nhiệm vụ chưa sẵn sàng', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
+  await expect(page).toHaveURL('/login?next=%2Fmy-tasks');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toHaveCount(0);
+});
+
+for (const role of ['OPERATOR', 'COMMANDER', 'ADMIN'] as const) {
+  test(`${role} can open dashboard but cannot open Reporter pages`, async ({ page }) => {
+    await mockSession(page, role);
+    await page.goto('/dashboard');
+    await expect(page.getByRole('table')).toBeVisible();
+    await page.goto('/new');
+    await expect(
+      page.getByRole('heading', { name: 'Bạn không có quyền truy cập trang này' }),
+    ).toBeVisible();
+  });
+}

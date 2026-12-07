@@ -9,24 +9,45 @@ test('register validates required fields, email, password, phone and agreement',
   await expect(page.getByText('Vui lòng nhập họ và tên.', { exact: true })).toBeVisible();
   await page.getByLabel('Họ và tên', { exact: true }).fill('Nguyễn Văn An');
   await page.getByLabel('Địa chỉ email', { exact: true }).fill('email-sai');
-  await page.getByLabel('Mật khẩu', { exact: true }).fill('12345678');
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('1234567');
   await page.getByLabel('Số điện thoại', { exact: false }).fill('abc');
   await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
   await expect(page.getByText('Địa chỉ email không hợp lệ.', { exact: true })).toBeVisible();
   await expect(
-    page.getByText('Mật khẩu cần ít nhất 8 ký tự, gồm số và ký tự đặc biệt.', { exact: true }),
+    page.getByText('Mật khẩu cần ít nhất 8 ký tự và không quá 72 byte UTF-8.', { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText('Số điện thoại cần có từ 9 đến 15 chữ số.', { exact: true }),
+    page.getByText('Số điện thoại cần từ 3 đến 20 ký tự, gồm số và dấu +, khoảng trắng, (), -.', {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     page.getByText('Vui lòng đồng ý với điều khoản và chính sách bảo mật.', { exact: true }),
   ).toBeVisible();
 });
 
-test('register supports optional phone, password visibility and reports the actual preview result', async ({
+test('register sends the backend DTO and invites login without creating a session', async ({
   page,
 }) => {
+  await page.route('**/api/auth/register', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      email: 'an@example.com',
+      fullName: 'Nguyễn Văn An',
+      password: 'SafeOps@2026!',
+    });
+    await route.fulfill({
+      status: 201,
+      json: {
+        data: {
+          id: 'reporter-1',
+          email: 'an@example.com',
+          fullName: 'Nguyễn Văn An',
+          role: 'REPORTER',
+          unitId: null,
+        },
+      },
+    });
+  });
   await page.goto('/register');
   await page.getByLabel('Họ và tên', { exact: true }).fill('Nguyễn Văn An');
   await page.getByLabel('Địa chỉ email', { exact: true }).fill('an@example.com');
@@ -42,7 +63,8 @@ test('register supports optional phone, password visibility and reports the actu
   await expect(password).toHaveAttribute('type', 'password');
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Chưa tạo tài khoản');
+  await expect(page.getByRole('status')).toContainText('Tạo tài khoản thành công');
+  await expect(password).toHaveValue('');
   await expect(page).toHaveURL(/\/register$/);
   expect(
     await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length })),
@@ -67,6 +89,35 @@ test('login does not apply registration password policy and switching modes clea
   await expect(page.getByLabel('Mật khẩu', { exact: true })).toHaveValue('');
   await expect(page.getByLabel('Địa chỉ email', { exact: true })).toHaveValue('');
   await expect(page.getByRole('status')).toHaveCount(0);
+});
+
+test('registration shows duplicate email and permits retry with a corrected address', async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.route('**/api/auth/register', async (route) => {
+    requests += 1;
+    await route.fulfill(
+      requests === 1
+        ? {
+            status: 409,
+            json: { code: 'EMAIL_ALREADY_EXISTS', message: 'Email này đã được đăng ký.' },
+          }
+        : { status: 201, json: { data: { role: 'REPORTER' } } },
+    );
+  });
+  await page.goto('/register');
+  await page.getByLabel('Họ và tên', { exact: true }).fill('Nguyễn An');
+  await page.getByLabel('Địa chỉ email', { exact: true }).fill('an@example.com');
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('abcdefgh');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
+  await expect(page.getByLabel('Địa chỉ email', { exact: true })).toBeFocused();
+  await expect(page.getByRole('status')).toContainText('Email này đã được đăng ký.');
+  await page.getByLabel('Địa chỉ email', { exact: true }).fill('an2@example.com');
+  await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Tạo tài khoản thành công');
+  expect(requests).toBe(2);
 });
 
 test('SSO and password recovery give honest feedback and restore keyboard focus', async ({
