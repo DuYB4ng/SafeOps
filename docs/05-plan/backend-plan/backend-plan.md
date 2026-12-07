@@ -12,18 +12,18 @@
 
 ## Progress Tracker (Tổng quan Tiến độ Backend)
 
-| Epic   | Tên Epic                       | Stories                                                        | Trạng thái | Ghi chú                                                                                                                                                 |
-| ------ | ------------------------------ | -------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **E0** | Nền móng & Core Foundation     | S0.1 `[x]` · S0.2 `[x]` · S0.3 `[x]`                           | `DONE`     | Đã kiểm tra migration, rollback, seed lặp và bộ kiểm thử core; 04/12/2026 sửa TS5103 khiến API không khởi động, login FE → Docker pass                  |
-| **E1** | Auth & RBAC Guards             | S1.1 `[x]` · S1.2 `[x]` · S1.3 `[x]` · S1.4 `[x]`              | `DONE`     | 07/12/2026: kiểm thử lại 0fc66c4, lint/build + 26 unit + 20 HTTP/PostgreSQL PASS; auth qua frontend thật pass 5 vai trò. GitHub a9fde83 chưa được chạy. |
-| **E2** | Admin: Users & Incident Types  | S2.1 `[ ]` · S2.2 `[ ]` · S2.3 `[ ]`                           | `TODO`     | Chờ E1                                                                                                                                                  |
-| **E3** | Uploads & Alerts               | S3.1 `[ ]` · S3.2 `[ ]` · S3.3 `[ ]` · S3.4 `[ ]` · S3.5 `[ ]` | `TODO`     | Chờ E1, E2                                                                                                                                              |
-| **E4** | Incidents & Incident Logs      | S4.1 `[ ]` · S4.2 `[ ]` · S4.3 `[ ]` · S4.4 `[ ]` · S4.5 `[ ]` | `TODO`     | Chờ E3                                                                                                                                                  |
-| **E5** | Units & Gợi ý Điều phối        | S5.1 `[ ]` · S5.2 `[ ]` · S5.3 `[ ]`                           | `TODO`     | Chờ E2                                                                                                                                                  |
-| **E6** | Dispatch Engine & Transactions | S6.1 `[ ]` · S6.2 `[ ]` · S6.3 `[ ]` · S6.4 `[ ]`              | `TODO`     | Chờ E4, E5                                                                                                                                              |
-| **E7** | Realtime Socket.IO & Listeners | S7.1 `[ ]` · S7.2 `[ ]`                                        | `TODO`     | Chờ E1, E6                                                                                                                                              |
-| **E8** | Notifications & SLA Cron       | S8.1 `[ ]` · S8.2 `[ ]` · S8.3 `[ ]`                           | `TODO`     | Chờ E7                                                                                                                                                  |
-| **E9** | Statistics, Simulator & E2E    | S9.1 `[ ]` · S9.2 `[ ]` · S9.3 `[ ]`                           | `TODO`     | Chờ E6, E8                                                                                                                                              |
+| Epic   | Tên Epic                       | Stories                                                        | Trạng thái    | Ghi chú                                                                                                                              |
+| ------ | ------------------------------ | -------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **E0** | Nền móng & Core Foundation     | S0.1 `[x]` · S0.2 `[x]` · S0.3 `[x]`                           | `DONE`        | Đã kiểm tra migration, rollback, seed lặp và bộ kiểm thử core                                                                        |
+| **E1** | Auth & RBAC Guards             | S1.1 `[x]` · S1.2 `[x]` · S1.3 `[x]` · S1.4 `[x]`              | `DONE`        | 03/12/2026: lint/build, 26 unit tests, 20 HTTP/PostgreSQL E2E tests, Docker dev/prod và Linux bcrypt runtime pass                    |
+| **E2** | Admin: Users & Incident Types  | S2.1 `[x]` · S2.2 `[x]` · S2.3 `[x]`                           | `DONE`        | 04/12/2026: rà soát S2.2–S2.3; lint/build, 26 unit tests và 53 HTTP/PostgreSQL/Socket.IO tests PASS; API đã bàn giao FE |
+| **E3** | Uploads & Alerts               | S3.1 `[ ]` · S3.2 `[ ]` · S3.3 `[ ]` · S3.4 `[ ]` · S3.5 `[ ]` | `TODO`        | Chờ E1, E2                                                                                                                           |
+| **E4** | Incidents & Incident Logs      | S4.1 `[ ]` · S4.2 `[ ]` · S4.3 `[ ]` · S4.4 `[ ]` · S4.5 `[ ]` | `TODO`        | Chờ E3                                                                                                                               |
+| **E5** | Units & Gợi ý Điều phối        | S5.1 `[ ]` · S5.2 `[ ]` · S5.3 `[ ]`                           | `TODO`        | Chờ E2                                                                                                                               |
+| **E6** | Dispatch Engine & Transactions | S6.1 `[ ]` · S6.2 `[ ]` · S6.3 `[ ]` · S6.4 `[ ]`              | `TODO`        | Chờ E4, E5                                                                                                                           |
+| **E7** | Realtime Socket.IO & Listeners | S7.1 `[x]` · S7.2 `[ ]`                                        | `IN PROGRESS` | S7.1 triển khai sớm theo yêu cầu nghiệm thu E2: JWT/rooms/expiry/disconnect đã test socket thật; S7.2 chờ nghiệp vụ E3–E6            |
+| **E8** | Notifications & SLA Cron       | S8.1 `[ ]` · S8.2 `[ ]` · S8.3 `[ ]`                           | `TODO`        | Chờ E7                                                                                                                               |
+| **E9** | Statistics, Simulator & E2E    | S9.1 `[ ]` · S9.2 `[ ]` · S9.3 `[ ]`                           | `TODO`        | Chờ E6, E8                                                                                                                           |
 
 ---
 
@@ -114,21 +114,55 @@
 
 ## E2 — Quản trị Hệ thống (`users`, `incident-types`)
 
-### S2.1 — Quản lý tài khoản nội bộ (`ADMIN`) (`P0`)
+### S2.1 — Quản lý tài khoản nội bộ (`ADMIN`) (`P0`) — **DONE**
 
-- [ ] `GET /api/v1/users`: Phân trang, lọc theo `role`, `isActive`, tìm kiếm; không lộ `passwordHash`.
-- [ ] `POST /api/v1/users`: Tạo tài khoản nội bộ; bắt buộc `unitId` hợp lệ nếu `role === RESPONDER` (`FR-UNIT-05`).
-- [ ] `GET /api/v1/users/:id`, `PATCH /api/v1/users/:id`.
+- [x] `GET /api/v1/users`: Phân trang, lọc theo `role`, `isActive`, tìm kiếm; không lộ `passwordHash`.
+- [x] `POST /api/v1/users`: Tạo tài khoản nội bộ; bắt buộc `unitId` hợp lệ nếu `role === RESPONDER` (`FR-UNIT-05`).
+- [x] `GET /api/v1/users/:id`, `PATCH /api/v1/users/:id`.
+- [x] `GET /api/v1/users/unit-options` (`ADMIN`): danh sách `{id,name,type}` cho FE chọn đơn vị chưa xóa; không triển khai CRUD units của E5.
 
-### S2.2 — Phân lại vai trò & Khóa/Mở tài khoản (`P0`)
+### S2.2 — Phân lại vai trò & Khóa/Mở tài khoản (`P0`) — **DONE**
 
-- [ ] `PATCH /api/v1/users/:id/role`: Đổi vai trò, thu hồi `refresh_tokens`, phát sự kiện nội bộ ngắt socket user.
-- [ ] `PATCH /api/v1/users/:id/status`: Khóa/mở `isActive`, chặn tự khóa chính mình, phát sự kiện ngắt socket khi `isActive = false`.
+- [x] `PATCH /api/v1/users/:id/role`: Đổi vai trò, thu hồi `refresh_tokens`, phát sự kiện nội bộ ngắt socket user.
+- [x] `PATCH /api/v1/users/:id/status`: Khóa/mở `isActive`, chặn tự khóa chính mình, phát sự kiện ngắt socket khi `isActive = false`.
+- [x] Transaction khóa account trước refresh token; login/refresh E1 dùng cùng thứ tự để không lọt phiên mới khi E2 thu hồi; đổi unit RESPONDER cũng thu hồi phiên.
 
-### S2.3 — Quản trị danh mục loại sự cố (`incident-types`) (`P0`)
+#### Rà soát S2.2 — 04/12/2026
 
-- [ ] `GET /api/v1/incident-types` (mọi role đã đăng nhập).
-- [ ] `POST /api/v1/incident-types`, `PATCH /api/v1/incident-types/:id` (`ADMIN`): giữ nguyên thứ tự mảng `suggestedUnitTypes` (`BR-15`), hỗ trợ vô hiệu hóa `isActive = false` (không xóa cứng).
+- [x] Tái hiện lỗi bằng test trước khi sửa: UUID viết hoa vượt kiểm tra tự khóa; khóa/đổi role bằng UUID viết hoa bỏ sót ngắt socket; cùng unit khác cách viết hoa/thường bị coi là thay đổi quyền.
+- [x] Kiểm tra tự khóa trên tài khoản đã khóa trong transaction, trả `422 SELF_LOCK_FORBIDDEN` với cả UUID thường/hoa; dữ liệu, refresh token và socket được giữ nguyên khi bị từ chối.
+- [x] Dùng ID chuẩn từ database để thu hồi phiên và phát `user.sessions-invalidated`; kiểm chứng ngắt mọi thiết bị đúng user sau commit, không ngắt user khác.
+- [x] Chuẩn hóa `unitId` từ bản ghi Unit đã kiểm tra; gửi lại cùng role/unit hoặc trạng thái đang active không thu hồi phiên hay phát sự kiện đổi quyền.
+- [x] `pnpm lint`, `pnpm test` (**7 suites / 26 tests**), `pnpm build` và `pnpm test:e2e` (**4 suites / 49 tests**, gồm **19 E2 Admin + 20 E0/E1 + 10 Socket.IO**) PASS. E2E dùng PostgreSQL 16 tạm, migration thật và HTTP/Socket.IO thật; runner đã dọn container kiểm thử.
+- [x] Cập nhật API contract §3.2, backend README và hướng dẫn socket. Phạm vi xác nhận là backend S2.2; frontend E2 vẫn thuộc checklist riêng.
+
+### S2.3 — Quản trị danh mục loại sự cố (`incident-types`) (`P0`) — **DONE**
+
+- [x] `GET /api/v1/incident-types` (mọi role đã đăng nhập).
+- [x] `POST /api/v1/incident-types`, `PATCH /api/v1/incident-types/:id` (`ADMIN`): giữ nguyên thứ tự mảng `suggestedUnitTypes` (`BR-15`), hỗ trợ vô hiệu hóa `isActive = false` (không xóa cứng).
+- [x] GET chi tiết, DELETE alias vô hiệu hóa trả 204; ADMIN xem danh mục không hoạt động và kích hoạt lại; PATCH đồng thời không ghi đè trường không gửi.
+
+#### Rà soát S2.3 — 04/12/2026
+
+- [x] Tái hiện lỗi POST tên/mô tả chứa NUL trả 500 từ PostgreSQL; bổ sung validation cho cả POST/PATCH để trả `400 VALIDATION_FAILED`, không ghi dữ liệu lỗi. `description: null` vẫn xóa mô tả hợp lệ.
+- [x] Kiểm chứng tạo đồng thời trùng mã chỉ một request trả 201, request còn lại trả `409 INCIDENT_TYPE_CODE_EXISTS`; sửa đồng thời về cùng mã chỉ một request thành công, request xung đột không ghi dở các trường khác. Mã của loại đã vô hiệu hóa vẫn được giữ.
+- [x] Kiểm chứng DELETE lặp lại trả 204, cảnh báo/sự cố đang tham chiếu giữ nguyên dữ liệu và liên kết; kích hoạt lại cùng ID, hỗ trợ `displayOrder: 0` và `suggestedUnitTypes: []`.
+- [x] Cả bốn vai trò không phải ADMIN chỉ thấy danh mục hoạt động; yêu cầu danh mục không hoạt động trả 403, đọc chi tiết loại không hoạt động trả 404. Thứ tự chuyên môn BR-15 và cập nhật PATCH đồng thời tiếp tục PASS.
+- [x] `pnpm lint`, `pnpm test` (**7 suites / 26 tests**), `pnpm build` và `pnpm test:e2e` (**4 suites / 53 tests**, gồm **23 E2 Admin + 20 E0/E1 + 10 Socket.IO**) PASS. Dùng PostgreSQL 16 tạm, migration thật và HTTP/Socket.IO thật; runner đã dọn container.
+- [x] Đồng bộ API contract §3.3, giới hạn/ý nghĩa trường trong Swagger, backend README và số lượng test trong hướng dẫn socket. Phạm vi hoàn thành là backend S2.3.
+
+### Checklist nghiệm thu & bàn giao E2 — 03/12/2026
+
+- [x] `pnpm lint`, `pnpm test` (**7 suites / 26 tests**) và `pnpm build`: PASS.
+- [x] `pnpm test:e2e` / `pnpm test:e2:isolated`: **3 suites / 37 tests**, trong đó **17 bài E2**, chạy với HTTP thật và PostgreSQL 16 riêng, apply migration E0 và dọn container do runner tạo.
+- [x] RBAC cả 5 role, DTO strict, phân trang/lọc/tìm kiếm, email chuẩn hóa/tranh chấp, bcrypt 10, không lộ mật khẩu/hash và bỏ qua user/unit xóa mềm.
+- [x] Role/unit/status, self-lock, thu hồi mọi thiết bị, rollback thực khi revoke lỗi, chỉ phát event sau commit, refresh đồng thời với khóa/đổi role và cập nhật profile đồng thời.
+- [x] Danh mục active/inactive, thứ tự gợi ý BR-15, code trùng, vô hiệu hóa không xóa, kích hoạt lại và PATCH rỗng/đồng thời.
+- [x] Docker `production` build PASS với `backend/pnpm-lock.yaml`; không thay schema/migration E0, không bật synchronize.
+- [x] `backend/README.md` và API contract §3.2–3.3 ghi payload, mã lỗi, query và sự kiện bàn giao cho FE/E7.
+- [x] Đối chiếu lại S2.1–S2.3 và thêm [Postman acceptance](../../../backend/postman/README.md): **71/71 request, 283/283 assertion PASS** bằng Newman 6.2.1 trên AppModule thật, migration/seed E0 và Auth E1; chạy lại **37/37 E2E PASS**. Môi trường Postman tách database/cổng, không sửa `.env`/volume phát triển; chế độ thủ công và Ctrl+C dọn container đã kiểm chứng. Không dùng kết quả Postman để xác nhận Gateway của E7.
+
+**Phạm vi DONE:** backend S2.1–S2.3. Frontend `/admin/users`, `/admin/incident-types` chưa thực hiện. `user.sessions-invalidated` là sự kiện nội bộ EventEmitter2 sau commit; S7.1 bổ sung bên dưới đã lắng nghe và kiểm chứng ngắt socket thật, không tính thay bằng assertion REST của collection. JWT REST tiếp tục đọc role/unit/isActive hiện tại theo E1. Log 500/503 trong bộ test là lỗi chủ động tạo để kiểm chứng rollback và error contract. Chưa commit/push.
 
 ---
 
@@ -245,11 +279,18 @@
 
 ## E7 — Thời gian thực Socket.IO (`realtime`)
 
-### S7.1 — `RealtimeGateway`, JWT Handshake & Rooms (`P0`)
+### S7.1 — `RealtimeGateway`, JWT Handshake & Rooms (`P0`) — **DONE**
 
-- [ ] Middleware handshake xác thực JWT (từ chối `UNAUTHORIZED` nếu lỗi hoặc user bị khóa).
-- [ ] Tự động join phòng `Rooms.user(id)`, `Rooms.role(role)`, `Rooms.unit(unitId)`.
-- [ ] Hẹn giờ ngắt kết nối theo `exp` của token và lắng nghe lệnh ngắt socket khi Admin khóa/đổi role user.
+- [x] Middleware handshake xác thực JWT HS256 qua E1 JwtService/JwtStrategy (từ chối `UNAUTHORIZED` nếu lỗi, user bị khóa hoặc xóa mềm).
+- [x] Tự động join phòng `Rooms.user(id)`, `Rooms.role(role)`, `Rooms.unit(unitId)` theo DB hiện tại; không nhận room/scope từ client.
+- [x] Hẹn giờ ngắt kết nối theo `exp` của token và lắng nghe lệnh ngắt socket khi Admin khóa/đổi role/đổi unit user sau commit E2.
+- [x] RealtimeModule riêng, không inject Gateway vào module nghiệp vụ; CORS và Origin WebSocket cùng dùng CORS_ORIGIN; dọn timer/registry, chặn handshake đang chờ khi E2 thu hồi.
+- [x] Frontend tái sử dụng SocketProvider/AuthService: expiry refresh một lần; invalidated logout; server disconnect thiếu control event có fallback; network reconnect giữ backoff/refetch có sẵn.
+- [x] 03/12/2026: backend lint/build và **26 unit tests PASS**; **47 HTTP/PostgreSQL/Socket.IO tests PASS** (37 hồi quy E0–E2 + 10 socket thật); frontend lint/typecheck/build và **28 test socket/auth/realtime PASS**.
+- [x] Bàn giao [socket setup/acceptance](../../../backend/postman/SOCKET.md), `socket:watch` và `test:socket:isolated`; giữ API E2/schema E0 và token policy E1.
+- [x] Sau tích hợp Gateway: collection Postman vẫn **71 request / 283 assertion PASS**; Docker production image với Socket.IO/lockfile mới build PASS.
+
+**Ranh giới:** triển khai sớm S7.1 theo yêu cầu kiểm thử BE/E2. S7.2 (routing 9 sự kiện nghiệp vụ), Notification/SLA và bản đồ dữ liệu thật chưa hoàn thành. Kiểm thử socket gồm handshake 5 role, CORS cả hai transport, expiry/refresh, nhiều thiết bị, đổi role/unit, rollback và handshake race; không dùng kết quả REST để xác nhận socket.
 
 ### S7.2 — `RealtimeListener` & Event Routing (`P0`)
 

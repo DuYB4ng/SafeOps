@@ -102,18 +102,29 @@
 
 ### 3.2 Quản trị người dùng (`/api/v1/users`)
 
-| Phương thức | Đường dẫn                  | Vai trò | Mô tả                                            |
-| ----------- | -------------------------- | ------- | ------------------------------------------------ |
-| `GET`       | `/api/v1/users`            | ADMIN   | Lấy danh sách người dùng (lọc theo role, status) |
-| `POST`      | `/api/v1/users`            | ADMIN   | Tạo tài khoản người dùng nội bộ                  |
-| `GET`       | `/api/v1/users/:id`        | ADMIN   | Xem chi tiết thông tin người dùng                |
-| `PATCH`     | `/api/v1/users/:id`        | ADMIN   | Cập nhật thông tin (tên, sđt, đơn vị)            |
-| `PATCH`     | `/api/v1/users/:id/role`   | ADMIN   | Phân lại vai trò người dùng                      |
-| `PATCH`     | `/api/v1/users/:id/status` | ADMIN   | Khóa / Kích hoạt tài khoản (`is_active`)         |
+**E2 payload/handoff:** `GET /users?page=1&limit=20&role=RESPONDER&isActive=false&search=...` trả envelope phân trang §2.2; tìm tên/email không phân biệt hoa thường. `POST /users` nhận `email`, `password` (8 ký tự, tối đa 72 byte UTF-8), `fullName`, `phone?`, `role`, `unitId?`. Email trim/lowercase qua UsersService; trùng trả `409 EMAIL_ALREADY_EXISTS`. `PATCH /users/:id` chỉ nhận `fullName?`, `phone?` (null để xóa), `unitId?`; email/password/role/status phải bị từ chối ở endpoint này. `PATCH /users/:id/role` nhận `role`, `unitId?`; RESPONDER phải thuộc unit tồn tại, chưa xóa mềm, vai trò khác phải có unitId null/không gửi. `PATCH /users/:id/status` nhận boolean thật `isActive`; tự khóa trả `422 SELF_LOCK_FORBIDDEN`. UUID sai trả 400, user chưa tồn tại/đã xóa trả 404. Response user là allowlist hồ sơ E1 + createdAt/updatedAt, không password/hash/token; ADMIN được quản lý phone trong danh bạ nội bộ, BR-09 vẫn áp dụng khi trả liên hệ Reporter trong nghiệp vụ sự cố.
+
+Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng việc revoke mọi refresh token trong một transaction; sau commit phát `user.sessions-invalidated` (`eventId`, `occurredAt`, `userId`, `reason`: ROLE_CHANGED/ACCOUNT_LOCKED/UNIT_CHANGED). RealtimeModule/S7.1 hiện lắng nghe, gửi control event `session.invalidated` rồi ngắt room `user:{userId}`; FE logout theo E1. JWT REST đọc trạng thái/role/unit hiện tại từ DB theo E1. Mở khóa không phục hồi token đã revoke. `GET /users/unit-options` (ADMIN) trả danh sách `{id,name,type}` chưa xóa để FE chọn unit, không triển khai CRUD units của E5. Hợp đồng socket và cách kiểm thử tại [realtime events](../02-architecture/realtime-events.md#21-nền-tảng-socket-phục-vụ-nghiệm-thu-e2) và [socket acceptance](../../backend/postman/SOCKET.md).
+
+**S2.2 — Định danh UUID:** UUID trong URL và `unitId` không phân biệt chữ hoa/thường. Kiểm tra tự khóa dựa trên ID của tài khoản đã đọc và khóa trong transaction; mọi biến thể của UUID chính mình đều trả `422 SELF_LOCK_FORBIDDEN`, không sửa dữ liệu, thu hồi phiên hoặc phát sự kiện. Payload sự kiện và room dùng ID chuẩn từ database. Gửi lại cùng role/unit (kể cả `unitId` khác cách viết hoa/thường) không phải thay đổi quyền và không thu hồi phiên; đặt lại `isActive: true` cho tài khoản đang hoạt động cũng không thu hồi phiên.
+
+| Phương thức | Đường dẫn                    | Vai trò | Mô tả                                                    |
+| ----------- | ---------------------------- | ------- | -------------------------------------------------------- |
+| `GET`       | `/api/v1/users`              | ADMIN   | Lấy danh sách người dùng (lọc theo role, status)         |
+| `GET`       | `/api/v1/users/unit-options` | ADMIN   | Danh sách đơn vị để gán RESPONDER (`id`, `name`, `type`) |
+| `POST`      | `/api/v1/users`              | ADMIN   | Tạo tài khoản người dùng nội bộ                          |
+| `GET`       | `/api/v1/users/:id`          | ADMIN   | Xem chi tiết thông tin người dùng                        |
+| `PATCH`     | `/api/v1/users/:id`          | ADMIN   | Cập nhật thông tin (tên, sđt, đơn vị)                    |
+| `PATCH`     | `/api/v1/users/:id/role`     | ADMIN   | Phân lại vai trò người dùng                              |
+| `PATCH`     | `/api/v1/users/:id/status`   | ADMIN   | Khóa / Kích hoạt tài khoản (`is_active`)                 |
 
 ---
 
 ### 3.3 Danh mục loại sự cố (`/api/v1/incident-types`)
+
+**E2 payload/handoff:** mặc định `GET /incident-types` trả mảng đang hoạt động, thứ tự `displayOrder`, `code`, `id`; ADMIN có thể gửi `isActive=false` hoặc `includeInactive=true` để quản trị, vai trò khác bị 403 khi xin dữ liệu không hoạt động. GET chi tiết loại không hoạt động chỉ ADMIN xem. POST nhận `code` (1–50 ký tự A–Z/0–9/_), `name` (1–100), `description?`, `suggestedUnitTypes` (mảng enum UnitType không trùng, giữ nguyên thứ tự), `displayOrder?` (số nguyên ≥0), `isActive?` (boolean). PATCH nhận các trường tương tự, đều optional; `description: null` xóa mô tả. Trùng code trả `409 INCIDENT_TYPE_CODE_EXISTS`. DELETE là alias vô hiệu hóa, trả 204 và giữ nguyên bản ghi/liên kết lịch sử; PATCH `{isActive:false}` trả bản ghi. UUID/DTO sai trả 400; không tồn tại trả 404.
+
+**S2.3 — Ràng buộc dữ liệu:** `code` và `name` được trim; tên/mô tả chứa ký tự NUL (`U+0000`, PostgreSQL không lưu được) bị từ chối bằng `400 VALIDATION_FAILED` ở cả POST và PATCH. `description: null` vẫn hợp lệ để xóa mô tả. Mã loại sự cố duy nhất trên cả danh mục đang hoạt động và đã vô hiệu hóa; tạo/sửa đồng thời trùng mã trả `409 INCIDENT_TYPE_CODE_EXISTS` cho request xung đột, không ghi một phần các trường còn lại. DELETE lặp lại trên loại đã vô hiệu hóa vẫn trả 204; các cảnh báo/sự cố đang tham chiếu giữ nguyên liên kết. Kích hoạt lại dùng cùng ID. Mảng `suggestedUnitTypes: []` hợp lệ khi không có chuyên môn gợi ý.
 
 | Phương thức | Đường dẫn                    | Vai trò       | Mô tả                                      |
 | ----------- | ---------------------------- | ------------- | ------------------------------------------ |
