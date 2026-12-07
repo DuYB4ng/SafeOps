@@ -3,6 +3,7 @@ import { createAuthService } from '../src/services/auth.service';
 import { ApiError, createApiClient } from '../src/services/api-client';
 import { createAuthSession } from '../src/services/auth-session';
 import type { AuthUser } from '../src/types/auth';
+import { getAuthDestination } from '../src/lib/permissions';
 
 const user: AuthUser = {
   id: 'user-1',
@@ -14,6 +15,24 @@ const user: AuthUser = {
 const ok = (data: unknown) => Response.json({ statusCode: 200, data });
 const denied = () =>
   Response.json({ code: 'UNAUTHORIZED', message: 'Phiên đã hết hạn.' }, { status: 401 });
+
+test('auth redirects use role defaults and reject external or forbidden next paths', () => {
+  expect(getAuthDestination('REPORTER', null)).toBe('/');
+  expect(getAuthDestination('RESPONDER', null)).toBe('/my-tasks');
+  for (const role of ['OPERATOR', 'COMMANDER', 'ADMIN'] as const)
+    expect(getAuthDestination(role, null)).toBe('/dashboard');
+  expect(getAuthDestination('OPERATOR', '/map?priority=HIGH')).toBe('/map?priority=HIGH');
+  for (const next of [
+    'https://evil.test',
+    '//evil.test',
+    '/\\evil.test',
+    '/login',
+    '/api/auth/logout',
+    '/%61pi/auth/logout',
+    '/dashboard',
+  ])
+    expect(getAuthDestination('REPORTER', next)).toBe('/');
+});
 function signedIn() {
   const session = createAuthSession();
   session.authenticate('old', user, session.getRevision());
@@ -325,7 +344,9 @@ test('a new login waits for logout to finish so an older logout cannot erase its
       paths.push(String(input));
       return String(input).endsWith('/logout')
         ? gate.promise
-        : ok({ accessToken: 'signed-in-again', user, expiresIn: 900 });
+        : String(input).endsWith('/me')
+          ? ok(user)
+          : ok({ accessToken: 'signed-in-again', user, expiresIn: 900 });
     },
   });
   const logout = service.logout();
@@ -334,7 +355,7 @@ test('a new login waits for logout to finish so an older logout cannot erase its
   gate.resolve(new Response(null, { status: 204 }));
   await logout;
   await login;
-  expect(paths).toEqual(['/api/auth/logout', '/api/auth/login']);
+  expect(paths).toEqual(['/api/auth/logout', '/api/auth/login', '/api/auth/me']);
   expect(service.session.getSnapshot()).toMatchObject({
     status: 'authenticated',
     accessToken: 'signed-in-again',

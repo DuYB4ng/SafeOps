@@ -1,4 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { mockSession } from './helpers/auth';
+
+test.beforeEach(async ({ page }) => {
+  await mockSession(page, 'OPERATOR');
+});
 import { clusterMapIncidents, distanceMeters } from '../src/lib/map/geometry';
 import { mapIncidents } from '../src/features/map/fixtures';
 

@@ -1,5 +1,11 @@
 import { toast } from 'sonner';
-import type { AccessTokenResponse, AuthUser, LoginRequest, LoginResponse } from '@/types/auth';
+import type {
+  AccessTokenResponse,
+  AuthUser,
+  LoginRequest,
+  LoginResponse,
+  RegisterRequest,
+} from '@/types/auth';
 import { ApiError, createApiClient } from './api-client';
 import { createAuthSession, type AuthSession } from './auth-session';
 
@@ -73,6 +79,7 @@ export function createAuthService({
     });
     if (session.getRevision() !== revision) throw changed();
     session.authenticate(token, user, revision);
+    return user;
   }
   function restore() {
     if (logoutFlight) return logoutFlight.catch(() => undefined);
@@ -86,6 +93,7 @@ export function createAuthService({
     const revision = session.begin();
     const promise = refresh()
       .then((token) => loadUser(token, revision))
+      .then(() => undefined)
       .catch((error: unknown) => {
         if (session.getRevision() !== revision) return;
         if (error instanceof ApiError && [401, 403].includes(error.statusCode))
@@ -120,8 +128,7 @@ export function createAuthService({
       });
       latestIssuedToken = data.accessToken;
       if (session.getRevision() !== revision) throw changed();
-      session.authenticate(data.accessToken, data.user, revision);
-      return data.user;
+      return await loadUser(data.accessToken, revision);
     } catch (error) {
       if (session.getRevision() === revision) session.clear(revision);
       if (error instanceof ApiError && error.code !== 'SESSION_CHANGED') notify(error);
@@ -175,7 +182,32 @@ export function createAuthService({
     logoutFlight = promise;
     return promise;
   }
-  return { session, api, login, logout, refresh, restore };
+  function register(values: RegisterRequest) {
+    return auth.request<AuthUser>('/register', {
+      method: 'POST',
+      auth: false,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(values),
+    });
+  }
+  const profileClient = createApiClient({
+    baseUrl: '/api/auth',
+    fetcher,
+    getAccessToken: () => session.getSnapshot().accessToken,
+    getRevision: session.getRevision,
+    refreshAccessToken: refresh,
+    onUnauthorized: () => session.clear(),
+  });
+  async function getMe(signal?: AbortSignal): Promise<AuthUser> {
+    const revision = session.getRevision();
+    const user = await profileClient.request<AuthUser>('/me', { signal, notify: false });
+    if (session.getRevision() !== revision) throw changed();
+    const token = session.getSnapshot().accessToken;
+    if (!token) throw changed();
+    session.authenticate(token, user, revision);
+    return user;
+  }
+  return { session, api, register, login, logout, refresh, restore, getMe };
 }
 
 // This instance is consumed by client components. No tokens are persisted in browser storage.

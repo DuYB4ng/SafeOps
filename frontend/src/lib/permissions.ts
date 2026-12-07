@@ -9,7 +9,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 export const ROLE_DEFAULT_ROUTE: Record<UserRole, string> = {
-  REPORTER: '/reports',
+  REPORTER: '/',
   OPERATOR: '/dashboard',
   RESPONDER: '/my-tasks',
   COMMANDER: '/dashboard',
@@ -34,18 +34,42 @@ const ROUTE_RULES: readonly RoutePermissionRule[] = [
   { prefix: '/dashboard', roles: ['OPERATOR', 'COMMANDER', 'ADMIN'] },
   { prefix: '/my-tasks', roles: ['RESPONDER'] },
   { prefix: '/reports', roles: ['REPORTER'] },
+  { prefix: '/new', roles: ['REPORTER'] },
+  { prefix: '/profile', roles: ['REPORTER'] },
   { prefix: '/notifications', roles: ['REPORTER', 'OPERATOR', 'RESPONDER', 'COMMANDER', 'ADMIN'] },
 ];
 
 export function canAccessRoute(role: UserRole, pathname: string): boolean {
   const normalized =
     pathname.endsWith('/') && pathname.length > 1 ? pathname.slice(0, -1) : pathname;
-  if (normalized === '/' || normalized === '/forbidden') return true;
+  if (normalized === '/') return role === 'REPORTER';
+  if (normalized === '/forbidden') return true;
   const matched = ROUTE_RULES.find(
     (rule) => normalized === rule.prefix || normalized.startsWith(`${rule.prefix}/`),
   );
   if (!matched) return true;
   return matched.roles.includes(role);
+}
+
+export function getAuthDestination(role: UserRole, next: string | null): string {
+  if (next?.startsWith('/') && !next.startsWith('//') && !/[\\\s]/.test(next)) {
+    try {
+      const url = new URL(next, 'https://safeops.local');
+      const path = decodeURIComponent(url.pathname);
+      if (
+        url.origin === 'https://safeops.local' &&
+        !/^\/(?:api|login|register)(?:\/|$)/.test(path) &&
+        !path.startsWith('//') &&
+        !path.includes('\\') &&
+        canAccessRoute(role, path)
+      ) {
+        return `${url.pathname}${url.search}${url.hash}`;
+      }
+    } catch {
+      /* Fall back to the role's home for malformed URLs. */
+    }
+  }
+  return ROLE_DEFAULT_ROUTE[role];
 }
 
 /** BR-09: Chỉ OPERATOR và COMMANDER được xem SĐT người báo cáo. */

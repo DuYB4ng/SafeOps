@@ -18,7 +18,7 @@ function error(statusCode: number, code: string, message: string) {
 
 async function proxy(request: NextRequest, context: { params: Promise<{ action: string }> }) {
   const { action } = await context.params;
-  if (!['login', 'refresh', 'logout', 'me'].includes(action))
+  if (!['register', 'login', 'refresh', 'logout', 'me'].includes(action))
     return error(404, 'NOT_FOUND', 'Không tìm thấy API.');
   if (request.method !== (action === 'me' ? 'GET' : 'POST'))
     return error(405, 'METHOD_NOT_ALLOWED', 'Phương thức không hợp lệ.');
@@ -54,7 +54,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
     return action === 'logout' ? expireCookie(response) : response;
   }
   let body: unknown;
-  if (action === 'login') {
+  if (action === 'login' || action === 'register') {
     try {
       body = await request.json();
     } catch {
@@ -70,7 +70,21 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
     ) {
       return error(400, 'VALIDATION_FAILED', 'Email và mật khẩu không hợp lệ.');
     }
-    body = { email: body.email, password: body.password };
+    if (action === 'register') {
+      if (
+        !('fullName' in body) ||
+        typeof body.fullName !== 'string' ||
+        ('phone' in body && typeof body.phone !== 'string')
+      ) {
+        return error(400, 'VALIDATION_FAILED', 'Họ tên hoặc số điện thoại không hợp lệ.');
+      }
+      body = {
+        email: body.email,
+        password: body.password,
+        fullName: body.fullName,
+        ...('phone' in body ? { phone: body.phone } : {}),
+      };
+    } else body = { email: body.email, password: body.password };
   } else if (action === 'refresh' || action === 'logout') {
     const refreshToken = request.cookies.get(cookieName)?.value;
     if (!refreshToken)
@@ -97,21 +111,28 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
     if (!response.ok) {
       // Never forward upstream text/details: errors can contain tokens or infrastructure data.
       const payload: unknown = await response.json().catch(() => null);
+      const upstreamError =
+        payload && typeof payload === 'object'
+          ? (payload as { error?: unknown; code?: unknown })
+          : null;
       const code =
-        payload &&
-        typeof payload === 'object' &&
-        'code' in payload &&
-        typeof payload.code === 'string'
-          ? payload.code
-          : 'AUTH_FAILED';
+        typeof upstreamError?.error === 'string'
+          ? upstreamError.error
+          : typeof upstreamError?.code === 'string'
+            ? upstreamError.code
+            : 'AUTH_FAILED';
       const message =
         response.status === 401
           ? action === 'login'
             ? 'Email hoặc mật khẩu không đúng.'
             : 'Phiên đăng nhập đã hết hạn.'
-          : response.status === 429
-            ? 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.'
-            : 'Yêu cầu xác thực thất bại. Vui lòng thử lại.';
+          : response.status === 409 && code === 'EMAIL_ALREADY_EXISTS'
+            ? 'Email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác.'
+            : response.status === 400
+              ? 'Thông tin không hợp lệ. Vui lòng kiểm tra email, họ tên, số điện thoại và mật khẩu.'
+              : response.status === 429
+                ? 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.'
+                : 'Yêu cầu xác thực thất bại. Vui lòng thử lại.';
       const result = error(response.status, code, message);
       return action === 'logout' || (action === 'refresh' && [401, 403].includes(response.status))
         ? expireCookie(result)
@@ -124,15 +145,19 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
     const payload = (await response.json()) as { data?: Record<string, unknown> };
     const data = payload?.data;
     if (!data) return error(502, 'INVALID_RESPONSE', 'Phản hồi xác thực không hợp lệ.');
-    const user = action === 'me' ? data : (data.user as Record<string, unknown> | undefined);
+    const user =
+      action === 'me' || action === 'register'
+        ? data
+        : (data.user as Record<string, unknown> | undefined);
     if (
-      (action === 'me' || action === 'login') &&
+      (action === 'me' || action === 'login' || action === 'register') &&
       (!user ||
         typeof user.id !== 'string' ||
         typeof user.email !== 'string' ||
         typeof user.fullName !== 'string' ||
         !roles.includes(String(user.role)) ||
-        !(user.unitId === null || typeof user.unitId === 'string'))
+        !(user.unitId === null || typeof user.unitId === 'string') ||
+        (action === 'register' && user.role !== 'REPORTER'))
     ) {
       return error(502, 'INVALID_RESPONSE', 'Thông tin tài khoản không hợp lệ.');
     }
@@ -143,12 +168,18 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
           fullName: user.fullName,
           role: user.role,
           unitId: user.unitId,
+          ...(action === 'me' && (user.phone === null || typeof user.phone === 'string')
+            ? { phone: user.phone }
+            : {}),
+          ...(action === 'me' && typeof user.isActive === 'boolean'
+            ? { isActive: user.isActive }
+            : {}),
         }
       : undefined;
-    if (action === 'me')
+    if (action === 'me' || action === 'register')
       return NextResponse.json(
-        { statusCode: 200, data: safeUser },
-        { headers: { 'Cache-Control': 'no-store' } },
+        { statusCode: action === 'register' ? 201 : 200, data: safeUser },
+        { status: action === 'register' ? 201 : 200, headers: { 'Cache-Control': 'no-store' } },
       );
     if (
       typeof data.accessToken !== 'string' ||

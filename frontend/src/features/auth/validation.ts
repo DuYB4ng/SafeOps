@@ -13,15 +13,13 @@ export function validateAuthForm(mode: AuthMode, values: AuthValues): AuthErrors
     if (!values.fullName.trim()) errors.fullName = 'Vui lòng nhập họ và tên.';
     else if (values.fullName.trim().length > 255)
       errors.fullName = 'Họ và tên không được quá 255 ký tự.';
-    if (values.phone.trim() && !/^\+?\d{9,15}$/.test(values.phone.replace(/[\s().-]/g, '')))
-      errors.phone = 'Số điện thoại cần có từ 9 đến 15 chữ số.';
+    if (values.phone.trim() && !/^\+?[0-9 ()-]{3,20}$/.test(values.phone.trim()))
+      errors.phone = 'Số điện thoại cần từ 3 đến 20 ký tự, gồm số và dấu +, khoảng trắng, (), -.';
     if (
       values.password &&
-      (values.password.length < 8 ||
-        !/\d/.test(values.password) ||
-        !/[^\p{L}\p{N}\s]/u.test(values.password))
+      (values.password.length < 8 || new TextEncoder().encode(values.password).length > 72)
     )
-      errors.password = 'Mật khẩu cần ít nhất 8 ký tự, gồm số và ký tự đặc biệt.';
+      errors.password = 'Mật khẩu cần ít nhất 8 ký tự và không quá 72 byte UTF-8.';
     if (!values.terms) errors.terms = 'Vui lòng đồng ý với điều khoản và chính sách bảo mật.';
   }
   return errors;
@@ -29,7 +27,7 @@ export function validateAuthForm(mode: AuthMode, values: AuthValues): AuthErrors
 
 export function passwordStrength(password: string) {
   if (!password) return { score: 0, label: 'Chưa nhập mật khẩu' };
-  const valid = password.length >= 8 && /\d/.test(password) && /[^\p{L}\p{N}\s]/u.test(password);
+  const valid = password.length >= 8 && new TextEncoder().encode(password).length <= 72;
   if (!valid) return { score: password.length >= 6 ? 2 : 1, label: 'Chưa đạt yêu cầu' };
   const strong = password.length >= 12 && /\p{Ll}/u.test(password) && /\p{Lu}/u.test(password);
   return { score: strong ? 4 : 3, label: strong ? 'Mạnh' : 'Đạt yêu cầu' };

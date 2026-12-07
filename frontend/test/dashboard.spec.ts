@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { mockSession } from './helpers/auth';
 
 test.beforeEach(async ({ page }) => {
+  await mockSession(page, 'OPERATOR');
   await page.goto('/dashboard');
 });
 

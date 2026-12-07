@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Check,
+  CircleAlert,
   CircleHelp,
   LogIn,
   Mail,
@@ -26,6 +27,7 @@ import { PasswordField } from './PasswordField';
 import type { AuthMode } from '@/types/auth';
 import { useAuthForm } from '../hooks/useAuthForm';
 import { useAuth } from '@/hooks/useAuth';
+import { ROLE_DEFAULT_ROUTE } from '@/lib/permissions';
 
 type InfoTopic = 'sso' | 'reset' | 'terms' | 'privacy';
 const infoContent: Record<InfoTopic, { title: string; description: string; content: string }> = {
@@ -46,14 +48,14 @@ const infoContent: Record<InfoTopic, { title: string; description: string; conte
     description:
       'Nội dung điều khoản chính thức sẽ được đơn vị vận hành cung cấp trước khi mở đăng ký.',
     content:
-      'Đây là giao diện kiểm tra form. Thao tác tại đây chưa tạo tài khoản hoặc ghi nhận thỏa thuận sử dụng dịch vụ.',
+      'Tài khoản tự đăng ký dành cho người báo cáo. Vui lòng liên hệ đơn vị vận hành để biết điều khoản áp dụng; hệ thống chưa lưu phiên bản điều khoản đã chấp thuận.',
   },
   privacy: {
     title: 'Chính sách bảo mật',
     description:
       'Chính sách bảo mật chính thức sẽ được đơn vị vận hành cung cấp trước khi mở đăng ký.',
     content:
-      'Đăng nhập gửi email và mật khẩu đến máy chủ xác thực. Mật khẩu không được lưu vào bộ nhớ trình duyệt. Form đăng ký hiện chỉ là bản xem thử.',
+      'Đăng ký và đăng nhập gửi thông tin đến máy chủ xác thực. Mật khẩu không được lưu vào bộ nhớ trình duyệt. Phiên làm việc được duy trì bằng cookie bảo mật và token trong bộ nhớ tab.',
   },
 };
 
@@ -80,7 +82,8 @@ function GoogleMark() {
 export function AuthForm({ mode }: { mode: AuthMode }) {
   const auth = useAuth();
   const register = mode === 'register';
-  const { formRef, values, errors, result, pending, updateValue, handleSubmit } = useAuthForm(mode);
+  const { formRef, values, errors, result, succeeded, pending, updateValue, handleSubmit } =
+    useAuthForm(mode);
   const infoTrigger = useRef<HTMLButtonElement | null>(null);
   const [topic, setTopic] = useState<InfoTopic | null>(null);
 
@@ -115,6 +118,9 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       {!register && auth.status === 'authenticated' && auth.user && (
         <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
           <p>Phiên hiện tại: {auth.user.fullName}</p>
+          <Link href={ROLE_DEFAULT_ROUTE[auth.user.role]} className="text-primary underline">
+            Tiếp tục vào SafeOps
+          </Link>
           <Button
             type="button"
             variant="outline"
@@ -278,11 +284,17 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         )}
         <Button type="submit" className="auth-submit" disabled={pending} aria-busy={pending}>
           {register ? <UserRoundPlus size={16} /> : <LogIn size={16} />}
-          {pending ? 'Đang đăng nhập...' : register ? 'Tạo tài khoản' : 'Đăng nhập'}
+          {pending
+            ? register
+              ? 'Đang tạo tài khoản...'
+              : 'Đang đăng nhập...'
+            : register
+              ? 'Tạo tài khoản'
+              : 'Đăng nhập'}
         </Button>
         {result && (
           <p className="auth-result" role="status">
-            <Check size={15} />
+            {succeeded ? <Check size={15} /> : <CircleAlert size={15} />}
             {result}
           </p>
         )}
