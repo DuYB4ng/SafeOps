@@ -76,7 +76,7 @@ describe('E2 Admin HTTP + PostgreSQL (E0 schema / E1 real authentication)', () =
 
   beforeAll(async () => {
     if (process.env.SAFEOPS_E1_TEST_ISOLATED !== '1')
-      throw new Error('Use pnpm test:e2e; disposable PostgreSQL required');
+      throw new Error('Configure a dedicated E2E database first; see backend/README.md');
     const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = module.createNestApplication();
     setupApp(app);

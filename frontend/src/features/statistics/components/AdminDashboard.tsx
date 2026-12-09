@@ -2,23 +2,21 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
-  ChartNoAxesCombined,
   ChevronDown,
   CircleHelp,
   Command,
-  LayoutDashboard,
-  Map,
+  LogOut,
   Megaphone,
-  Radio,
   Search,
   Shield,
   Siren,
-  UsersRound,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Sidebar, type SidebarItem } from '@/components/layout/Sidebar';
+import { buildRoleSidebarItems } from '@/components/layout/AppShell';
+import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
 import { ConnectionBanner } from '@/components/common/ConnectionBanner';
 import { DispatchDialog, type DispatchSelection } from '@/components/common/DispatchDialog';
@@ -37,7 +35,9 @@ import {
 } from '@/components/ui/dialog';
 import type { ConnectionStatus } from '@/types/ui';
 import type { DashboardIncident } from '@/types/incidents';
+import { useAuth } from '@/hooks/useAuth';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
+import { isImplementedRoute, ROLE_LABELS } from '@/lib/permissions';
 import { dashboardIncidents, dashboardUnits } from '../fixtures';
 import { useIncidentFilters } from '../hooks/useIncidentFilters';
 import { DashboardMetrics } from './DashboardMetrics';
@@ -45,33 +45,12 @@ import { AreaSummary } from './AreaSummary';
 import { TacticalMap } from './TacticalMap';
 import { IncidentFeed } from './IncidentFeed';
 
-const navItems: readonly SidebarItem[] = [
-  {
-    id: 'overview',
-    label: 'Tổng quan Dashboard',
-    href: '#dashboard',
-    icon: <LayoutDashboard size={16} />,
-  },
-  { id: 'map', label: 'Bản đồ trực tuyến', href: '/map', icon: <Map size={16} /> },
-  {
-    id: 'incidents',
-    label: 'Sự cố & điều phối',
-    href: '#incident-feed',
-    icon: <Radio size={16} />,
-    badge: '8',
-  },
-  { id: 'units', label: 'Quản lý lực lượng', href: '#units', icon: <UsersRound size={16} /> },
-  {
-    id: 'statistics',
-    label: 'Báo cáo & thống kê',
-    href: '#statistics',
-    icon: <ChartNoAxesCombined size={16} />,
-  },
-];
-
 export function AdminDashboard() {
+  const { user, logout } = useAuth();
+  const router = useRouter();
+  const role = user?.role ?? 'OPERATOR';
+  const navItems = buildRoleSidebarItems(role);
   const searchInput = useRef<HTMLInputElement>(null);
-  const [activeNav, setActiveNav] = useState('overview');
   const [mobileNav, setMobileNav] = useState(false);
   const [connection, setConnection] = useState<ConnectionStatus>('reconnecting');
   const { search, setSearch, priority, setPriority, incidents, resetFilters } =
@@ -117,8 +96,8 @@ export function AdminDashboard() {
         variant="dashboard"
         connectionStatus={connection}
         notificationCount={3}
-        userName="Lê Hoàng Sơn"
-        userSubtitle="SOC Lead Commander"
+        userName={user?.fullName ?? 'Lê Hoàng Sơn'}
+        userSubtitle={user ? ROLE_LABELS[user.role] : 'SOC Lead Commander'}
         onMenuClick={() => setMobileNav((current) => !current)}
         brand={
           <Link href="/dashboard" className="dashboard-brand">
@@ -170,8 +149,8 @@ export function AdminDashboard() {
           })
         }
         onUserClick={() =>
-          toast.info('Lê Hoàng Sơn · COMMANDER', {
-            description: 'Hồ sơ minh họa theo thiết kế, chưa xác thực tài khoản.',
+          toast.info(user ? `${user.fullName} · ${ROLE_LABELS[user.role]}` : 'Hồ sơ người dùng', {
+            description: user?.email ?? 'Tài khoản điều hành SafeOps.',
           })
         }
       />
@@ -204,17 +183,30 @@ export function AdminDashboard() {
         <Sidebar
           variant="dashboard"
           items={navItems}
-          activeId={activeNav}
+          activeId="dashboard"
           onNavigate={(id) => {
-            setActiveNav(id);
             setMobileNav(false);
+            const target = navItems.find((item) => item.id === id);
+            if (!target) return undefined;
+            if (target.id === 'incidents') {
+              document.getElementById('incident-feed')?.scrollIntoView({ behavior: 'smooth' });
+              return false;
+            }
+            if (!isImplementedRoute(target.href)) {
+              toast.info(`${target.label} · Chưa triển khai`, {
+                description: 'Màn hình này thuộc Epic tiếp theo trong lộ trình phát triển.',
+              });
+              return false;
+            }
+            router.push(target.href);
+            return false;
           }}
           header={
             <div className="dashboard-workspace">
-              <span>H</span>
+              <span>{role.slice(0, 1)}</span>
               <div>
                 <strong>SAFEOPS SOC</strong>
-                <small>Trung tâm điều hành</small>
+                <small>{ROLE_LABELS[role]}</small>
               </div>
               <ChevronDown size={13} />
             </div>
@@ -243,6 +235,18 @@ export function AdminDashboard() {
                 <CircleHelp size={15} />
                 Trợ giúp & hướng dẫn
               </button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full justify-start gap-2"
+                onClick={() => {
+                  void logout().catch(() => undefined);
+                }}
+              >
+                <LogOut size={14} />
+                Đăng xuất
+              </Button>
             </div>
           }
         />

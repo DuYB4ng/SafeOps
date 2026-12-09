@@ -8,14 +8,18 @@ E1 và sự kiện nội bộ sau commit E2; không thêm API cấp token hoặc
 
 ## Chạy tự động, database riêng
 
-Từ `SafeOps`, Docker đang chạy:
+Chuẩn bị PostgreSQL 16 riêng, cấu hình biến môi trường và chạy migration theo
+[README backend](../README.md#e2e-verification-with-a-dedicated-database).
+Từ `backend/`, sau khi xác nhận kết nối database kiểm thử:
 
 ```powershell
-corepack.cmd pnpm --dir backend test:socket:isolated
+$env:SAFEOPS_E1_TEST_ISOLATED = '1'
+pnpm exec jest --config test/jest-e2e.json --runInBand
+Remove-Item Env:\SAFEOPS_E1_TEST_ISOLATED
 ```
 
-Lệnh dùng runner E0/E1/E2 hiện có, apply migration E0 vào PostgreSQL 16 tạm,
-chạy HTTP + Socket.IO client thật và dọn container do nó tạo. Có **53 tests**:
+Lệnh chạy HTTP + Socket.IO client thật; database được chuẩn bị và dọn thủ công.
+Runner tự tạo container đã được xóa. Có **53 tests**:
 43 HTTP hồi quy và 10 Socket.IO. Các bài socket kiểm chứng:
 
 - Room đúng cả 5 role; bỏ qua role/unit/room do client cố truyền lên.
@@ -30,8 +34,8 @@ chạy HTTP + Socket.IO client thật và dọn container do nó tạo. Có **53
 
 ## Quan sát trực tiếp khi thao tác bằng Postman
 
-1. Chạy `corepack.cmd pnpm --dir backend postman:e2` như [README Postman](README.md).
-   Giữ terminal này mở; import collection và environment của lượt chạy.
+1. Khởi động backend kiểm thử như [README Postman](README.md).
+   Giữ terminal này mở; import collection và environment template đã sửa `baseUrl`.
 2. Trong Postman, chạy folder `00`, folder `01`, rồi `02.01 Fixture device A login`.
    Lấy **data.accessToken của tài khoản fixture** từ response `02.01`.
    Không dùng refreshToken hoặc token ADMIN đang điều khiển.
@@ -39,10 +43,10 @@ chạy HTTP + Socket.IO client thật và dọn container do nó tạo. Có **53
 
 ```powershell
 $env:SAFEOPS_SOCKET_ACCESS_TOKEN = Read-Host 'Dan accessToken cua fixture tu 02.01'
-corepack.cmd pnpm --dir backend socket:watch --url http://127.0.0.1:<cong-tu-terminal-postman>
+pnpm --dir backend socket:watch --url http://127.0.0.1:<cong-backend-kiem-thu>
 ```
 
-Thay `<cong-tu-terminal-postman>` bằng cổng API được lệnh `postman:e2` in ra.
+Thay `<cong-backend-kiem-thu>` bằng cổng API đã cấu hình trong environment Postman.
 Khi thấy `CONNECTED <socket-id>`, handshake JWT đã thành công. Có thể mở thêm
 terminal để quan sát hai thiết bị với cùng accessToken.
 
@@ -60,7 +64,7 @@ DISCONNECTED io server disconnect
    Các request refresh cũ `02 Device A/B...` và `02.15` phải trả 401.
 6. `02.17` mở khóa; `02.18` vẫn 401 cho refresh cũ; `02.19` đăng nhập lại thành
    công. Đây là cùng luồng E1/E2, không có refresh bỏ qua tài khoản bị khóa.
-7. Chạy folder `03`/`04` để hoàn tất REST acceptance. Dừng môi trường bằng Ctrl+C.
+7. Chạy folder `03`/`04` để hoàn tất REST acceptance. Dừng API bằng Ctrl+C và tự dọn database kiểm thử.
    Xóa biến token ở từng terminal sau khi dùng:
 
 ```powershell
@@ -85,7 +89,7 @@ NEXT_PUBLIC_SOCKET_URL=http://localhost:3001
 Backend `CORS_ORIGIN` phải chứa origin frontend thực tế (ví dụ
 `http://localhost:3000`; `127.0.0.1` là origin khác). Biến `NEXT_PUBLIC_*` phải có
 trước lúc build Next.js; không đặt JWT secret hoặc refresh token vào các biến này.
-Với môi trường Postman tạm, dùng host/cổng được terminal in ra thay cho 3001.
+Với môi trường Postman kiểm thử, dùng host/cổng đã cấu hình thay cho 3001.
 
 Root layout đã có QueryProvider → AuthProvider → SocketProvider. Sau đăng nhập
 thật E1, `createSafeOpsSocket(accessToken)` gửi token trong `auth`, không tự chọn

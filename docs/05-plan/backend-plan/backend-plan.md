@@ -12,20 +12,24 @@
 
 ## Progress Tracker (Tổng quan Tiến độ Backend)
 
-| Epic   | Tên Epic                       | Stories                                                        | Trạng thái    | Ghi chú                                                                                                                              |
-| ------ | ------------------------------ | -------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **E0** | Nền móng & Core Foundation     | S0.1 `[x]` · S0.2 `[x]` · S0.3 `[x]`                           | `DONE`        | Đã kiểm tra migration, rollback, seed lặp và bộ kiểm thử core                                                                        |
-| **E1** | Auth & RBAC Guards             | S1.1 `[x]` · S1.2 `[x]` · S1.3 `[x]` · S1.4 `[x]`              | `DONE`        | 03/12/2026: lint/build, 26 unit tests, 20 HTTP/PostgreSQL E2E tests, Docker dev/prod và Linux bcrypt runtime pass                    |
-| **E2** | Admin: Users & Incident Types  | S2.1 `[x]` · S2.2 `[x]` · S2.3 `[x]`                           | `DONE`        | 04/12/2026: rà soát S2.2–S2.3; lint/build, 26 unit tests và 53 HTTP/PostgreSQL/Socket.IO tests PASS; API đã bàn giao FE |
-| **E3** | Uploads & Alerts               | S3.1 `[ ]` · S3.2 `[ ]` · S3.3 `[ ]` · S3.4 `[ ]` · S3.5 `[ ]` | `TODO`        | Chờ E1, E2                                                                                                                           |
-| **E4** | Incidents & Incident Logs      | S4.1 `[ ]` · S4.2 `[ ]` · S4.3 `[ ]` · S4.4 `[ ]` · S4.5 `[ ]` | `TODO`        | Chờ E3                                                                                                                               |
-| **E5** | Units & Gợi ý Điều phối        | S5.1 `[ ]` · S5.2 `[ ]` · S5.3 `[ ]`                           | `TODO`        | Chờ E2                                                                                                                               |
-| **E6** | Dispatch Engine & Transactions | S6.1 `[ ]` · S6.2 `[ ]` · S6.3 `[ ]` · S6.4 `[ ]`              | `TODO`        | Chờ E4, E5                                                                                                                           |
-| **E7** | Realtime Socket.IO & Listeners | S7.1 `[x]` · S7.2 `[ ]`                                        | `IN PROGRESS` | S7.1 triển khai sớm theo yêu cầu nghiệm thu E2: JWT/rooms/expiry/disconnect đã test socket thật; S7.2 chờ nghiệp vụ E3–E6            |
-| **E8** | Notifications & SLA Cron       | S8.1 `[ ]` · S8.2 `[ ]` · S8.3 `[ ]`                           | `TODO`        | Chờ E7                                                                                                                               |
-| **E9** | Statistics, Simulator & E2E    | S9.1 `[ ]` · S9.2 `[ ]` · S9.3 `[ ]`                           | `TODO`        | Chờ E6, E8                                                                                                                           |
+| Epic   | Tên Epic                       | Stories                                                        | Trạng thái    | Ghi chú                                                                                                                   |
+| ------ | ------------------------------ | -------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **E0** | Nền móng & Core Foundation     | S0.1 `[x]` · S0.2 `[x]` · S0.3 `[x]`                           | `DONE`        | Đã kiểm tra migration, rollback, seed lặp và bộ kiểm thử core                                                             |
+| **E1** | Auth & RBAC Guards             | S1.1 `[x]` · S1.2 `[x]` · S1.3 `[x]` · S1.4 `[x]`              | `DONE`        | 03/12/2026: lint/build, 26 unit tests, 20 HTTP/PostgreSQL E2E tests, Docker dev/prod và Linux bcrypt runtime pass         |
+| **E2** | Admin: Users & Incident Types  | S2.1 `[x]` · S2.2 `[x]` · S2.3 `[x]`                           | `DONE`        | 04/12/2026: rà soát S2.2–S2.3; 53 E2E PASS. 09/12/2026: gỡ runner test theo yêu cầu; lint/build và 26 unit tests PASS     |
+| **E3** | Uploads & Alerts               | S3.1 `[ ]` · S3.2 `[ ]` · S3.3 `[ ]` · S3.4 `[ ]` · S3.5 `[ ]` | `TODO`        | Chờ E1, E2                                                                                                                |
+| **E4** | Incidents & Incident Logs      | S4.1 `[ ]` · S4.2 `[ ]` · S4.3 `[ ]` · S4.4 `[ ]` · S4.5 `[ ]` | `TODO`        | Chờ E3                                                                                                                    |
+| **E5** | Units & Gợi ý Điều phối        | S5.1 `[ ]` · S5.2 `[ ]` · S5.3 `[ ]`                           | `TODO`        | Chờ E2                                                                                                                    |
+| **E6** | Dispatch Engine & Transactions | S6.1 `[ ]` · S6.2 `[ ]` · S6.3 `[ ]` · S6.4 `[ ]`              | `TODO`        | Chờ E4, E5                                                                                                                |
+| **E7** | Realtime Socket.IO & Listeners | S7.1 `[x]` · S7.2 `[ ]`                                        | `IN PROGRESS` | S7.1 triển khai sớm theo yêu cầu nghiệm thu E2: JWT/rooms/expiry/disconnect đã test socket thật; S7.2 chờ nghiệp vụ E3–E6 |
+| **E8** | Notifications & SLA Cron       | S8.1 `[ ]` · S8.2 `[ ]` · S8.3 `[ ]`                           | `TODO`        | Chờ E7                                                                                                                    |
+| **E9** | Statistics, Simulator & E2E    | S9.1 `[ ]` · S9.2 `[ ]` · S9.3 `[ ]`                           | `TODO`        | Chờ E6, E8                                                                                                                |
 
 ---
+
+### Bảo trì công cụ kiểm thử — 09/12/2026
+
+- [x] Xóa `test-e1-isolated.cjs` và `e2-postman.mjs` trong `backend/scripts/`, gỡ các lệnh gọi runner và cập nhật hướng dẫn E2E/Postman; giữ `watch-socket.mjs` và các bộ test trong `src/`, `test/`. Backend `pnpm lint`, `pnpm test` (**7 suites / 26 tests**) và `pnpm build` PASS.
 
 ## E0 — Nền móng, Hạ tầng & Core Foundation
 
@@ -90,7 +94,7 @@
 - [x] `GET /api/v1/auth/me`: Trả hồ sơ user hiện tại dạng allowlist (unitId null hoặc UUID), không trả passwordHash.
 - [x] Unit tests cho `AuthService` và `RolesGuard`; E2E kiểm chứng 5 role, validation, scope logout, replay/race, rollback thật, token lỗi và Health/Swagger/429.
 
-**Bàn giao E1:** `backend/README.md` và API contract §4.1 ghi rõ payload/giới hạn. `pnpm test:e2e` tự tạo PostgreSQL 16 riêng, apply migration thật, mở HTTP ngẫu nhiên, rồi dọn container test. Không đổi schema E0 hoặc frontend. Access JWT còn hiệu lực đến exp sau logout; email index E0 vẫn case-sensitive nên mọi writer phải chuẩn hóa qua UsersService. Ghép register/proxy lỗi là FE; Socket.IO Gateway là E7. Không đánh hoàn thành S1.5 frontend.
+**Bàn giao E1:** `backend/README.md` và API contract §4.1 ghi rõ payload/giới hạn. Runner nghiệm thu trước đây tự tạo PostgreSQL 16 riêng, apply migration thật, mở HTTP ngẫu nhiên, rồi dọn container test. Từ 09/12/2026, các runner kiểm thử trong `backend/scripts/` đã được gỡ; xem README backend để chạy bộ Jest với database kiểm thử tự chuẩn bị. Các kết quả nghiệm thu bên dưới là lịch sử trước khi gỡ runner. Không đổi schema E0 hoặc frontend. Access JWT còn hiệu lực đến exp sau logout; email index E0 vẫn case-sensitive nên mọi writer phải chuẩn hóa qua UsersService. Ghép register/proxy lỗi là FE; Socket.IO Gateway là E7. Không đánh hoàn thành S1.5 frontend.
 
 ---
 
