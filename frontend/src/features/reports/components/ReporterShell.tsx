@@ -1,27 +1,27 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   CircleHelp,
   FilePlus2,
   House,
   Map,
   Phone,
-  Search,
   Shield,
   Siren,
   UserRound,
   Bell,
   X,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Header } from '@/components/layout/Header';
 import { Sidebar, type SidebarItem } from '@/components/layout/Sidebar';
 import { ConnectionBanner } from '@/components/common/ConnectionBanner';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -29,10 +29,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { ConnectionStatus } from '@/types/ui';
-import { reporterReports } from '../fixtures';
 import { useAuth } from '@/hooks/useAuth';
+import { ReporterAccountMenu } from './ReporterAccountMenu';
 
 const navigation: readonly SidebarItem[] = [
   {
@@ -40,7 +40,7 @@ const navigation: readonly SidebarItem[] = [
     label: 'Trang chủ',
     href: '/',
     icon: <House size={17} />,
-    badge: String(reporterReports.length),
+    badgeDot: true,
   },
   { id: 'new', label: 'Báo cáo sự cố mới', href: '/new', icon: <FilePlus2 size={17} /> },
   {
@@ -50,20 +50,35 @@ const navigation: readonly SidebarItem[] = [
     icon: <Bell size={17} />,
     badge: '3',
   },
-  { id: 'map', label: 'Bản đồ khu vực', href: '/new#location', icon: <Map size={17} /> },
+  { id: 'map', label: 'Bản đồ khu vực', href: '/area-map', icon: <Map size={17} /> },
   { id: 'profile', label: 'Cá nhân & tài khoản', href: '/profile', icon: <UserRound size={17} /> },
 ];
 
 export function ReporterShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { user } = useAuth();
   const compact = pathname !== '/';
   const [mobileNav, setMobileNav] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const desktop = useMediaQuery('(min-width: 1024px)');
+  const wide = useMediaQuery('(min-width: 1280px)');
+  const [collapsedChoice, setCollapsedChoice] = useState<boolean | null>(null);
+  const collapsed = collapsedChoice ?? !wide;
   const connection: ConnectionStatus = 'reconnecting';
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [topic, setTopic] = useState<'help' | 'hotline' | 'profile' | 'notifications' | null>(null);
-  useKeyboardShortcut('Escape', () => setMobileNav(false));
+  const showTopic = (next: typeof topic) => {
+    setMobileNav(false);
+    setTopic(next);
+  };
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)');
+    const closeDrawerOnDesktop = () => {
+      if (media.matches) setMobileNav(false);
+    };
+    media.addEventListener('change', closeDrawerOnDesktop);
+    return () => media.removeEventListener('change', closeDrawerOnDesktop);
+  }, []);
   const brand = (
     <Link className="reporter-brand" href="/">
       <span>
@@ -83,7 +98,7 @@ export function ReporterShell({ children }: { children: ReactNode }) {
     },
     hotline: {
       title: 'Liên hệ Ban Quản lý',
-      description: 'Thông tin trực ban của đơn vị chưa được cấu hình.',
+      description: 'Danh bạ trực ban và các bộ phận hỗ trợ.',
       content:
         'Sử dụng kênh liên hệ do Ban Quản lý cung cấp tại nơi bạn đang ở. Nút SOS trên giao diện mở form phản ánh, chưa phát cảnh báo khẩn cấp.',
     },
@@ -100,52 +115,107 @@ export function ReporterShell({ children }: { children: ReactNode }) {
         'Báo cáo RPT-20261109-001 cần bổ sung ảnh; tổ An ninh đã được điều phối; báo cáo tủ công tơ đã hoàn tất xử lý.',
     },
   };
+  const sidebar = (drawer = false) => (
+    <Sidebar
+      className={drawer ? 'reporter-sidebar reporter-drawer-sidebar' : 'reporter-sidebar'}
+      variant="dashboard"
+      collapsed={!drawer && collapsed}
+      items={navigation}
+      activeId={
+        pathname === '/new'
+          ? 'new'
+          : pathname === '/profile'
+            ? 'profile'
+            : pathname === '/area-map'
+              ? 'map'
+              : 'home'
+      }
+      onNavigate={(id) => {
+        setMobileNav(false);
+        if (id === 'notifications') {
+          setTopic(id);
+          return false;
+        }
+      }}
+      header={
+        <div className="reporter-sidebar-brand">
+          {brand}
+          {!drawer && (
+            <button
+              type="button"
+              className="reporter-sidebar-toggle"
+              aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
+              aria-expanded={!collapsed}
+              onClick={() => setCollapsedChoice(!collapsed)}
+            >
+              {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            </button>
+          )}
+        </div>
+      }
+      footer={
+        <div className="reporter-sidebar-bottom">
+          <button
+            type="button"
+            className="reporter-hotline-icon"
+            aria-label="Thông tin trực ban Ban Quản lý"
+            title="Trực ban Ban Quản lý"
+            onClick={() => showTopic('hotline')}
+          >
+            <Phone size={20} />
+          </button>
+          <div className="reporter-hotline-card">
+            <strong>
+              <Phone size={15} />
+              Trực ban Ban Quản lý
+            </strong>
+            <a className="reporter-hotline-number" href="tel:1900113114">
+              1900 113 114
+            </a>
+            <p>Số mẫu theo thiết kế · Chưa xác nhận số trực ban.</p>
+            <Button onClick={() => showTopic('hotline')}>Thông tin liên hệ</Button>
+          </div>
+          <button
+            type="button"
+            className="reporter-sidebar-help"
+            aria-label="Trợ giúp & hướng dẫn"
+            title="Trợ giúp & hướng dẫn"
+            onClick={() => showTopic('help')}
+          >
+            <CircleHelp size={15} />
+            <span>Trợ giúp & hướng dẫn</span>
+          </button>
+          <small>SafeOps v0.1.0 · Dữ liệu minh họa</small>
+        </div>
+      }
+    />
+  );
   return (
-    <div className="reporter-shell" data-compact={compact} data-nav-open={mobileNav}>
+    <div
+      className="reporter-shell"
+      data-compact={compact}
+      data-nav-open={mobileNav}
+      data-sidebar-collapsed={collapsed}
+    >
       <a href="#reporter-content" className="reporter-skip">
         Đến nội dung chính
       </a>
-      {(!compact || mobileNav) && (
-        <>
-          <button
-            type="button"
-            className="reporter-nav-backdrop"
-            aria-label="Đóng điều hướng"
-            onClick={() => setMobileNav(false)}
-          />
-          <Sidebar
-            className="reporter-sidebar"
-            variant="dashboard"
-            items={navigation}
-            activeId={pathname === '/new' ? 'new' : 'home'}
-            onNavigate={(id) => {
-              setMobileNav(false);
-              if (id === 'notifications') {
-                setTopic(id);
-                return false;
-              }
-            }}
-            header={<div className="reporter-sidebar-brand">{brand}</div>}
-            footer={
-              <div className="reporter-sidebar-bottom">
-                <div className="reporter-hotline-card">
-                  <strong>
-                    <Phone size={15} />
-                    Trực ban Ban Quản lý
-                  </strong>
-                  <p>Liên hệ bộ phận phụ trách khi bạn cần được hỗ trợ.</p>
-                  <Button onClick={() => setTopic('hotline')}>Thông tin liên hệ</Button>
-                </div>
-                <button type="button" onClick={() => setTopic('help')}>
-                  <CircleHelp size={15} />
-                  Trợ giúp & hướng dẫn
-                </button>
-                <small>SafeOps v0.1.0 · Dữ liệu minh họa</small>
-              </div>
-            }
-          />
-        </>
-      )}
+      <div className="reporter-desktop-sidebar">{sidebar()}</div>
+      <Dialog open={mobileNav && !desktop} onOpenChange={setMobileNav}>
+        <DialogContent
+          className="reporter-shell reporter-drawer"
+          placement="left"
+          closeButtonLabel="Đóng điều hướng"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (!topic) menuButtonRef.current?.focus();
+          }}
+        >
+          <DialogTitle className="sr-only">Điều hướng cư dân</DialogTitle>
+          <DialogDescription className="sr-only">Chọn chức năng của SafeOps.</DialogDescription>
+          {sidebar(true)}
+        </DialogContent>
+      </Dialog>
       <div className="reporter-viewport">
         <Header
           className="reporter-header"
@@ -164,21 +234,11 @@ export function ReporterShell({ children }: { children: ReactNode }) {
               </div>
             )
           }
-          onMenuClick={() => setMobileNav((current) => !current)}
+          onMenuClick={() => setMobileNav(true)}
+          menuButtonRef={menuButtonRef}
+          menuExpanded={mobileNav && !desktop}
           onNotificationsClick={() => setTopic('notifications')}
-          onUserClick={() => router.push('/profile')}
-          search={
-            !compact && (
-              <form className="reporter-global-search" action="/">
-                <Search size={14} />
-                <Input
-                  name="q"
-                  aria-label="Tìm nhanh báo cáo"
-                  placeholder="Tìm sự cố, mã số, vị trí..."
-                />
-              </form>
-            )
-          }
+          userMenu={<ReporterAccountMenu onHelp={() => setTopic('help')} />}
           actions={
             compact && (
               <Link className="reporter-sos-link" href="/new?urgency=CRITICAL">
@@ -236,7 +296,50 @@ export function ReporterShell({ children }: { children: ReactNode }) {
             <DialogTitle>{topic && info[topic].title}</DialogTitle>
             <DialogDescription>{topic && info[topic].description}</DialogDescription>
           </DialogHeader>
-          <p className="text-sm leading-6 text-muted-foreground">{topic && info[topic].content}</p>
+          {topic === 'hotline' ? (
+            <div className="reporter-contact-directory">
+              <div>
+                <strong>Trực ban Ban Quản lý</strong>
+                <a href="tel:1900113114">1900 113 114</a>
+                <small>Số mẫu do thiết kế cung cấp, chưa xác nhận số trực ban của đơn vị.</small>
+              </div>
+              {[
+                'PCCC cơ sở',
+                'Bảo vệ tòa Landmark A1',
+                'Bảo vệ tòa Riverside B2',
+                'Công an khu vực',
+              ].map((name) => (
+                <div key={name}>
+                  <strong>{name}</strong>
+                  <span>Chưa cấu hình số liên hệ</span>
+                </div>
+              ))}
+            </div>
+          ) : topic === 'help' ? (
+            <div className="space-y-3 text-sm leading-6 text-muted-foreground">
+              <p>
+                <strong className="text-foreground">Mức độ ưu tiên:</strong> Khẩn cấp khi có nguy cơ
+                trực tiếp tới tính mạng; cao khi cần can thiệp sớm; trung bình hoặc thấp với tình
+                huống ít cấp bách hơn. Trung tâm SOC sẽ thẩm định và phân loại.
+              </p>
+              <p>
+                <strong className="text-foreground">Quy trình:</strong> Gửi phản ánh → Tiếp nhận,
+                xác minh → Điều phối lực lượng → Xử lý → Thông báo kết quả. Thời gian phản hồi phụ
+                thuộc mức ưu tiên và quy định của đơn vị; chưa có thời gian cam kết được công bố tại
+                đây.
+              </p>
+              <p>
+                <strong className="text-foreground">Ảnh minh chứng:</strong> Chụp toàn cảnh để nhận
+                biết vị trí, thêm ảnh chi tiết, giữ máy ổn định và đủ sáng. Giữ khoảng cách an toàn,
+                tránh tiếp cận đám cháy hoặc thiết bị điện hỏng để chụp ảnh.
+              </p>
+              <p className="text-xs">Báo cáo hiện là bản xem thử, chưa được gửi đến SOC.</p>
+            </div>
+          ) : (
+            <p className="text-sm leading-6 text-muted-foreground">
+              {topic && info[topic].content}
+            </p>
+          )}
           {topic === 'profile' && (
             <Link href="/login" className="text-sm text-primary underline">
               Về trang đăng nhập

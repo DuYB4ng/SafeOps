@@ -36,6 +36,7 @@ const ROUTE_RULES: readonly RoutePermissionRule[] = [
   { prefix: '/reports', roles: ['REPORTER'] },
   { prefix: '/new', roles: ['REPORTER'] },
   { prefix: '/profile', roles: ['REPORTER'] },
+  { prefix: '/area-map', roles: ['REPORTER'] },
   { prefix: '/notifications', roles: ['REPORTER', 'OPERATOR', 'RESPONDER', 'COMMANDER', 'ADMIN'] },
 ];
 
@@ -117,6 +118,7 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   { id: 'units', label: 'Lực lượng', href: '/units', roles: ['OPERATOR', 'COMMANDER', 'ADMIN'] },
   { id: 'my-tasks', label: 'Nhiệm vụ của tôi', href: '/my-tasks', roles: ['RESPONDER'] },
   { id: 'reports', label: 'Báo cáo của tôi', href: '/', roles: ['REPORTER'] },
+  { id: 'area-map', label: 'Bản đồ khu vực', href: '/area-map', roles: ['REPORTER'] },
   {
     id: 'statistics',
     label: 'Thống kê & SLA',
@@ -150,6 +152,7 @@ const IMPLEMENTED_ROUTE_PREFIXES: readonly string[] = [
   '/my-tasks',
   '/new',
   '/profile',
+  '/area-map',
   '/forbidden',
 ];
 

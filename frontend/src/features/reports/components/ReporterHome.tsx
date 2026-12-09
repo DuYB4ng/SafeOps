@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -10,7 +11,8 @@ import {
   ChevronRight,
   Clock3,
   ClipboardList,
-  FilePlus2,
+  LayoutGrid,
+  List,
   Flame,
   MapPin,
   RefreshCcw,
@@ -36,6 +38,7 @@ import { ReportIllustration } from './ReportIllustration';
 
 export function ReporterHome({ initialSearch = '' }: { initialSearch?: string }) {
   const filters = useReportFilters(initialSearch);
+  const [view, setView] = useState<'grid' | 'list'>('grid');
   const resolvedCount = reporterReports.filter((item) =>
     ['RESOLVED', 'CLOSED'].includes(item.status),
   ).length;
@@ -196,13 +199,19 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
           <h2 id="my-reports-title">
             Báo cáo của tôi <span>{filters.total}</span>
           </h2>
-          <Link className="reporter-new-link" href="/new">
-            <FilePlus2 size={14} />
-            Gửi phản ánh mới
-          </Link>
+          <div className="reporter-view-toggle" role="group" aria-label="Chế độ xem báo cáo">
+            <Button variant="ghost" aria-pressed={view === 'grid'} onClick={() => setView('grid')}>
+              <LayoutGrid size={15} />
+              Dạng lưới
+            </Button>
+            <Button variant="ghost" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+              <List size={15} />
+              Dạng danh sách
+            </Button>
+          </div>
         </div>
         {filters.reports.length ? (
-          <div className="reporter-card-grid">
+          <div className="reporter-card-grid" data-view={view}>
             {filters.reports.map((report) => {
               const visualStatus = reportStatusPresentation[report.status];
               return (
@@ -273,6 +282,33 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
                         </p>
                       </>
                     )}
+                  </div>
+                  <div className="reporter-card-progress">
+                    <div>
+                      <Clock3 size={13} />
+                      <strong>
+                        {report.status === 'CANCELLED'
+                          ? 'Đã hủy'
+                          : [
+                              'Chờ tiếp nhận',
+                              'Đã xác minh',
+                              'Đã điều phối',
+                              'Đang tại hiện trường',
+                              'Hoàn tất xử lý',
+                            ][report.progress]}
+                      </strong>
+                      <span>{report.progress}/4 bước</span>
+                    </div>
+                    <p>
+                      {report.update?.message ??
+                        (report.unit
+                          ? `${report.unit} · ${visualStatus.label}`
+                          : visualStatus.label)}
+                    </p>
+                    <small>
+                      {report.update ? 'Cập nhật' : 'Tiếp nhận'} ·{' '}
+                      {formatReportTime(report.update?.at ?? report.receivedAt)} · Dữ liệu mẫu
+                    </small>
                   </div>
                   <div className="reporter-card-meta">
                     <span>

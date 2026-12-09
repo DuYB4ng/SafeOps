@@ -60,8 +60,9 @@ test('profile is reachable from the header and explains unavailable password upd
   page,
 }) => {
   await page.goto('/');
-  await page.locator('.reporter-header .header-action').last().click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await page.getByRole('button', { name: 'Mở menu tài khoản' }).click();
+  await page.getByRole('menuitem', { name: 'Hồ sơ cá nhân', exact: true }).click();
+  await expect(page).toHaveURL(/\/profile#personal-info$/);
   await page.getByRole('button', { name: /Đổi mật khẩu Bảo vệ/ }).click();
   await expect(page.getByRole('dialog')).toContainText('chưa được kết nối');
   await page.getByRole('button', { name: 'Đã hiểu', exact: true }).click();
@@ -120,10 +121,17 @@ test('anonymous users are redirected and missing phone does not use a fake numbe
   await expect(page.locator('.profile-identity')).toHaveCount(0);
 });
 
-test('profile logout uses the real auth flow and removes personal data', async ({ page }) => {
+test('profile has no logout action; account dropdown asks for confirmation before logout', async ({
+  page,
+}) => {
   await page.goto('/profile');
   await expect(page.getByLabel('Họ và tên')).toHaveValue(user.fullName);
-  await page.getByRole('button', { name: 'Đăng xuất Kết thúc phiên trên thiết bị này' }).click();
+  await expect(
+    page.locator('.reporter-profile').getByRole('button', { name: /Đăng xuất/ }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mở menu tài khoản' }).click();
+  await page.getByRole('menuitem', { name: 'Đăng xuất', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Xác nhận đăng xuất' })).toBeVisible();
   await page.getByRole('button', { name: 'Xác nhận đăng xuất', exact: true }).click();
   await expect(page).toHaveURL(/\/login/);
   await expect(page.locator('.profile-identity')).toHaveCount(0);

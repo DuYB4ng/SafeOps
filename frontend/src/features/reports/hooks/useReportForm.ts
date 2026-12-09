@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import type { GeoPoint, ReportDraft, ReportFormErrors } from '@/types/reports';
 import { readReportDraft, saveReportDraft } from '@/services/report-draft.service';
 import { locateReporter } from '@/services/geolocation.service';
-import { campusBuildings } from '../fixtures';
+import { UTH_MAIN_CAMPUS } from '@/lib/locations';
 import { validateReportDraft } from '../validation';
 
 export function useReportForm(initialUrgency?: string) {
@@ -14,15 +14,17 @@ export function useReportForm(initialUrgency?: string) {
     description: '',
     category: '',
     priority: initialUrgency === 'CRITICAL' ? 'CRITICAL' : 'LOW',
-    building: 'landmark',
+    building: UTH_MAIN_CAMPUS.id,
     location: '',
-    latitude: 10.7625,
-    longitude: 106.66,
+    latitude: UTH_MAIN_CAMPUS.latitude,
+    longitude: UTH_MAIN_CAMPUS.longitude,
   });
   const [errors, setErrors] = useState<ReportFormErrors>({});
   const [reviewOpen, setReviewOpen] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [gpsMessage, setGpsMessage] = useState('Vị trí trên sơ đồ đang là vị trí mẫu.');
+  const [gpsMessage, setGpsMessage] = useState(
+    'Vị trí mặc định: UTH — số 2 Võ Oanh. Bấm bản đồ hoặc kéo ghim để chọn đúng nơi xảy ra sự cố.',
+  );
   const [gpsState, setGpsState] = useState<'idle' | 'locating' | 'success' | 'error'>('idle');
   const [result, setResult] = useState('');
 
@@ -32,15 +34,18 @@ export function useReportForm(initialUrgency?: string) {
     setResult('');
   }
   function selectBuilding(id: string, point?: GeoPoint) {
-    const building = campusBuildings.find((item) => item.id === id);
-    if (!building) return;
+    if (!['uth', 'custom'].includes(id)) return;
     setValues((current) => ({
       ...current,
       building: id,
-      latitude: point?.latitude ?? building.latitude,
-      longitude: point?.longitude ?? building.longitude,
+      latitude: point?.latitude ?? (id === 'uth' ? UTH_MAIN_CAMPUS.latitude : current.latitude),
+      longitude: point?.longitude ?? (id === 'uth' ? UTH_MAIN_CAMPUS.longitude : current.longitude),
     }));
-    setGpsMessage('Đã chọn vị trí mẫu trên sơ đồ khuôn viên.');
+    setGpsMessage(
+      id === 'uth'
+        ? 'Đã chọn cơ sở chính UTH — số 2 Võ Oanh.'
+        : 'Đã chọn vị trí trên bản đồ. Hãy bổ sung địa chỉ hoặc vị trí chi tiết.',
+    );
     setGpsState('idle');
     setResult('');
   }
@@ -50,8 +55,8 @@ export function useReportForm(initialUrgency?: string) {
     setGpsMessage('Đang yêu cầu vị trí từ trình duyệt...');
     try {
       const point = await locateReporter();
-      setValues((current) => ({ ...current, ...point }));
-      setGpsMessage('Đã lấy tọa độ GPS của thiết bị. Sơ đồ nền vẫn là minh họa.');
+      setValues((current) => ({ ...current, ...point, building: 'custom' }));
+      setGpsMessage('Đã lấy tọa độ GPS của thiết bị và cập nhật ghim trên bản đồ.');
       setGpsState('success');
     } catch (cause) {
       setGpsMessage(cause instanceof Error ? cause.message : 'Chưa lấy được vị trí.');

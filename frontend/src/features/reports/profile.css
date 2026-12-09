@@ -443,10 +443,6 @@
   margin-top: 4px;
   line-height: 17px;
 }
-.profile-logout > svg:first-child,
-.profile-logout strong {
-  color: var(--destructive);
-}
 .profile-community-note {
   padding: 26px;
   border: 1px solid var(--assigned-bg);
