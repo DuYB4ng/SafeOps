@@ -67,7 +67,7 @@ describe('E1 Auth HTTP + PostgreSQL', () => {
 
   beforeAll(async () => {
     if (process.env.SAFEOPS_E1_TEST_ISOLATED !== '1') {
-      throw new Error('Use pnpm test:e1:isolated (never run auth tests against the dev database)');
+      throw new Error('Configure a dedicated E2E database first; see backend/README.md');
     }
     const module = await Test.createTestingModule({
       imports: [AppModule],

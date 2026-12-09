@@ -6,33 +6,25 @@ Collection không thay guard, không tạo endpoint test và không giả lập 
 
 ## 1. Khởi chạy môi trường riêng
 
-Cần Docker đang chạy và dependencies đã cài theo README của dự án. Từ thư mục
-`SafeOps`, chạy trong terminal:
+Chuẩn bị backend dùng PostgreSQL 16 riêng cho kiểm thử theo
+[README backend](../README.md). Cấu hình kết nối và các biến môi trường bắt buộc,
+sau đó chạy từ `backend/`:
 
 ```powershell
-corepack pnpm --dir backend postman:e2
+pnpm migration:run
+pnpm seed
+pnpm start:dev
 ```
 
-Nếu PowerShell chặn script, dùng `corepack.cmd pnpm` thay cho `corepack pnpm`.
-Lệnh này tự thực hiện:
-
-1. Tạo PostgreSQL 16 **riêng**, tên `safeops-e2-postman-<id>`, dùng bộ nhớ tạm
-   và cổng ngẫu nhiên trên `127.0.0.1`.
-2. Apply migration và chạy **chính seed E0 hiện có**.
-3. Khởi động **AppModule/setupApp thật** trên một cổng loopback ngẫu nhiên,
-   với database và JWT secrets riêng trong bộ nhớ của tiến trình.
-4. In đường dẫn environment `postman/.local/E2-<id>.postman_environment.json`.
-
-Giữ terminal mở khi dùng Postman. `Ctrl+C` dừng API kiểm thử và dọn đúng container
-do lượt chạy tạo. Không đổi `.env`, không dùng cổng 3001/5432 đang chạy của nhóm,
-không chạy `docker compose down`, không reset volume dự án, không bật synchronize.
-File environment/report tạo ở `.local/` được bỏ qua bởi Git và Docker build.
+Nếu PowerShell chặn script, dùng `pnpm.cmd`. Giữ terminal mở khi dùng Postman.
+Runner tự dựng môi trường tạm đã được xóa; bạn tự quản lý database kiểm thử và
+dọn dữ liệu sau khi chạy. Không dùng database đang phát triển của nhóm.
 
 ## 2. Import và Run trong Postman
 
 1. Chọn **Import**, nhập `SafeOps-E2.postman_collection.json` trong thư mục này.
-2. Import **environment vừa được terminal in ra** và chọn environment đó.
-   Không dùng environment của lượt chạy trước vì cổng API thay đổi mỗi lần.
+2. Import `SafeOps-E2.local.postman_environment.json` và chọn environment đó.
+   Sửa `baseUrl` theo host/cổng backend kiểm thử và kiểm tra tài khoản seed.
 3. Mở collection **SafeOps - E2 Admin acceptance (E0 -> E1 -> E2)** → **Run**.
 4. Giữ đủ các folder `00` đến `04`, đúng thứ tự; chọn **1 iteration** rồi chạy.
    Không cần nhập token/UUID bằng tay: script tự lấy và lưu từ response thật.
@@ -43,11 +35,10 @@ Collection tạo email/code riêng cho mỗi iteration để chạy lại không
 Hai tài khoản fixture và loại sự cố fixture đều do lượt chạy tạo; folder `04`
 khóa các tài khoản này và giữ loại sự cố ở trạng thái không hoạt động. Không sửa
 role/status của tài khoản seed của nhóm; request tự khóa admin phải bị từ chối.
-Không xóa cứng bản ghi. Khi dừng môi trường riêng, toàn bộ dữ liệu tạm được bỏ.
+Không xóa cứng bản ghi. Dữ liệu kiểm thử vẫn tồn tại cho đến khi bạn dọn database riêng.
 
 `SafeOps-E2.local.postman_environment.json` là template cho backend local đã có
-seed E0. Cách khuyên dùng là environment riêng được lệnh `postman:e2` tạo ở trên;
-template không tự chứng minh server đang trỏ tới database nào. Các mật khẩu có
+seed E0; template không tự chứng minh server đang trỏ tới database nào. Các mật khẩu có
 trong template đều là mật khẩu demo từ seed hiện có, không phải thông tin thật.
 
 ## 3. Đối chiếu ba story
@@ -68,7 +59,7 @@ trong template đều là mật khẩu demo từ seed hiện có, không phải 
 
 **Kiểm thử socket bổ sung:** Gateway S7.1 đã được nối với E2. Xem
 [SOCKET.md](SOCKET.md) để dùng Postman đổi role/khóa user và quan sát socket thật
-bằng `socket:watch`, hoặc chạy `test:socket:isolated` tự động.
+bằng `socket:watch`, hoặc chạy bộ Jest E2E theo README backend.
 
 **Giới hạn xác nhận:** Collection Postman xác nhận hành vi HTTP/REST. Sự kiện
 `user.sessions-invalidated` là tín hiệu **nội bộ EventEmitter2 sau commit**, không
@@ -78,24 +69,11 @@ Gateway nhận tín hiệu và ngắt socket/handshake đã được kiểm tra 
 riêng, không tính thay bằng các assertion REST của collection. Việc đọc lại cùng ID sau vô hiệu hóa kiểm
 chứng không xóa qua HTTP; bộ E2E còn kiểm tra bản ghi thật trong PostgreSQL.
 
-## 4. Chạy tự động cùng collection
+## 4. Kiểm tra tự động
 
-```powershell
-corepack pnpm --dir backend postman:e2:verify
-```
-
-Lệnh dùng Newman 6.2.1 qua `pnpm dlx` để chạy **chính file collection được import
-vào Postman**, với môi trường tạm giống mục 1; không thêm Newman vào dependencies
-của ứng dụng. Có kết nối mạng ở lần tải runner đầu tiên. Assertion sai sẽ khiến
-lệnh thất bại; JSON report được lưu ở `postman/.local/` và đường dẫn in trong
-terminal. Report có thể chứa token demo của môi trường tạm nên không commit.
-Sau khi kết thúc, API và container tạm được dọn.
-
-Để kiểm tra transaction/sự kiện nội bộ cùng hồi quy E0/E1:
-
-```powershell
-corepack pnpm --dir backend test:e2:isolated
-```
+Dùng Collection Runner của Postman theo mục 2. Để kiểm tra transaction, sự kiện
+nội bộ, Socket.IO và hồi quy E0/E1, chạy bộ Jest với database kiểm thử riêng theo
+[README backend](../README.md#e2e-verification-with-a-dedicated-database).
 
 Nguồn tham chiếu: [backend plan](../../docs/05-plan/backend-plan/backend-plan.md),
 [implementation plan](../../docs/05-plan/implementation-plan.md),
