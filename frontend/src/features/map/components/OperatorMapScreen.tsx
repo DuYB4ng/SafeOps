@@ -3,28 +3,28 @@
 import { useCallback, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Activity,
-  BarChart3,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
   Clock3,
   Flame,
-  LayoutDashboard,
   ListFilter,
+  LogOut,
   Map,
   MapPin,
   Menu,
   Search,
-  Send,
   Shield,
   Siren,
   UsersRound,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Sidebar, type SidebarItem } from '@/components/layout/Sidebar';
+import { buildRoleSidebarItems } from '@/components/layout/AppShell';
+import { Sidebar } from '@/components/layout/Sidebar';
 import { ConnectionBadge } from '@/components/layout/ConnectionBadge';
 import { DispatchDialog, type DispatchSelection } from '@/components/common/DispatchDialog';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
@@ -48,7 +48,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useAuth } from '@/hooks/useAuth';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
+import { isImplementedRoute, ROLE_LABELS } from '@/lib/permissions';
 import { mapCategories, mapIncidents, mapUnits } from '../fixtures';
 import { mapStatusLabels, mapUnitLabels } from '../presentation';
 import { useOperatorMap } from '../hooks/useOperatorMap';
@@ -63,30 +65,11 @@ const LeafletCanvas = dynamic(() => import('./LeafletCanvas'), {
     </div>
   ),
 });
-const navItems: readonly SidebarItem[] = [
-  {
-    id: 'dashboard',
-    label: 'Tổng quan Dashboard',
-    href: '/dashboard',
-    icon: <LayoutDashboard size={16} />,
-  },
-  { id: 'map', label: 'Bản đồ trực tuyến', href: '/map', icon: <Map size={16} /> },
-  {
-    id: 'dispatch',
-    label: 'Điều phối lực lượng',
-    href: '/dashboard#incident-feed',
-    icon: <Send size={16} />,
-  },
-  { id: 'units', label: 'Đơn vị & đội phản ứng', href: '#units', icon: <UsersRound size={16} /> },
-  {
-    id: 'statistics',
-    label: 'Phân tích & báo cáo',
-    href: '/dashboard#statistics',
-    icon: <BarChart3 size={16} />,
-  },
-];
-
 export function OperatorMapScreen() {
+  const { user, logout } = useAuth();
+  const router = useRouter();
+  const role = user?.role ?? 'OPERATOR';
+  const navItems = buildRoleSidebarItems(role);
   const state = useOperatorMap();
   const [navOpen, setNavOpen] = useState(false);
   const [alarmOpen, setAlarmOpen] = useState(true);
@@ -152,6 +135,16 @@ export function OperatorMapScreen() {
             state.setMobileView('list');
             return false;
           }
+          const target = navItems.find((item) => item.id === id);
+          if (!target) return undefined;
+          if (!isImplementedRoute(target.href)) {
+            toast.info(`${target.label} · Chưa triển khai`, {
+              description: 'Màn hình này thuộc Epic tiếp theo trong lộ trình phát triển.',
+            });
+            return false;
+          }
+          router.push(target.href);
+          return false;
         }}
         header={
           <>
@@ -162,10 +155,10 @@ export function OperatorMapScreen() {
               </span>
             </Link>
             <div className="operator-map-operator">
-              <span>TB</span>
+              <span>{role.slice(0, 2)}</span>
               <div>
-                <strong>Trực ban SOC</strong>
-                <small>OPERATOR · Ca trực A</small>
+                <strong>{user?.fullName ?? 'Trực ban SOC'}</strong>
+                <small>{ROLE_LABELS[role]}</small>
               </div>
               <i />
             </div>
@@ -187,7 +180,16 @@ export function OperatorMapScreen() {
               <CircleHelp size={12} />
               Trợ giúp & phím tắt
             </button>
-            <small>SafeOps v0.1.0 · Dữ liệu mẫu</small>
+            <button
+              type="button"
+              onClick={() => {
+                void logout().catch(() => undefined);
+              }}
+            >
+              <LogOut size={12} />
+              Đăng xuất
+            </button>
+            <small>SafeOps v0.1.0 · {user?.email ?? 'Dữ liệu mẫu'}</small>
           </div>
         }
       />

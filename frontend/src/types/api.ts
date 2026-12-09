@@ -15,6 +15,11 @@ export type PaginationMeta = {
   totalPages: number;
 };
 
+export type PaginatedData<T> = {
+  data: T[];
+  meta: PaginationMeta;
+};
+
 export type PaginatedResponse<T> = ApiResponse<T[]> & {
   meta: PaginationMeta;
 };
