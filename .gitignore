@@ -16,5 +16,5 @@ test-results/
 !.env.example
 
 .husky/_/
-uploads/
+/uploads/
 .DS_Store

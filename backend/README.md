@@ -67,6 +67,21 @@ The seed inserts five incident types, five units and eleven accounts. Running it
 again preserves existing records. Demo seeding is disabled in production.
 Keep `synchronize` disabled and use a disposable database when testing rollback.
 
+## S3.1 Evidence uploads
+
+Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME`
+in the backend environment to enable evidence uploads. Use a private Cloudflare
+R2 bucket with a token scoped to read and write objects in that bucket. Disable
+public access on the bucket. Backend delivery does not use `R2_PUBLIC_URL`.
+Without R2 configuration, the uploads API returns 503 and the other modules
+can start.
+
+Send one JPEG, PNG, or WebP (up to 5 MiB) as the multipart field `file` to
+`POST /api/v1/uploads` with an access token. The response includes the upload
+ID and `filePath`. Fetch that path with the same account's access token to
+receive the image. The upload path is reserved for the uploader. The API
+for each consuming resource will enforce its own attachment permissions.
+
 ## E1 Auth & RBAC
 
 Run the E0 migrations before starting Auth (`pnpm migration:run`). No E1 schema
