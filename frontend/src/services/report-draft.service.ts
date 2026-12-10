@@ -6,6 +6,10 @@ export function saveReportDraft(draft: ReportDraft) {
   sessionStorage.setItem(draftKey, JSON.stringify(draft));
 }
 
+export function clearReportDraft() {
+  sessionStorage.removeItem(draftKey);
+}
+
 export function readReportDraft(): ReportDraft | null {
   const raw = sessionStorage.getItem(draftKey);
   if (!raw) return null;
@@ -18,10 +22,9 @@ export function readReportDraft(): ReportDraft | null {
     return null;
   if (
     !['landmark', 'riverside', 'parking'].includes(String(value.building)) ||
-    !['', 'FIRE', 'SECURITY', 'MEDICAL', 'INFRASTRUCTURE', 'OTHER'].includes(
-      String(value.category),
-    ) ||
-    !['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(String(value.priority))
+    typeof value.category !== 'string' ||
+    (value.priority !== null &&
+      !['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(String(value.priority)))
   )
     return null;
   if (

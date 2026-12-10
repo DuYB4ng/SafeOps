@@ -1,19 +1,39 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import type { GeoPoint, ReportDraft, ReportFormErrors } from '@/types/reports';
-import { readReportDraft, saveReportDraft } from '@/services/report-draft.service';
+import type { ImageAttachment } from '@/types/uploads';
+import { useAuth } from '@/hooks/useAuth';
+import { queryKeys } from '@/lib/query-keys';
+import { ApiError } from '@/services/api-client';
+import {
+  clearReportDraft,
+  readReportDraft,
+  saveReportDraft,
+} from '@/services/report-draft.service';
 import { locateReporter } from '@/services/geolocation.service';
+import { reportApi } from '../api';
 import { campusBuildings } from '../fixtures';
 import { validateReportDraft } from '../validation';
 
 export function useReportForm(initialUrgency?: string) {
+  const { user } = useAuth();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const uploaded = useRef(new Map<string, string>());
+  const types = useQuery({
+    queryKey: queryKeys.incidentTypes.list({ reporter: user?.id }),
+    queryFn: ({ signal }) => reportApi.types(signal),
+    enabled: Boolean(user),
+  });
   const [values, setValues] = useState<ReportDraft>({
     title: '',
     description: '',
     category: '',
-    priority: initialUrgency === 'CRITICAL' ? 'CRITICAL' : 'LOW',
+    priority: initialUrgency === 'CRITICAL' ? 'CRITICAL' : null,
     building: 'landmark',
     location: '',
     latitude: 10.7625,
@@ -25,6 +45,39 @@ export function useReportForm(initialUrgency?: string) {
   const [gpsMessage, setGpsMessage] = useState('Vị trí trên sơ đồ đang là vị trí mẫu.');
   const [gpsState, setGpsState] = useState<'idle' | 'locating' | 'success' | 'error'>('idle');
   const [result, setResult] = useState('');
+  const submission = useMutation({
+    mutationFn: async (images: readonly ImageAttachment[]) => {
+      const category = types.data?.find((type) => type.code === values.category);
+      if (values.category && !category) throw new Error('Vui lòng chọn lại loại sự cố.');
+      const ids: string[] = [];
+      for (const image of images) {
+        const id = uploaded.current.get(image.id) ?? (await reportApi.upload(image.file));
+        uploaded.current.set(image.id, id);
+        ids.push(id);
+      }
+      return reportApi.create(values, ids, category?.id);
+    },
+    onSuccess: (report) => {
+      setReviewOpen(false);
+      uploaded.current.clear();
+      try {
+        clearReportDraft();
+      } catch {
+        /* Storage can be disabled. */
+      }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.reports.all });
+      toast.success('Đã gửi báo cáo đến SOC.');
+      router.push(`/${report.id}`);
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.statusCode === 409) uploaded.current.clear();
+      setResult(
+        error instanceof ApiError && error.statusCode === 429
+          ? 'Bạn đã gửi quá nhiều báo cáo. Vui lòng thử lại sau.'
+          : error.message,
+      );
+    },
+  });
 
   function update<K extends keyof ReportDraft>(field: K, value: ReportDraft[K]) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -103,12 +156,6 @@ export function useReportForm(initialUrgency?: string) {
     }
     setReviewOpen(true);
   }
-  function confirmPreview() {
-    setReviewOpen(false);
-    setResult(
-      'Thông tin đã sẵn sàng. Báo cáo chưa được gửi đến SOC vì giao diện chưa kết nối API.',
-    );
-  }
   return {
     values,
     errors,
@@ -123,7 +170,8 @@ export function useReportForm(initialUrgency?: string) {
     handleSubmit,
     reviewOpen,
     setReviewOpen,
-    confirmPreview,
+    types,
+    submission,
     result,
   };
 }

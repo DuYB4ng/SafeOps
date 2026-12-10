@@ -31,7 +31,6 @@ import {
 } from '@/components/ui/dialog';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
 import type { ConnectionStatus } from '@/types/ui';
-import { reporterReports } from '../fixtures';
 import { useAuth } from '@/hooks/useAuth';
 
 const navigation: readonly SidebarItem[] = [
@@ -40,7 +39,6 @@ const navigation: readonly SidebarItem[] = [
     label: 'Trang chủ',
     href: '/',
     icon: <House size={17} />,
-    badge: String(reporterReports.length),
   },
   { id: 'new', label: 'Báo cáo sự cố mới', href: '/new', icon: <FilePlus2 size={17} /> },
   {
@@ -48,7 +46,6 @@ const navigation: readonly SidebarItem[] = [
     label: 'Thông báo',
     href: '#notifications',
     icon: <Bell size={17} />,
-    badge: '3',
   },
   { id: 'map', label: 'Bản đồ khu vực', href: '/new#location', icon: <Map size={17} /> },
   { id: 'profile', label: 'Cá nhân & tài khoản', href: '/profile', icon: <UserRound size={17} /> },
@@ -79,7 +76,7 @@ export function ReporterShell({ children }: { children: ReactNode }) {
       title: 'Hướng dẫn gửi phản ánh',
       description: 'Gửi thông tin rõ ràng để bộ phận phụ trách hỗ trợ nhanh hơn.',
       content:
-        'Nhập tiêu đề, mô tả, chọn vị trí và đính kèm ảnh nếu có. Theo dõi báo cáo tại mục Báo cáo của tôi. Giao diện hiện dùng dữ liệu minh họa, chưa gửi đến SOC.',
+        'Nhập tiêu đề, mô tả, chọn vị trí và đính kèm ảnh nếu có. Theo dõi báo cáo tại mục Báo cáo của tôi.',
     },
     hotline: {
       title: 'Liên hệ Ban Quản lý',
@@ -88,16 +85,14 @@ export function ReporterShell({ children }: { children: ReactNode }) {
         'Sử dụng kênh liên hệ do Ban Quản lý cung cấp tại nơi bạn đang ở. Nút SOS trên giao diện mở form phản ánh, chưa phát cảnh báo khẩn cấp.',
     },
     profile: {
-      title: 'Nguyễn Văn An',
+      title: user?.fullName ?? 'Người báo cáo',
       description: 'Người báo cáo · REPORTER',
-      content:
-        'Hồ sơ minh họa cho cư dân tòa Landmark. Phiên xác thực và thông tin tài khoản chưa được kết nối backend.',
+      content: 'Mở trang Cá nhân & tài khoản để xem thông tin phiên hiện tại.',
     },
     notifications: {
       title: 'Thông báo của tôi',
-      description: '3 thông báo mẫu gần đây',
-      content:
-        'Báo cáo RPT-20261109-001 cần bổ sung ảnh; tổ An ninh đã được điều phối; báo cáo tủ công tơ đã hoàn tất xử lý.',
+      description: 'Thông báo cá nhân',
+      content: 'Bạn có thể xem trạng thái mới nhất ở mục Báo cáo của tôi.',
     },
   };
   return (
@@ -140,7 +135,7 @@ export function ReporterShell({ children }: { children: ReactNode }) {
                   <CircleHelp size={15} />
                   Trợ giúp & hướng dẫn
                 </button>
-                <small>SafeOps v0.1.0 · Dữ liệu minh họa</small>
+                <small>SafeOps v0.1.0</small>
               </div>
             }
           />
@@ -219,7 +214,6 @@ export function ReporterShell({ children }: { children: ReactNode }) {
             <Shield size={12} />
             SafeOps · Cổng phản ánh cư dân
           </span>
-          <span>Dữ liệu minh họa · Chưa kết nối hệ thống</span>
           <button type="button" onClick={() => setTopic('help')}>
             Hướng dẫn sử dụng
           </button>
