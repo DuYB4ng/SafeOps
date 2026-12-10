@@ -201,9 +201,10 @@ Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng 
 
 ### 3.8 Đính kèm & Tải file (`/api/v1/uploads`)
 
-| Phương thức | Đường dẫn         | Vai trò       | Mô tả                                    |
-| ----------- | ----------------- | ------------- | ---------------------------------------- |
-| `POST`      | `/api/v1/uploads` | Authenticated | Tải lên 1 ảnh hiện trường (giới hạn 5MB) |
+| Phương thức | Đường dẫn             | Vai trò                   | Mô tả                                    |
+| ----------- | --------------------- | ------------------------- | ---------------------------------------- |
+| `POST`      | `/api/v1/uploads`     | Authenticated             | Tải lên 1 ảnh hiện trường (giới hạn 5MB) |
+| `GET`       | `/api/v1/uploads/:id` | Authenticated (người tải) | Đọc ảnh đã tải qua backend               |
 
 ---
 
@@ -657,21 +658,27 @@ Lấy danh sách lực lượng phù hợp (đúng loại, đang `AVAILABLE`, s�
 #### `POST /api/v1/uploads`
 
 - **Content-Type:** `multipart/form-data`
-- **Body:** `file`: binary file (ảnh JPEG/PNG/WebP, tối đa 5MB)
+- **Body:** Một trường nhị phân `file` chứa ảnh JPEG/PNG/WebP, tối đa 5 MiB (5.242.880 byte). Gửi nhiều ảnh bằng các request riêng. Báo cáo hoặc cập nhật nhận tối đa 5 ID ảnh.
 - **Response `201 Created`:**
 
 ```json
 {
   "statusCode": 201,
   "data": {
-    "id": "att_123456...",
-    "filePath": "/uploads/2026/11/uuid-name.jpg",
+    "id": "0193b515-7a00-7000-8000-000000000001",
+    "filePath": "/api/v1/uploads/0193b515-7a00-7000-8000-000000000001",
     "originalName": "hien_truong.jpg",
     "fileSize": 2048123,
     "mimeType": "image/jpeg"
   }
 }
 ```
+
+MIME khai báo phải khớp chữ ký của ảnh. Dữ liệu multipart không hợp lệ trả `400 VALIDATION_FAILED`. Khi R2 chưa cấu hình hoặc không phục vụ được yêu cầu, API trả `503 SERVICE_UNAVAILABLE`.
+
+#### `GET /api/v1/uploads/:id`
+
+Gửi Access Token qua `Authorization: Bearer ...`. Thành công trả `200` và nội dung ảnh với `Content-Type` tương ứng. Nếu ID không tồn tại trong phạm vi người tải, trả `404 NOT_FOUND`. `filePath` trỏ về API này. Backend đọc từ bucket R2 riêng tư và trả `Cache-Control: private, no-store`. Các Story gắn ảnh vào tài nguyên nghiệp vụ chịu trách nhiệm cấp quyền đọc cho người được phép xem tài nguyên.
 
 ---
 

@@ -120,39 +120,39 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 
 `PENDING`: chưa có bằng chứng API chạy thật; `PARTIAL`: chỉ một phần endpoint đã bàn giao; `AVAILABLE`: endpoint cụ thể đã merge và kiểm thử trên môi trường được ghi; `CHANGED`: cần consumer xác nhận lại contract. Đây là trạng thái bàn giao, không phải DONE của Story. FE đọc bảng này, không duy trì bản sao API status.
 
-| Story BE | API / capability (prefix `/api/v1`)                                                                 | Consumer                 | Handoff status | PR / môi trường / evidence                               |
-| -------- | --------------------------------------------------------------------------------------------------- | ------------------------ | -------------- | -------------------------------------------------------- |
-| S1.1     | POST /auth/register                                                                                 | FE1                      | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)            |
-| S1.2     | POST /auth/login                                                                                    | FE1                      | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)            |
-| S1.3     | POST /auth/refresh, /auth/logout                                                                    | FE1                      | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)            |
-| S1.4     | GET /auth/me; guards                                                                                | BE/FE liên quan          | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)            |
-| S2.1     | GET/POST /users; GET/PATCH /users/:id; GET /users/unit-options                                      | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin) |
-| S2.2     | PATCH /users/:id/role, /status                                                                      | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin) |
-| S2.3     | GET/POST /incident-types; PATCH/DELETE /incident-types/:id                                          | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin) |
-| S3.1     | POST /uploads; serving ảnh                                                                          | FE1                      | PENDING        | —                                                        |
-| S3.2     | POST /alerts                                                                                        | FE1                      | PENDING        | —                                                        |
-| S3.3     | POST /alerts/manual, /alerts/automated                                                              | FE1                      | PENDING        | —                                                        |
-| S3.4     | GET /alerts; /alerts/:id/check-duplicate                                                            | FE1                      | PENDING        | —                                                        |
-| S3.5     | POST /alerts/:id/confirm, /dismiss, /merge                                                          | FE1                      | PENDING        | —                                                        |
-| S4.1     | POST /incidents; /incidents/:id/confirm                                                             | FE1                      | PENDING        | —                                                        |
-| S4.2     | GET /incidents, /incidents/:id                                                                      | FE2 (list), FE1 (detail) | PENDING        | —                                                        |
-| S4.3     | PATCH /incidents/:id, /priority                                                                     | FE1                      | PENDING        | —                                                        |
-| S4.4     | POST /incidents/:id/close, /cancel, /reopen                                                         | FE1                      | PENDING        | —                                                        |
-| S4.5     | GET /incidents/:id/logs; audit writer                                                               | FE1                      | PENDING        | —                                                        |
-| S5.1     | GET/POST /units; PATCH /units/:id                                                                   | FE2 (đề xuất)            | PENDING        | —                                                        |
-| S5.2     | PATCH /units/:id/status, /location                                                                  | FE2 (đề xuất)            | PENDING        | —                                                        |
-| S5.3     | GET /units/suggestions                                                                              | FE1 (modal), FE2 (map)   | PENDING        | —                                                        |
-| S6.1     | POST /dispatches                                                                                    | FE1                      | PENDING        | —                                                        |
-| S6.2     | POST /dispatches/:id/cancel                                                                         | FE1                      | PENDING        | —                                                        |
-| S6.3     | GET /dispatches/my-tasks; POST /dispatches/:id/accept, /decline                                     | FE2                      | PENDING        | —                                                        |
-| S6.4     | POST /dispatches/:id/en-route, /on-scene, /done                                                     | FE2                      | PENDING        | —                                                        |
-| S7.1     | Socket handshake, rooms, expiry và ngắt phiên                                                       | BE/FE liên quan          | AVAILABLE      | `b0b5de1`, `a9fde83`; Socket.IO/PostgreSQL 16 (10 test)  |
-| S7.2     | 9 realtime events                                                                                   | BE/FE liên quan          | PENDING        | —                                                        |
-| S8.1     | Notification producer / notification.created                                                        | BE/FE liên quan          | PENDING        | —                                                        |
-| S8.2     | GET /notifications, /unread-count; PATCH /notifications/:id/read; POST /notifications/mark-all-read | FE2 (đề xuất)            | PENDING        | —                                                        |
-| S8.3     | SLA cron / sla.breached                                                                             | FE2 (đề xuất)            | PENDING        | —                                                        |
-| S9.1     | GET /statistics/overview, /sla-breached                                                             | FE2                      | PENDING        | —                                                        |
-| S9.2     | GET /statistics/incidents-by-type, /incidents-timeline, /response-times                             | FE2                      | PENDING        | —                                                        |
+| Story BE | API / capability (prefix `/api/v1`)                                                                 | Consumer                 | Handoff status | PR / môi trường / evidence                                                                             |
+| -------- | --------------------------------------------------------------------------------------------------- | ------------------------ | -------------- | ------------------------------------------------------------------------------------------------------ |
+| S1.1     | POST /auth/register                                                                                 | FE1                      | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)                                                          |
+| S1.2     | POST /auth/login                                                                                    | FE1                      | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)                                                          |
+| S1.3     | POST /auth/refresh, /auth/logout                                                                    | FE1                      | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)                                                          |
+| S1.4     | GET /auth/me; guards                                                                                | BE/FE liên quan          | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)                                                          |
+| S2.1     | GET/POST /users; GET/PATCH /users/:id; GET /users/unit-options                                      | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin)                                               |
+| S2.2     | PATCH /users/:id/role, /status                                                                      | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin)                                               |
+| S2.3     | GET/POST /incident-types; PATCH/DELETE /incident-types/:id                                          | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin)                                               |
+| S3.1     | POST /uploads. GET /uploads/:id trong phạm vi người tải                                             | FE1                      | PENDING        | Đã kiểm thử HTTP với R2 giả lập trên `feature/be-s3.1-uploads`. Còn kiểm thử bucket riêng tư và merge. |
+| S3.2     | POST /alerts                                                                                        | FE1                      | PENDING        | —                                                                                                      |
+| S3.3     | POST /alerts/manual, /alerts/automated                                                              | FE1                      | PENDING        | —                                                                                                      |
+| S3.4     | GET /alerts; /alerts/:id/check-duplicate                                                            | FE1                      | PENDING        | —                                                                                                      |
+| S3.5     | POST /alerts/:id/confirm, /dismiss, /merge                                                          | FE1                      | PENDING        | —                                                                                                      |
+| S4.1     | POST /incidents; /incidents/:id/confirm                                                             | FE1                      | PENDING        | —                                                                                                      |
+| S4.2     | GET /incidents, /incidents/:id                                                                      | FE2 (list), FE1 (detail) | PENDING        | —                                                                                                      |
+| S4.3     | PATCH /incidents/:id, /priority                                                                     | FE1                      | PENDING        | —                                                                                                      |
+| S4.4     | POST /incidents/:id/close, /cancel, /reopen                                                         | FE1                      | PENDING        | —                                                                                                      |
+| S4.5     | GET /incidents/:id/logs; audit writer                                                               | FE1                      | PENDING        | —                                                                                                      |
+| S5.1     | GET/POST /units; PATCH /units/:id                                                                   | FE2 (đề xuất)            | PENDING        | —                                                                                                      |
+| S5.2     | PATCH /units/:id/status, /location                                                                  | FE2 (đề xuất)            | PENDING        | —                                                                                                      |
+| S5.3     | GET /units/suggestions                                                                              | FE1 (modal), FE2 (map)   | PENDING        | —                                                                                                      |
+| S6.1     | POST /dispatches                                                                                    | FE1                      | PENDING        | —                                                                                                      |
+| S6.2     | POST /dispatches/:id/cancel                                                                         | FE1                      | PENDING        | —                                                                                                      |
+| S6.3     | GET /dispatches/my-tasks; POST /dispatches/:id/accept, /decline                                     | FE2                      | PENDING        | —                                                                                                      |
+| S6.4     | POST /dispatches/:id/en-route, /on-scene, /done                                                     | FE2                      | PENDING        | —                                                                                                      |
+| S7.1     | Socket handshake, rooms, expiry và ngắt phiên                                                       | BE/FE liên quan          | AVAILABLE      | `b0b5de1`, `a9fde83`; Socket.IO/PostgreSQL 16 (10 test)                                                |
+| S7.2     | 9 realtime events                                                                                   | BE/FE liên quan          | PENDING        | —                                                                                                      |
+| S8.1     | Notification producer / notification.created                                                        | BE/FE liên quan          | PENDING        | —                                                                                                      |
+| S8.2     | GET /notifications, /unread-count; PATCH /notifications/:id/read; POST /notifications/mark-all-read | FE2 (đề xuất)            | PENDING        | —                                                                                                      |
+| S8.3     | SLA cron / sla.breached                                                                             | FE2 (đề xuất)            | PENDING        | —                                                                                                      |
+| S9.1     | GET /statistics/overview, /sla-breached                                                             | FE2                      | PENDING        | —                                                                                                      |
+| S9.2     | GET /statistics/incidents-by-type, /incidents-timeline, /response-times                             | FE2                      | PENDING        | —                                                                                                      |
 
 Endpoint đọc `/reports/*` chưa được xác định rõ trong Master Plan; xác nhận API contract trước handoff, không tự tạo endpoint.
 
@@ -414,24 +414,24 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 ### S3.1 — Upload ảnh an toàn (`POST /api/v1/uploads`) (`P0`)
 
-**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s3.1-uploads`
+**Branch thực tế / PR / Evidence:** `feature/be-s3.1-uploads`. Ngày 10/12/2026, Node.js 24 và pnpm 10.34.9: lint, build và 31 test PASS, gồm 4 test HTTP upload/đọc ảnh với AWS SDK giả lập.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** R2 thật chưa kiểm thử. Cần khóa mới thay khóa đã lộ và xác nhận bucket đã tắt quyền đọc công khai. Chưa bàn giao API cho FE.
 
-- [ ] Validate tối đa 5 ảnh, mỗi file ≤ 5 MB (`5,242,880` bytes), whitelist `image/jpeg`, `image/png`, `image/webp`.
-- [ ] Kiểm tra magic bytes (không chỉ tin `mimetype`/đuôi file), đổi tên bằng UUIDv7, lưu vào `UPLOAD_DIR`.
-- [ ] Endpoint phục vụ ảnh an toàn, chống Path Traversal.
+- [x] Validate một ảnh mỗi request, tối đa 5 MiB và whitelist `image/jpeg`, `image/png`, `image/webp`. S3.2 kiểm tra tối đa 5 ID ảnh khi gắn vào báo cáo.
+- [x] Kiểm tra magic bytes, sinh khóa bằng UUIDv7 và ghi ảnh qua client R2.
+- [x] `GET /api/v1/uploads/:id` trả ảnh từ backend theo phạm vi người tải và chống path traversal.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [ ] Kiểm thử upload, đọc ảnh và nhánh lỗi với bucket R2 thật.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build` và kiểm thử HTTP phạm vi người tải với R2 giả lập.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S3.2 — Gửi báo cáo `REPORTER` (`POST /api/v1/alerts`) (`P0`)
