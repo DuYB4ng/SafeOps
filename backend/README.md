@@ -47,12 +47,10 @@ When PowerShell blocks pnpm.ps1, use `pnpm.cmd` or `corepack.cmd pnpm`.
 pnpm lint
 pnpm build
 pnpm test
-pnpm test:e2e
 ```
 
-E2E starts the actual application against a disposable PostgreSQL database
-configured by the runner; it does not query the development database in .env.
-It also simulates a query failure to verify the 503 error contract.
+E2E specifications remain in `test/`. The automatic disposable-database runners
+have been removed; see the dedicated-database setup below before running them.
 
 ## Database tools
 
@@ -68,6 +66,21 @@ The migration creates all 12 tables from the [ERD](../docs/03-database/erd.md).
 The seed inserts five incident types, five units and eleven accounts. Running it
 again preserves existing records. Demo seeding is disabled in production.
 Keep `synchronize` disabled and use a disposable database when testing rollback.
+
+## S3.1 Evidence uploads
+
+Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME`
+in the backend environment to enable evidence uploads. Use a private Cloudflare
+R2 bucket with a token scoped to read and write objects in that bucket. Disable
+public access on the bucket. Backend delivery does not use `R2_PUBLIC_URL`.
+Without R2 configuration, the uploads API returns 503 and the other modules
+can start.
+
+Send one JPEG, PNG, or WebP (up to 5 MiB) as the multipart field `file` to
+`POST /api/v1/uploads` with an access token. The response includes the upload
+ID and `filePath`. Fetch that path with the same account's access token to
+receive the image. The upload path is reserved for the uploader. The API
+for each consuming resource will enforce its own attachment permissions.
 
 ## E1 Auth & RBAC
 
@@ -130,30 +143,34 @@ Nest in JSON. Nest returns refreshToken to that server proxy, not as a new cooki
 policy. Frontend registration wiring and proxy error-field alignment remain FE
 handoffs; Socket.IO Gateway/disconnect is E7. No frontend files were changed.
 
-### Isolated E1 verification
+### E2E verification with a dedicated database
+
+Provision a separate PostgreSQL 16 database used only for E2E. In the test
+terminal, set `NODE_ENV=test`, the `POSTGRES_*` connection variables and, if
+present, `DATABASE_URL` to that database. Provide the JWT secrets, `ALERT_API_KEY`
+and `CORS_ORIGIN` required by `.env.example`; keep `POSTGRES_SYNCHRONIZE=false`.
+Set `THROTTLE_LIMIT=10000` and `THROTTLE_TTL_MS=60000` for the regression suite.
+
+After confirming the connection points to the dedicated database, run from `backend/`:
 
 ```powershell
-pnpm lint
-pnpm test
-pnpm build
-pnpm test:e2e
+pnpm migration:run
+$env:SAFEOPS_E1_TEST_ISOLATED = '1'
+pnpm exec jest --config test/jest-e2e.json --runInBand
+Remove-Item Env:\SAFEOPS_E1_TEST_ISOLATED
 ```
 
-`test:e2e` (alias `test:e1:isolated`) requires a running Docker daemon. It creates
-a disposable PostgreSQL 16 container on a random loopback port with temporary
-credentials, runs actual migrations, then Jest HTTP tests and base Health/Swagger
-regressions. Auth tests listen on a real ephemeral HTTP port. The runner removes
-only its own container, including on failure; it never resets dev volumes. Do not
-set SAFEOPS_E1_TEST_ISOLATED manually to run tests against a development database.
+Jest starts the actual application on ephemeral HTTP ports and runs the E0/E1/E2
+and Socket.IO regressions, including the 503 error contract. Database provisioning
+and cleanup are manual. Never use the development database for this suite.
 Boundary fixture routes exist only in the test module, not the production app.
 
 ## E2 Admin API handoff
 
-Postman acceptance collection and isolated launch instructions:
-[postman/README.md](postman/README.md). Run `pnpm postman:e2` for manual Postman
-testing or `pnpm postman:e2:verify` to execute the same collection with Newman.
-Both use a separate temporary database with the existing E0 migration/seed and
-the real E1 login flow.
+Postman acceptance collection and manual setup instructions:
+[postman/README.md](postman/README.md). Import the collection and environment
+template into Postman against a separately configured test backend with the
+existing E0 migration/seed and the real E1 login flow.
 
 E2 reuses the E0 schema and E1 authentication. No migration or schema reset is
 needed; run the existing migrations and seed on a development database as above.
@@ -237,12 +254,11 @@ RealtimeModule now subscribes and disconnects `user:{userId}` through the S7.1
 Gateway. It reuses E1 JWT validation, joins server-selected rooms, and expires
 sockets with their access token. Frontend SocketProvider handles expiry through
 E1 refresh and logs out on E2 invalidation. See [socket setup and acceptance](postman/SOCKET.md)
-for configuration, `socket:watch`, and `pnpm test:socket:isolated`. Business event
+for configuration and `socket:watch`. Business event
 routing S7.2 remains separate work.
 
-Run `pnpm test:e2:isolated` (or `pnpm test:e2e`) for E2 HTTP/PostgreSQL tests plus
-all E0/E1 regressions. Both use the existing disposable PostgreSQL 16 runner,
-apply real migrations and remove only the test container. The frontend Epic 2
+Use the dedicated-database setup above for E2 HTTP/PostgreSQL tests and all
+E0/E1 regressions. The frontend Epic 2
 screens remain a separate handoff; no frontend story is marked complete here.
 
 ## Production image (commands)

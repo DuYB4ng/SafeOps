@@ -120,7 +120,7 @@ describe('S7.1 / E2 real Socket.IO + HTTP + PostgreSQL', () => {
 
   beforeAll(async () => {
     if (process.env.SAFEOPS_E1_TEST_ISOLATED !== '1')
-      throw new Error('Use pnpm test:e2:isolated; disposable database required');
+      throw new Error('Configure a dedicated E2E database first; see backend/README.md');
     const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = module.createNestApplication();
     setupApp(app);

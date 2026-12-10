@@ -3,7 +3,9 @@
 **Dự án:** SafeOps — Hệ thống Quản lý và Điều phối Sự cố An ninh theo Thời gian thực (Đề tài G1.1)  
 **Tham chiếu kỹ thuật:** [`docs/01-srs/srs.md`](../01-srs/srs.md), [`docs/functional-requirements-summary.md`](../functional-requirements-summary.md), [`docs/02-architecture/`](../02-architecture/), [`docs/03-database/erd.md`](../03-database/erd.md), [`docs/04-api/api-contract.md`](../04-api/api-contract.md), [`.agent/rules/`](../../.agent/rules/).
 
-> **Epic được đánh số theo THỨ TỰ BUILD.** Thực hiện tuần tự từ **E0** đến **E9**: mỗi epic sau dựa trên nền tảng của epic trước.
+> **Bản đề xuất v2 — chờ team review.** E0–E9 là mã định danh và thứ tự trình bày nghiệp vụ, không phải lịch bắt đầu tuần tự. Phát triển song song theo Story và dependency thực tế; tích hợp theo các gate bên dưới. Không thay đổi phạm vi MVP, AC hay hợp đồng kỹ thuật chỉ vì thay đổi lịch thực thi.
+>
+> **Nguồn tiến độ:** [Backend Execution Plan](backend-plan/backend-plan.md) và [Frontend Execution Plan](frontend-plan/frontend-plan.md). Master Plan quản lý phạm vi, dependency và điều kiện nghiệm thu; hai plan con quản lý checklist, PR và tiến độ thực tế. Snapshot bên dưới lấy từ các file được cung cấp, chưa đối chiếu repository.
 
 ---
 
@@ -35,28 +37,207 @@
 
 ---
 
-## Backlog Overview (thứ tự build)
+## 0. Điều hành thực thi song song (đề xuất)
 
-| Epic                                                         | Stories                                                                                                                                   | Priority |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| **E0 — Nền móng, Hạ tầng & Core Foundation**                 | S0.1 Core Foundation Backend (đã dựng khung) · S0.2 Schema 12 bảng, Migration & Seed · S0.3 Core Common Backend · S0.4 Hạ tầng Frontend   | P0       |
-| **E1 — Xác thực, Phiên làm việc & Phân quyền (Auth & RBAC)** | S1.1 Đăng ký REPORTER · S1.2 Đăng nhập JWT · S1.3 Làm mới phiên & Đăng xuất · S1.4 Nhận diện user & Guard RBAC/Scope · S1.5 Bảo vệ route  | P0       |
-| **E2 — Quản trị Hệ thống (Admin: Users & Incident Types)**   | S2.1 Quản lý tài khoản nội bộ · S2.2 Phân lại vai trò & Khóa tài khoản · S2.3 Danh mục loại sự cố & `suggested_unit_types`                | P0       |
-| **E3 — Tải tệp & Tiếp nhận Cảnh báo (Uploads & Alerts)**     | S3.1 Upload ảnh an toàn · S3.2 Gửi báo cáo REPORTER · S3.3 Nhập tay & Webhook tự động · S3.4 Hàng đợi & Kiểm tra trùng · S3.5 Xử lý Alert | P0       |
-| **E4 — Quản lý Sự cố & Nhật ký Bất biến**                    | S4.1 Tạo & Xác nhận sự cố · S4.2 Danh sách, Chi tiết & Che SĐT · S4.3 Cập nhật thông tin & Đổi ưu tiên · S4.4 Đóng/Hủy/Mở lại · S4.5 Logs | P0       |
-| **E5 — Quản lý Lực lượng & Gợi ý Điều phối (Units)**         | S5.1 Quản lý danh bạ lực lượng · S5.2 Ca trực & Vị trí lực lượng · S5.3 Thuật toán gợi ý lực lượng (Haversine)                            | P0       |
-| **E6 — Động cơ Điều phối Hiện trường (Dispatch Engine)**     | S6.1 Giao lệnh điều phối (Locking) · S6.2 Thu hồi lệnh · S6.3 Việc của tôi & Nhận/Từ chối · S6.4 Cập nhật tiến độ & Suy diễn trạng thái   | P0       |
-| **E7 — Bản đồ Số & Đồng bộ Thời gian thực (Map & Socket)**   | S7.1 Socket.IO Gateway & Rooms · S7.2 Domain Events & Listener · S7.3 Frontend Socket Sync · S7.4 Bản đồ Leaflet trực tuyến               | P0       |
-| **E8 — Thông báo Cá nhân & Giám sát SLA**                    | S8.1 Lưu & phát thông báo cá nhân · S8.2 Xem & đánh dấu đã đọc · S8.3 Cron quét vi phạm SLA                                               | P1       |
-| **E9 — Dashboard Phân tích, Thống kê & Demo Tải**            | S9.1 KPI & Sự cố cần chú ý · S9.2 Thống kê theo loại, thời gian & SLA · S9.3 Script giả lập & E2E Golden Flow                             | P1       |
+### 0.1. Vai trò của từng tài liệu và cập nhật tiến độ
+
+- Master Plan: phạm vi, Story ID, AC, dependency, ownership và integration gates.
+- Backend/Frontend Plan: checklist kỹ thuật, assignee thực tế, status, branch, PR, blocker và bằng chứng test. Không nhân bản trạng thái động ở cả ba file.
+- `AGENTS.md`: đọc plan tương ứng trước khi làm việc; dùng `pnpm`; cập nhật checklist sau khi kiểm tra thành công. Đề xuất thêm điều kiện merge và tích hợp vào quy tắc đánh dấu DONE; cần đồng bộ quy tắc này sau khi team duyệt.
+- Khi thay đổi schema/API/event/permission: trao đổi với owner và cập nhật tài liệu liên quan trước code; không tự suy diễn nếu SRS, ERD, API contract và plan mâu thuẫn.
+
+### 0.2. Tra cứu tiến độ hiện tại
+
+- [Backend Execution Plan](backend-plan/backend-plan.md) theo dõi checklist BE, bằng chứng và API Handoff Tracker (§0.8).
+- [Frontend Execution Plan](frontend-plan/frontend-plan.md) theo dõi checklist FE, trạng thái UI và mức kiểm chứng API thật.
+
+Xem tracker của từng team để tra trạng thái Story/Epic. Mục §0.6 của Master Plan quy định điều kiện nghiệm thu gate.
+
+### 0.3. Quy ước dependency và trạng thái
+
+- `Development depends on`: điều kiện để bắt đầu phần code dự kiến; với Story sau E0, mặc định cần foundation tương ứng (BE: S0.1–S0.3; FE: S0.4), tài liệu/contract liên quan và nhánh tích hợp có nền tảng. Dấu `—` nghĩa là không có blocker bổ sung ngoài điều kiện mặc định.
+- `Integration depends on`: cần khi nối module thật hoặc nghiệm thu phần liên quan; không có nghĩa phải đợi cả Story/Epic đó DONE mới viết code. Hậu tố `-BE` chỉ phần Backend của Story. Với Story FE+BE, FE cần API BE tương ứng chạy thật để nghiệm thu, dù không lặp lại dependency đó ở từng hàng.
+- `Blocks`: tra ngược cột dependency; chỉ phần chức năng phụ thuộc bị chặn. Nếu có vòng phụ thuộc nghiệm thu giữa producer/listener, tách contract và test riêng rồi kiểm tra tại gate chung, không đợi hai PR đầy đủ lẫn nhau.
+- `TODO` chưa bắt đầu; `READY` đủ điều kiện; `IN_PROGRESS` đang làm; `BLOCKED` không thể tiếp tục phần việc đã chọn (ghi blocker và owner); `IN_REVIEW` PR đang review; `MERGED` code đã tích hợp nhưng còn AC liên module; `DONE` đủ DoD. `IN PROGRESS` trong plan cũ tương đương `IN_PROGRESS`. UI fixture hoàn thành không đồng nghĩa Story FE DONE.
+- Assignee bên dưới là vai trò tham chiếu từ Master Plan, không phải phân công cá nhân đã duyệt. Các mục ghi đề xuất cần team xác nhận. Mỗi PR có một owner chịu trách nhiệm, các owner hỗ trợ review phần liên quan.
+
+### 0.4. Enabler nhỏ để gỡ phụ thuộc chéo
+
+Các mã A1–A5 là subtask đề xuất của Story hiện có, không phải Epic mới hay thay đổi nghiệp vụ. Không đánh dấu DONE cho Story cha chỉ vì enabler hoàn thành.
+
+| ID  | Story cha / Owner             | Deliverable để merge sớm                                                                                         | Điều kiện                                                                                                        |
+| --- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| A1  | S1.4 / BE2                    | Contract current user, decorators, JWT/Roles/ApiKey guards và test; JWT strategy phối hợp S1.2                   | E0; thống nhất token claims; guard phải fail closed. Nếu chưa có JWT thật, chỉ test mock, không mở route bảo vệ. |
+| A2  | S2.2 + S7.1 / BE2, BE4        | Contract sự kiện khóa/đổi role và xử lý thu hồi phiên; listener ngắt socket                                      | E0; thống nhất payload và cơ chế từ chối token cũ; test thật ở S2.2/S7.1.                                        |
+| A3  | S4.5 / BE2                    | `IncidentLogsService.record(...)` nhận transaction context từ caller, export contract, test INSERT/rollback      | E0 schema; không cần API timeline trước.                                                                         |
+| A4  | S4.1 + S4.2 / BE3, BE1 review | Contract tạo/đọc Incident và transition/allowedActions dùng chung; quy ước sinh mã duy nhất, transaction context | E0, state-machine docs; phối hợp A3 khi ghi log.                                                                 |
+| A5  | S6.1–S6.4 + S4.4 / BE1, BE4   | Contract lock order, `deriveIncidentStatus`, transition và giải phóng Unit; test hàm thuần + transaction         | E0; phối hợp BE3 về Incident, BE2 về log.                                                                        |
+
+A1–A5 có thể chuẩn bị đồng thời. Khi contract chưa ổn định, chỉ viết phần độc lập hoặc unit test; không tạo duplicate service/enum để thay thế code dùng chung. Với dependency nghiệm thu, PR nhỏ có thể merge trước nếu không làm hỏng build hoặc lộ endpoint chưa bảo vệ.
+
+### 0.5. Workstream và đợt triển khai
+
+| Đợt (không phải deadline) | BE1                     | BE2                              | BE3                            | BE4                           | FE1                                  | FE2                                    |
+| ------------------------- | ----------------------- | -------------------------------- | ------------------------------ | ----------------------------- | ------------------------------------ | -------------------------------------- |
+| W0 — xác nhận foundation  | Kiểm tra E0, Git/CI     | Kiểm tra schema User             | Kiểm tra schema Alert/Incident | Kiểm tra schema Unit/Dispatch | Xác nhận E0 FE                       | Xác nhận API types/provider            |
+| W1 — mở khóa song song    | A5, review A4           | A1 + Auth, A3 sớm                | S3.1, A4, Alert CRUD           | S5.1, S7.2 contract, A5       | Auth, Admin/Reports UI               | Units/Incidents list, Socket mock      |
+| W2 — module nghiệp vụ     | Review lock/migration   | E2, timeline S4.5                | E3, E4                         | E5, S7.1–S7.2, E6 từng phần   | Nối Auth/Admin/Reports/Alerts/Detail | Nối Units/list/map, My Tasks UI        |
+| W3 — tích hợp luồng vàng  | Kiểm thử lock, E2E S9.3 | RBAC, log, notification producer | Confirm/Cancel/Close           | Dispatch, realtime            | DispatchDialog và actions            | My Tasks, map sync                     |
+| W4 — hoàn thiện           | Regression, release     | E8 notification                  | Sửa lỗi luồng nghiệp vụ        | SLA, E9 thống kê              | Regression FE                        | Notification/SLA, dashboard/statistics |
+
+Đây là thứ tự ưu tiên đề xuất, không phải tất cả cột phải xong mới sang đợt tiếp. BE2/BE4 có nhiều việc; ưu tiên enabler mở khóa đồng đội trước, giới hạn một Story chính mỗi người và điều chỉnh assignment nếu quá tải. FE có thể phát triển UI/fixture trước API nhưng phải giữ cùng contract.
+
+### 0.6. Integration gates
+
+| Gate                | Điều kiện nghiệm thu                                                                                                                                                                                                      | Không cần chờ                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| G0 — Foundation     | E0 hai team đã merge, local setup, migration/seed, lint/test/build đạt                                                                                                                                                    | Các Epic nghiệp vụ                                                                        |
+| G1 — Identity       | S1.1–S1.5 phần liên quan; JWT/rotation/RBAC/scope và FE phiên thật; test 401/403                                                                                                                                          | E2–E9 đầy đủ                                                                              |
+| G2 — Intake & Read  | S2.3, S3.1–S3.5, S4.1–S4.2, A3, S4.5 phần cần thiết, S5.1, realtime producer tương ứng; test báo cáo → Alert → Incident, log, scope                                                                                       | Toàn bộ dispatch/notification/statistics                                                  |
+| G3 — Golden Flow P0 | G1/G2 phần liên quan; S5.2–S5.3, S6.1–S6.4, S4.4 phần close/cancel, S7.1–S7.4 phần luồng vàng; test Alert → Confirm → Suggest/Dispatch → Accept → En-route → On-scene → Done → Close, lock/rollback, che SĐT, soft delete | E8/E9 P1; nếu thông báo là AC của Story P0, kiểm tra riêng ở G4 trước nghiệm thu Story đó |
+| G4 — MVP acceptance | Toàn bộ P0 AC (kể cả S2.2, nhánh lỗi, revoke/socket, reopen và notification bắt buộc), S9.3 simulator + E2E; hoàn thiện P1 theo phạm vi đã thống nhất, regression FE/BE                                                   | Out-of-scope                                                                              |
+
+Gate là mốc xác minh tích hợp, không phải dependency cứng để bắt đầu code. Nếu P0 AC cần một thành phần P1, ưu tiên lát cắt tối thiểu của P1 đó để hoàn thành AC; không âm thầm bỏ yêu cầu.
+
+### 0.7. Git workflow (đề xuất; đối chiếu `.agent/rules/60-git-testing.md` trước khi áp dụng)
+
+- `main`: bản ổn định/demo; `develop`: nhánh tích hợp; `feature/be-s2.1-users`, `feature/fe-s2.1-users`: nhánh theo team + Story. Enabler ví dụ `feature/be-s4.5-audit-writer`.
+- Không push trực tiếp hoặc force push nhánh chung. PR nhỏ, ít nhất một reviewer khác tác giả; thay đổi schema/lock/security cần owner liên quan review. Branch protection và CI là đề xuất thiết lập, chưa xác nhận đã có.
+- Mỗi dev dùng DB local riêng; BE1 điều phối migration, không sửa migration đã chia sẻ tùy tiện; tạo migration tiếp theo khi cần. Giữ `synchronize: false`, không commit `.env`/credentials.
+
+Bắt đầu Story (giả định `develop` đã được tạo và có local tracking branch):
+
+```bash
+git switch develop
+git pull --ff-only origin develop
+git switch -c feature/be-s2.1-users
+```
+
+Khi đồng đội push feature riêng: nhánh mình không thay đổi. Khi PR đồng đội merge vào `develop`, lưu thay đổi của mình (commit các file đã review hoặc stash), rồi đồng bộ **trên feature hiện tại**:
+
+```bash
+git status
+git fetch origin
+git merge origin/develop
+```
+
+Nếu conflict: đọc cả hai thay đổi, trao đổi owner, resolve, stage file đã sửa rồi commit merge; nếu chưa thể xử lý, `git merge --abort` khi merge đang diễn ra. Không merge nhánh feature chưa review của người khác một cách tùy tiện. Khi cần dependency sớm, đề nghị PR enabler nhỏ vào develop.
+
+Sau merge, nếu lockfile/schema/env mẫu thay đổi, cài dependency và chạy migration trên DB dev đúng cấu hình; chạy lại test. Push feature và mở PR vào `develop`. Không dùng `git reset --hard` để xử lý conflict thông thường.
+
+### 0.8. Definition of Ready, Done và AI handoff
+
+**Ready:** rõ AC, owner, contract/fixture, dependency phát triển đã có, biết phần nào chờ tích hợp.
+
+**Done:**
+
+- [ ] Hoàn thành AC và error paths của phần việc; không còn mock/fixture ở luồng nghiệm thu thật.
+- [ ] BE: `pnpm lint`, `pnpm test`, `pnpm build`; migration/rollback, RBAC/scope, transaction/locking, event post-commit khi liên quan.
+- [ ] FE: `pnpm lint`, `pnpm typecheck`, `pnpm build`; kiểm tra UI với API thật, loading/error, role, Playwright khi liên quan.
+- [ ] Sync nhánh tích hợp, PR review và CI đạt, merge; kiểm thử liên module tương ứng. Nếu mới merge mà còn thiếu dependency nghiệm thu, ghi `MERGED`, không DONE.
+- [ ] Cập nhật checklist và Progress Tracker trong plan con; Epic DONE khi toàn bộ phần Story thuộc team đạt DoD, Master Story DONE khi cả BE/FE liên quan và AC tích hợp đạt.
+
+Mẫu tracking trong plan con (ví dụ, không phải trạng thái thật):
+
+```markdown
+- Story: S2.1-BE
+- Assignee: BE2 (xác nhận tên người thực tế)
+- Status: READY
+- Branch: feature/be-s2.1-users
+- PR: —
+- Development dependency: E0-BE
+- Integration dependency: A1
+- Blocks: S2.2-BE phần account workflow
+- Blocker / owner: —
+- Evidence: commit / test result / PR / integration result
+```
+
+Khi giao AI Agent: cung cấp Story ID, nhánh, plan con, AC, file contract liên quan, dependency đã merge/chưa merge, phạm vi file được sửa, lệnh test. Yêu cầu agent báo blocker thay vì tự viết lại module của đồng đội, không tự đánh dấu DONE nếu thiếu bằng chứng.
+
+### 0.9. Story dependency map
+
+Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, không thay cho kiểm tra code. Mọi phần FE cần API contract; phần BE cần E0. Các dependency integration có thể là một lát cắt của Story được tham chiếu. Event producer và consumer nghiệm thu chung tại gate tương ứng, không bắt buộc merge cùng lúc.
+
+| Story | BE owner                                  | FE owner                 | Development depends on (bổ sung) | Integration depends on (bổ sung)                                            | Ghi chú                                                                                        |
+| ----- | ----------------------------------------- | ------------------------ | -------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| S0.1  | BE1                                       | —                        | —                                | —                                                                           | Foundation backend.                                                                            |
+| S0.2  | BE1                                       | —                        | S0.1                             | S0.1                                                                        | Schema, entity, migration và seed.                                                             |
+| S0.3  | BE1                                       | —                        | S0.1                             | S0.1                                                                        | Common, enums, event contracts.                                                                |
+| S0.4  | —                                         | FE1+FE2                  | —                                | API contract                                                                | Hạ tầng FE, chưa đồng nghĩa mọi API đã nối.                                                    |
+| S1.1  | BE2                                       | FE1                      | —                                | A1                                                                          | Register public; test ép REPORTER.                                                             |
+| S1.2  | BE2                                       | FE1                      | —                                | A1                                                                          | JWT issuance và strategy dùng chung.                                                           |
+| S1.3  | BE2                                       | FE1                      | —                                | S1.2-BE, A1; S7.1-BE cho socket logout FE                                   | Rotation và logout; FE ngắt socket client.                                                     |
+| S1.4  | BE2                                       | —                        | —                                | S1.2-BE (JWT thật)                                                          | A1 là phần contract/guard tách ra từ Story này, không cần chờ /me.                             |
+| S1.5  | —                                         | FE1                      | —                                | S1.2-BE, S1.3-BE, S1.4-BE                                                   | RouteGuard, menu và phiên thật.                                                                |
+| S2.1  | BE2                                       | FE1                      | —                                | A1; S5.1-BE cho danh sách Unit trên FE                                      | BE kiểm tra Unit qua entity/contract; dùng seed để test, không chờ toàn E5.                    |
+| S2.2  | BE2                                       | FE1                      | —                                | A1, S2.1-BE, A2, S7.1-BE                                                    | Thu hồi phiên, kiểm tra access token sau khóa/đổi role và ngắt socket thật.                    |
+| S2.3  | BE2                                       | FE1                      | —                                | A1                                                                          | Danh mục dùng seed; không chờ toàn Auth để viết service.                                       |
+| S3.1  | BE3                                       | FE1                      | —                                | A1                                                                          | Upload an toàn; chốt contract metadata/URL.                                                    |
+| S3.2  | BE3                                       | FE1                      | —                                | A1, S3.1-BE (ảnh), S2.3-BE (FE chọn loại), S7.2-BE (realtime)               | Có thể viết/test Alert không ảnh trước; kiểm tra event sau commit.                             |
+| S3.3  | BE3                                       | FE1                      | —                                | A1, A3, A4; S7.2-BE nếu phát event                                          | Nhập tay xác nhận ngay cần cùng transaction; webhook dùng ApiKeyGuard.                         |
+| S3.4  | BE3                                       | FE1                      | —                                | A1, S3.2-BE/S3.3-BE (nguồn dữ liệu thật), A4                                | Thuật toán độc lập trên fixture; duplicate query cần Incident schema.                          |
+| S3.5  | BE3                                       | FE1                      | —                                | A1, A3, A4, S3.2-BE, S7.2-BE; S2.3-BE (FE danh mục)                         | Confirm/Merge dùng contract Incident và log; dismiss có thể làm trước.                         |
+| S4.1  | BE3                                       | FE1                      | —                                | A1, A3, A4                                                                  | Direct incident không cần chờ toàn E3.                                                         |
+| S4.2  | BE3                                       | FE2 (list), FE1 (detail) | —                                | A1, A4; A5/S6.1-BE (scope RESPONDER thật)                                   | Test own/unit scope, allowedActions, che SĐT.                                                  |
+| S4.3  | BE3                                       | FE1                      | —                                | A1, A3, A4, S7.2-BE                                                         | Update/priority, version và log.                                                               |
+| S4.4  | BE3 + BE1/BE4                             | FE1                      | —                                | A1, A3, A4, A5, S6.1-BE, S6.2-BE, S7.2-BE; S8.1-BE (thông báo đóng)         | Close/Reopen có thể làm sớm; cancel tích hợp dispatch lock; không chờ toàn S6.4 để viết logic. |
+| S4.5  | BE2                                       | FE1                      | —                                | A1, A3, A4; S6.1-BE (scope RESPONDER thật)                                  | Tách record() làm enabler A3 trước API timeline; tránh vòng phụ thuộc.                         |
+| S5.1  | BE4                                       | FE2 (đề xuất)            | —                                | A1                                                                          | Danh bạ độc lập E2; seed Unit đã có.                                                           |
+| S5.2  | BE4                                       | FE2 (đề xuất)            | —                                | A1, S5.1-BE, A5, S7.2-BE                                                    | Ca trực và vị trí; test lệnh active thật khi Dispatch sẵn sàng.                                |
+| S5.3  | BE4                                       | FE1 (modal), FE2 (map)   | —                                | A1, S5.1-BE, A4; S2.3-BE (danh mục cập nhật thật)                           | Haversine và thứ tự chuyên môn có thể test trên fixture.                                       |
+| S6.1  | BE4 + BE1                                 | FE1                      | A5 contract                      | A1, A3, A4, A5, S5.1-BE, S7.2-BE                                            | Lock và derive dùng chung; FE gợi ý cần S5.3-BE.                                               |
+| S6.2  | BE4 + BE1                                 | FE1                      | A5 contract                      | A1, A3, A5, S6.1-BE, S7.2-BE                                                | Thu hồi lệnh và giải phóng Unit.                                                               |
+| S6.3  | BE4                                       | FE2                      | A5 contract                      | A1, A3, A5, S6.1-BE, S7.2-BE; S8.1-BE (thông báo từ chối)                   | My tasks có thể phát triển bằng fixture; decline không tự giao lại.                            |
+| S6.4  | BE4 + BE1                                 | FE2                      | A5 contract                      | A1, A3, A5, S6.1-BE, S6.3-BE, S3.1-BE, S7.2-BE                              | Test chuỗi trạng thái, upload kết quả và rollback.                                             |
+| S7.1  | BE4                                       | —                        | A1 contract                      | S1.2-BE, A1, A2                                                             | Gateway không cần chờ E6; test token hết hạn/khóa tài khoản.                                   |
+| S7.2  | BE4                                       | —                        | —                                | S7.1-BE; producer tương ứng cho test E2E                                    | Listener có thể test event giả lập trước; không cần chờ E6.                                    |
+| S7.3  | —                                         | FE2                      | —                                | S7.1-BE, S7.2-BE; S1.2-BE, S1.3-BE                                          | Provider/handler đã có; xác nhận kết nối thật.                                                 |
+| S7.4  | —                                         | FE2 (map), FE1 (report)  | —                                | S4.2-BE, S5.1-BE, S7.3, S7.2-BE                                             | Map fixture đã có; tích hợp scope và realtime.                                                 |
+| S8.1  | BE2                                       | —                        | —                                | S7.2-BE; producer tương ứng cho test thật                                   | Listener không chờ toàn E6; test riêng từng event; S8.3 phát SLA.                              |
+| S8.2  | BE2                                       | FE2 (đề xuất)            | —                                | A1; S8.1-BE (notification thật)                                             | API đọc có thể dùng seed/fixture trước.                                                        |
+| S8.3  | BE4                                       | FE2 (đề xuất)            | —                                | A3 nếu nghiệp vụ yêu cầu log, S8.1-BE, S7.2-BE; dữ liệu Alert/Incident thật | Chốt một nơi lưu notification SLA, tránh INSERT hai lần.                                       |
+| S9.1  | BE4                                       | FE2                      | —                                | A1, S3.2-BE, S4.2-BE, S5.1-BE; S8.3-BE (SLA thật)                           | Query read-only có thể viết trước; dashboard fixture đã có.                                    |
+| S9.2  | BE4                                       | FE2                      | —                                | A1, S4.2-BE, S6.4-BE; S8.3-BE (SLA metrics)                                 | Test query trên dữ liệu mẫu; phân quyền response-times.                                        |
+| S9.3  | BE1 (đề xuất điều phối), BE3+BE4 (hỗ trợ) | —                        | —                                | S3.3-BE (simulator); G3 (Golden Flow)                                       | Viết test sớm; P0 không chờ toàn E8/E9.                                                        |
+
+### 0.10. Các điểm cần team xác nhận trước khi áp dụng
+
+- [ ] Team review workflow đã cập nhật trong bản đề xuất `60-git-testing.md` v2.
+- [x] Chuyển dependency sang cấp Story trong Backend Plan và đồng bộ quy ước DONE/fixture/integration trong `AGENTS.md` và Frontend Plan v2.
+- [ ] Xác nhận owner FE của Units/Notifications/SLA, owner S9.3 và cách chia tải BE2/BE4.
+- [x] Đối chiếu A2 với API Contract §3.2 và Realtime Events §2.1. `user.sessions-invalidated` là sự kiện nội bộ. `session.invalidated` và `session.expired` là sự kiện điều khiển phiên ngoài danh mục 9 sự kiện nghiệp vụ.
+- [ ] Đối chiếu quyền màn hình nhập Alert: Master Plan S3.3 ghi OPERATOR, Frontend Plan ghi OPERATOR/COMMANDER; xác nhận SRS/API/RBAC trước khi implement.
+- [ ] Đối chiếu báo cáo FE `/reports/*` và endpoint đọc đúng scope REPORTER; Master Plan chưa nêu rõ endpoint đọc report riêng.
+- [ ] Xác nhận với team có cần vô hiệu hóa toàn bộ access JWT cũ sau đổi vai trò hay không. Hiện REST/Socket từ chối tài khoản khóa và đọc role/unit hiện tại từ DB; đổi role không thu hồi mọi access JWT còn hạn.
+- [ ] Xác nhận nơi chịu trách nhiệm tạo notification SLA để S8.1/S8.3 không ghi trùng; kiểm tra contract thông báo đóng sự cố/từ chối lệnh ở các Story P0.
+- [ ] Xác nhận cách thực thi optimistic concurrency, unique incident code và transaction context bằng code/test thực tế; không thay đổi AC trong tài liệu này.
+
+---
+
+## Backlog Overview (thứ tự nghiệp vụ, không phải thứ tự bắt đầu)
+
+| Epic                                                         | Stories                                                                                                                                          | Priority |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| **E0 — Nền móng, Hạ tầng & Core Foundation**                 | S0.1 Core Foundation Backend (DONE theo Backend Plan) · S0.2 Schema 12 bảng, Migration & Seed · S0.3 Core Common Backend · S0.4 Hạ tầng Frontend | P0       |
+| **E1 — Xác thực, Phiên làm việc & Phân quyền (Auth & RBAC)** | S1.1 Đăng ký REPORTER · S1.2 Đăng nhập JWT · S1.3 Làm mới phiên & Đăng xuất · S1.4 Nhận diện user & Guard RBAC/Scope · S1.5 Bảo vệ route         | P0       |
+| **E2 — Quản trị Hệ thống (Admin: Users & Incident Types)**   | S2.1 Quản lý tài khoản nội bộ · S2.2 Phân lại vai trò & Khóa tài khoản · S2.3 Danh mục loại sự cố & `suggested_unit_types`                       | P0       |
+| **E3 — Tải tệp & Tiếp nhận Cảnh báo (Uploads & Alerts)**     | S3.1 Upload ảnh an toàn · S3.2 Gửi báo cáo REPORTER · S3.3 Nhập tay & Webhook tự động · S3.4 Hàng đợi & Kiểm tra trùng · S3.5 Xử lý Alert        | P0       |
+| **E4 — Quản lý Sự cố & Nhật ký Bất biến**                    | S4.1 Tạo & Xác nhận sự cố · S4.2 Danh sách, Chi tiết & Che SĐT · S4.3 Cập nhật thông tin & Đổi ưu tiên · S4.4 Đóng/Hủy/Mở lại · S4.5 Logs        | P0       |
+| **E5 — Quản lý Lực lượng & Gợi ý Điều phối (Units)**         | S5.1 Quản lý danh bạ lực lượng · S5.2 Ca trực & Vị trí lực lượng · S5.3 Thuật toán gợi ý lực lượng (Haversine)                                   | P0       |
+| **E6 — Động cơ Điều phối Hiện trường (Dispatch Engine)**     | S6.1 Giao lệnh điều phối (Locking) · S6.2 Thu hồi lệnh · S6.3 Việc của tôi & Nhận/Từ chối · S6.4 Cập nhật tiến độ & Suy diễn trạng thái          | P0       |
+| **E7 — Bản đồ Số & Đồng bộ Thời gian thực (Map & Socket)**   | S7.1 Socket.IO Gateway & Rooms · S7.2 Domain Events & Listener · S7.3 Frontend Socket Sync · S7.4 Bản đồ Leaflet trực tuyến                      | P0       |
+| **E8 — Thông báo Cá nhân & Giám sát SLA**                    | S8.1 Lưu & phát thông báo cá nhân · S8.2 Xem & đánh dấu đã đọc · S8.3 Cron quét vi phạm SLA                                                      | P1       |
+| **E9 — Dashboard Phân tích, Thống kê & Demo Tải**            | S9.1 KPI & Sự cố cần chú ý · S9.2 Thống kê theo loại, thời gian & SLA · S9.3 Script giả lập & E2E Golden Flow                                    | P1       |
 
 ---
 
 ## E0 — Nền móng, Hạ tầng & Core Foundation
 
-> **Mục tiêu:** Dựng khung ứng dụng, cấu hình môi trường, cơ sở dữ liệu và hạ tầng kết nối để mọi module nghiệp vụ phát triển song song. _(Lưu ý: Khung Docker, Zod env validation, Pino logger, Throttler, `BaseUuidEntity`, `AllExceptionsFilter`, `TransformInterceptor` ở Backend và bộ UI Figma M0-18/M0-19 ở Frontend đã được khởi tạo)._
+> **Mục tiêu:** Dựng khung ứng dụng, cấu hình môi trường, cơ sở dữ liệu và hạ tầng kết nối để mọi module nghiệp vụ phát triển song song. _(Theo hai Execution Plan, E0 đã DONE ở cả BE và FE; cần xác nhận các commit nền tảng đã có trên nhánh tích hợp chung trước khi mở Story mới)._
 
-### S0.1 — [BE] Core Foundation & Docker Environment (P0, Enabler — Đã khởi tạo)
+### S0.1 — [BE] Core Foundation & Docker Environment (P0, Enabler — DONE theo Backend Plan)
+
+**Execution:** BE: BE1 · FE: — · Dependency: xem bảng §0.9 (`S0.1`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ dev, _tôi cần_ khung NestJS chuẩn hóa (env validation, logger, exception filter, response interceptor, security middlewares, Docker), _để_ toàn đội phát triển trên nền tảng thống nhất.
 
@@ -77,6 +258,8 @@
 ---
 
 ### S0.2 — [BE] Schema 12 bảng, Migration đầu tiên & Seed Data (P0, Enabler)
+
+**Execution:** BE: BE1 · FE: — · Dependency: xem bảng §0.9 (`S0.2`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ dev, _tôi cần_ toàn bộ 12 bảng trong ERD được tạo qua Migration và có dữ liệu mẫu chuẩn, _để_ mọi môi trường có DB giống hệt nhau.
 
@@ -99,6 +282,8 @@
 
 ### S0.3 — [BE] Tầng `common/` dùng chung: Enums, Errors, State Machine & Utils (P0, Enabler)
 
+**Execution:** BE: BE1 · FE: — · Dependency: xem bảng §0.9 (`S0.3`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ dev backend, _tôi cần_ các enum, mã lỗi nghiệp vụ, engine máy trạng thái và hàm tiện ích địa lý dùng chung, _để_ tránh trùng lặp logic giữa các module.
 
 **AC:**
@@ -112,6 +297,8 @@
 ---
 
 ### S0.4 — [FE] Hạ tầng API Client, TanStack Query, Zustand & Types (P0, Enabler)
+
+**Execution:** BE: — · FE: FE1+FE2 · Dependency: xem bảng §0.9 (`S0.4`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ dev frontend, _tôi cần_ `api-client` tự động gắn token/refresh, `QueryProvider`, `AuthProvider` và bộ `types/` đồng bộ API contract, _để_ ghép các màn hình Figma với Backend thật.
 
@@ -137,6 +324,8 @@
 > **Business requirement:** Chỉ cấp quyền truy cập đúng vai trò và phạm vi dữ liệu; đăng ký công khai chỉ tạo tài khoản `REPORTER`; mọi kiểm tra bảo mật thực hiện ở Backend (`FR-AUTH-01` → `FR-AUTH-05`).
 
 ### S1.1 — [FE+BE] Đăng ký tài khoản công khai (`REPORTER`) (P0)
+
+**Execution:** BE: BE2 · FE: FE1 · Dependency: xem bảng §0.9 (`S1.1`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ cư dân/nhân viên, _tôi muốn_ tự đăng ký tài khoản, _để_ gửi và theo dõi báo cáo sự cố của mình.
 
@@ -164,12 +353,14 @@
 
 ### S1.2 — [FE+BE] Đăng nhập hệ thống (JWT Access + Refresh) (P0)
 
+**Execution:** BE: BE2 · FE: FE1 · Dependency: xem bảng §0.9 (`S1.2`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ người dùng, _tôi muốn_ đăng nhập bằng email và mật khẩu, _để_ sử dụng hệ thống theo vai trò của mình.
 
 **AC:**
 
 - Given email/mật khẩu đúng và `isActive = true`, When `POST /api/v1/auth/login`, Then cấp `accessToken` (15m) + `refreshToken` (7d), lưu hash SHA-256 của refresh token vào `refresh_tokens` và trả thông tin user (không có `passwordHash`).
-- Given tài khoản bị khóa (`isActive = false`) hoặc sai mật khẩu, When đăng nhập, Then trả `401 UNAUTHORIZED` với cùng thông báo an toàn.
+- Given tài khoản bị khóa (`isActive = false`) hoặc sai mật khẩu, When đăng nhập, Then trả `401`/`403` với thông báo an toàn.
 
 **Happy path:**
 
@@ -183,7 +374,7 @@
 | Tình huống                                    | Hành vi mong đợi                                          |
 | --------------------------------------------- | --------------------------------------------------------- |
 | Sai email hoặc mật khẩu                       | Trả `401 UNAUTHORIZED` ("Email hoặc mật khẩu không đúng") |
-| Tài khoản bị vô hiệu hóa (`isActive = false`) | Trả `401 UNAUTHORIZED` với cùng thông báo sai credentials |
+| Tài khoản bị vô hiệu hóa (`isActive = false`) | Trả `403` ("Tài khoản đã bị khóa")                        |
 
 **Tech note:** `POST /api/v1/auth/login` (`@Public()`) · bảng `refresh_tokens` · `FR-AUTH-01`.
 
@@ -191,11 +382,13 @@
 
 ### S1.3 — [FE+BE] Làm mới phiên (Rotation) & Đăng xuất (P0)
 
+**Execution:** BE: BE2 · FE: FE1 · Dependency: xem bảng §0.9 (`S1.3`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ người dùng đang đăng nhập, _tôi muốn_ phiên được làm mới tự động và kết thúc an toàn khi đăng xuất, _để_ vừa tiện dụng vừa bảo mật.
 
 **AC:**
 
-- Given `refreshToken` hợp lệ chưa thu hồi và chưa hết hạn, When `POST /api/v1/auth/refresh`, Then thu hồi token cũ (`isRevoked=true`, cột `is_revoked` theo ERD), cấp cặp `accessToken` + `refreshToken` mới (token rotation).
+- Given `refreshToken` hợp lệ chưa thu hồi và chưa hết hạn, When `POST /api/v1/auth/refresh`, Then thu hồi token cũ (`revokedAt`), cấp cặp `accessToken` + `refreshToken` mới (token rotation).
 - Given người dùng bấm đăng xuất, When `POST /api/v1/auth/logout`, Then thu hồi `refreshToken` hiện tại, xóa token phía client và ngắt kết nối Socket.IO.
 
 **Error paths:**
@@ -210,6 +403,8 @@
 ---
 
 ### S1.4 — [BE] Nhận diện user hiện tại (`/auth/me`) & Guards RBAC/Scope (P0)
+
+**Execution:** BE: BE2 · FE: — · Dependency: xem bảng §0.9 (`S1.4`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ backend, _tôi cần_ xác thực mọi endpoint mặc định bằng JWT và kiểm tra vai trò tại Controller, _để_ ngăn chặn truy cập trái phép.
 
@@ -233,6 +428,8 @@
 
 ### S1.5 — [FE] Bảo vệ route & Navigation theo vai trò (P0)
 
+**Execution:** BE: — · FE: FE1 · Dependency: xem bảng §0.9 (`S1.5`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ người dùng, _tôi muốn_ menu điều hướng và route hiển thị đúng quyền hạn của tôi, _để_ tránh truy cập nhầm trang không được phép.
 
 **AC:**
@@ -246,11 +443,11 @@
 
 ## E2 — Quản trị Hệ thống (Admin: Users & Incident Types)
 
-**Bàn giao backend 03/12/2026:** S2.1–S2.3 backend **DONE**, tái sử dụng schema E0 và Auth/RBAC E1. Xem [backend plan](backend-plan/backend-plan.md#e2--quản-trị-hệ-thống-users-incident-types), [API contract §3.2–3.3](../04-api/api-contract.md) và [backend README](../../backend/README.md#e2-admin-api-handoff). Frontend E2 vẫn TODO; S7.1 được triển khai sớm theo yêu cầu kiểm thử E2, đã tiếp nhận tín hiệu sau commit và ngắt socket thật; S7.2 và E7 tổng thể chưa hoàn thành.
-
 > **Business requirement:** Chỉ `ADMIN` được quản lý tài khoản nội bộ, gán vai trò, khóa tài khoản và quản trị danh mục loại sự cố (`FR-ADMIN-01`, `FR-ADMIN-02`).
 
 ### S2.1 — [FE+BE] Quản lý tài khoản nội bộ (`ADMIN`) (P0)
+
+**Execution:** BE: BE2 · FE: FE1 · Dependency: xem bảng §0.9 (`S2.1`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ Admin, _tôi muốn_ tạo, xem danh sách và cập nhật thông tin tài khoản nội bộ, _để_ cấp quyền cho nhân sự vận hành SOC và các đội ứng trực.
 
@@ -272,6 +469,8 @@
 
 ### S2.2 — [FE+BE] Phân lại vai trò & Khóa/Mở tài khoản (P0)
 
+**Execution:** BE: BE2 · FE: FE1 · Dependency: xem bảng §0.9 (`S2.2`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ Admin, _tôi muốn_ đổi vai trò hoặc khóa/mở tài khoản người dùng, _để_ kiểm soát an ninh khi nhân sự thay đổi nhiệm vụ hoặc nghỉ việc.
 
 **AC:**
@@ -291,6 +490,8 @@
 
 ### S2.3 — [FE+BE] Quản trị danh mục loại sự cố (`incident-types`) (P0)
 
+**Execution:** BE: BE2 · FE: FE1 · Dependency: xem bảng §0.9 (`S2.3`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ Admin, _tôi muốn_ thêm, sửa, vô hiệu hóa loại sự cố và cấu hình `suggested_unit_types`, _để_ hệ thống phân loại và gợi ý điều phối chính xác.
 
 **AC:**
@@ -309,24 +510,29 @@
 
 ### S3.1 — [FE+BE] Upload ảnh hiện trường an toàn (P0)
 
+**Execution:** BE: BE3 · FE: FE1 · Dependency: xem bảng §0.9 (`S3.1`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ người báo cáo / lực lượng ứng trực, _tôi muốn_ tải ảnh minh chứng lên hệ thống, _để_ Operator và đội hiện trường đánh giá trực quan.
 
 **AC:**
 
-- Given tối đa 5 ảnh thuộc định dạng `image/jpeg`, `image/png`, `image/webp` và mỗi file ≤ 5 MB, When `POST /api/v1/uploads` (`multipart/form-data`), Then kiểm tra cả MIME header lẫn magic numbers, đổi tên file bằng UUIDv7, lưu vào `UPLOAD_DIR` và trả danh sách URL/metadata.
+- Given một ảnh JPEG, PNG hoặc WebP không quá 5 MiB, When gọi `POST /api/v1/uploads` bằng multipart, Then backend đối chiếu MIME và magic bytes, lưu ảnh dưới khóa UUIDv7 trong Cloudflare R2 riêng tư và trả metadata. Mỗi báo cáo hoặc cập nhật nhận tối đa 5 ID ảnh.
+- Backend trả ảnh qua endpoint xác thực. Trong S3.1, ảnh mới tải chỉ người tải được đọc. Quyền xem ảnh gắn với báo cáo, sự cố hoặc lệnh điều phối được kiểm tra qua tài nguyên nghiệp vụ tương ứng.
 
 **Error paths:**
 
-| Tình huống                                     | Hành vi mong đợi                          |
-| ---------------------------------------------- | ----------------------------------------- |
-| File > 5 MB hoặc > 5 file                      | Từ chối `400 VALIDATION_FAILED` (`BR-10`) |
-| File giả mạo đuôi (magic bytes không phải ảnh) | Từ chối `400`                             |
+| Tình huống                                                        | Hành vi mong đợi                          |
+| ----------------------------------------------------------------- | ----------------------------------------- |
+| File > 5 MiB, nhiều hơn một file/request hoặc báo cáo gắn > 5 ảnh | Từ chối `400 VALIDATION_FAILED` (`BR-10`) |
+| File giả mạo đuôi (magic bytes không phải ảnh)                    | Từ chối `400`                             |
 
-**Tech note:** `POST /api/v1/uploads`, phục vụ ảnh tĩnh an toàn · `NFR-02`, `50-security-rbac.md`.
+**Tech note:** `POST /api/v1/uploads` và `GET /api/v1/uploads/:id` qua backend · `NFR-02`, `50-security-rbac.md`.
 
 ---
 
 ### S3.2 — [FE+BE] Người báo cáo gửi cảnh báo (`REPORTER`) (P0)
+
+**Execution:** BE: BE3 · FE: FE1 · Dependency: xem bảng §0.9 (`S3.2`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ Reporter, _tôi muốn_ gửi báo cáo sự cố kèm vị trí và ảnh, _để_ trung tâm SOC tiếp nhận xử lý kịp thời.
 
@@ -341,6 +547,8 @@
 ---
 
 ### S3.3 — [FE+BE] Nhập cảnh báo thủ công (`OPERATOR`) & Webhook tự động (`AUTOMATED`) (P0)
+
+**Execution:** BE: BE3 · FE: FE1 · Dependency: xem bảng §0.9 (`S3.3`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ Operator hoặc hệ thống cảm biến, _tôi muốn_ đẩy cảnh báo vào hàng đợi SOC qua nhập tay hoặc webhook, _để_ không bỏ sót nguồn tin nào.
 
@@ -361,6 +569,8 @@
 
 ### S3.4 — [FE+BE] Hàng đợi cảnh báo `NEW` & Phát hiện trùng lặp (P0)
 
+**Execution:** BE: BE3 · FE: FE1 · Dependency: xem bảng §0.9 (`S3.4`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ Operator, _tôi muốn_ xem hàng đợi cảnh báo mới và được gợi ý các cảnh báo/sự cố trùng lân cận, _để_ ưu tiên xử lý nhanh và tránh tạo trùng sự cố.
 
 **AC:**
@@ -373,6 +583,8 @@
 ---
 
 ### S3.5 — [FE+BE] Xử lý cảnh báo: Xác nhận, Loại bỏ, Gộp (P0)
+
+**Execution:** BE: BE3 · FE: FE1 · Dependency: xem bảng §0.9 (`S3.5`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ Operator, _tôi muốn_ xác nhận cảnh báo thành sự cố, loại bỏ cảnh báo giả hoặc gộp vào sự cố đang mở, _để_ chuyển giao sang quy trình điều phối.
 
@@ -400,6 +612,8 @@
 
 ### S4.1 — [FE+BE] Tạo sự cố trực tiếp & Xác nhận `NEW → CONFIRMED` (P0)
 
+**Execution:** BE: BE3 · FE: FE1 · Dependency: xem bảng §0.9 (`S4.1`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ Operator/Commander, _tôi muốn_ tạo trực tiếp một sự cố hoặc xác nhận sự cố từ trạng thái `NEW`, _để_ xử lý các tình huống phát sinh không qua hàng đợi cảnh báo.
 
 **AC:**
@@ -412,6 +626,8 @@
 ---
 
 ### S4.2 — [FE+BE] Xem danh sách, Chi tiết sự cố (`allowedActions`) & Che SĐT (`BR-09`) (P0)
+
+**Execution:** BE: BE3 · FE: FE2 (list), FE1 (detail) · Dependency: xem bảng §0.9 (`S4.2`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ người dùng có thẩm quyền, _tôi muốn_ xem danh sách và chi tiết sự cố trong phạm vi quyền của mình, _để_ nắm rõ hiện trạng và các hành động được phép thực hiện.
 
@@ -429,6 +645,8 @@
 ---
 
 ### S4.3 — [FE+BE] Cập nhật thông tin sự cố & Thay đổi mức ưu tiên (P0)
+
+**Execution:** BE: BE3 · FE: FE1 · Dependency: xem bảng §0.9 (`S4.3`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ Operator/Commander, _tôi muốn_ chỉnh sửa thông tin, vị trí hoặc nâng/hạ mức ưu tiên sự cố, _để_ hồ sơ phản ánh đúng thực tế hiện trường.
 
@@ -450,6 +668,8 @@
 
 ### S4.4 — [FE+BE] Đóng, Hủy và Mở lại sự cố (P0)
 
+**Execution:** BE: BE3 + BE1/BE4 · FE: FE1 · Dependency: xem bảng §0.9 (`S4.4`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ Operator/Commander, _tôi muốn_ đóng sự cố đã xử lý xong, hủy sự cố không còn hợp lệ hoặc mở lại sự cố nếu phát sinh lại, _để_ quản lý vòng đời sự cố khép kín.
 
 **AC:**
@@ -463,6 +683,8 @@
 ---
 
 ### S4.5 — [FE+BE] Nhật ký bất biến (`incident-logs`) & Timeline (P0)
+
+**Execution:** BE: BE2 · FE: FE1 · Dependency: xem bảng §0.9 (`S4.5`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ người dùng vận hành, _tôi muốn_ xem dòng thời gian mọi biến động của sự cố, _để_ truy vết trách nhiệm và phục vụ hậu kiểm.
 
@@ -482,6 +704,8 @@
 
 ### S5.1 — [FE+BE] Quản lý danh bạ lực lượng (`units`) (P0)
 
+**Execution:** BE: BE4 · FE: FE2 (đề xuất) · Dependency: xem bảng §0.9 (`S5.1`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ Admin/Operator, _tôi muốn_ xem và quản trị danh sách các đội lực lượng, _để_ nắm rõ năng lực ứng trực hiện có.
 
 **AC:**
@@ -494,6 +718,8 @@
 ---
 
 ### S5.2 — [FE+BE] Cập nhật ca trực (`AVAILABLE ↔ OFFLINE`) & Vị trí lực lượng (P0)
+
+**Execution:** BE: BE4 · FE: FE2 (đề xuất) · Dependency: xem bảng §0.9 (`S5.2`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ Responder hoặc điều phối viên, _tôi muốn_ bật/tắt ca trực và cập nhật tọa độ hiện tại của đội mình, _để_ hệ thống điều phối chính xác.
 
@@ -508,6 +734,8 @@
 ---
 
 ### S5.3 — [FE+BE] Thuật toán gợi ý lực lượng điều phối (P0)
+
+**Execution:** BE: BE4 · FE: FE1 (modal), FE2 (map) · Dependency: xem bảng §0.9 (`S5.3`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ Operator/Commander, _tôi muốn_ hệ thống gợi ý danh sách các đội sẵn sàng xếp hạng theo chuyên môn và khoảng cách gần nhất, _để_ ra quyết định giao lệnh nhanh chóng.
 
@@ -527,6 +755,8 @@
 
 ### S6.1 — [FE+BE] Giao lệnh điều phối thủ công (`POST /api/v1/dispatches`) (P0)
 
+**Execution:** BE: BE4 + BE1 · FE: FE1 · Dependency: xem bảng §0.9 (`S6.1`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ Operator/Commander, _tôi muốn_ giao lệnh điều phối cho một hoặc nhiều đơn vị sẵn sàng (kể cả ngoài gợi ý chuyên môn), _để_ xử lý sự cố kịp thời.
 
 **AC:**
@@ -543,6 +773,8 @@
 
 ### S6.2 — [FE+BE] Thu hồi lệnh điều phối (`CANCELLED`) (P0)
 
+**Execution:** BE: BE4 + BE1 · FE: FE1 · Dependency: xem bảng §0.9 (`S6.2`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ Operator/Commander, _tôi muốn_ thu hồi một lệnh đang hoạt động kèm lý do, _để_ điều chuyển lực lượng khác khi cần.
 
 **AC:**
@@ -556,6 +788,8 @@
 ---
 
 ### S6.3 — [FE+BE] Danh sách "Việc của tôi" & Chấp nhận/Từ chối lệnh (`RESPONDER`) (P0)
+
+**Execution:** BE: BE4 · FE: FE2 · Dependency: xem bảng §0.9 (`S6.3`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ Responder, _tôi muốn_ xem các lệnh giao cho đội mình và bấm Chấp nhận hoặc Từ chối (có lý do), _để_ xác nhận nhận nhiệm vụ hoặc báo lại nếu không thể thực hiện.
 
@@ -578,6 +812,8 @@
 
 ### S6.4 — [FE+BE] Cập nhật tiến độ hiện trường & Suy diễn trạng thái Sự cố (P0)
 
+**Execution:** BE: BE4 + BE1 · FE: FE2 · Dependency: xem bảng §0.9 (`S6.4`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ Responder, _tôi muốn_ cập nhật tiến độ `Đang đến → Đã đến → Hoàn thành` kèm ghi chú/ảnh kết quả, _để_ SOC theo dõi trực tiếp và hệ thống tự động cập nhật trạng thái sự cố.
 
 **AC:**
@@ -597,7 +833,7 @@
 
 ### S7.1 — [BE] Socket.IO Gateway, JWT Handshake & Room Routing (P0)
 
-**Backend DONE 03/12/2026:** triển khai sớm để test E2; Gateway/JWT E1/rooms/expiry và ngắt nhiều thiết bị sau commit đã kiểm thử socket thật. FE có lifecycle tương ứng và hướng dẫn [socket acceptance](../../backend/postman/SOCKET.md). Không đánh DONE thay S7.2/S7.4 hoặc toàn bộ E7.
+**Execution:** BE: BE4 · FE: — · Dependency: xem bảng §0.9 (`S7.1`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ backend, _tôi cần_ cổng WebSocket xác thực JWT và tự động phân phòng theo user/role/unit, _để_ truyền phát sự kiện đúng đối tượng.
 
@@ -613,6 +849,8 @@
 
 ### S7.2 — [BE] Domain Events & `RealtimeListener` (Post-Commit) (P0)
 
+**Execution:** BE: BE4 · FE: — · Dependency: xem bảng §0.9 (`S7.2`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ backend, _tôi cần_ tách biệt module nghiệp vụ khỏi Socket.IO thông qua `EventEmitter2`, _để_ không có phụ thuộc vòng và đảm bảo chỉ phát sự kiện sau khi transaction commit.
 
 **AC:**
@@ -625,6 +863,8 @@
 ---
 
 ### S7.3 — [FE] `SocketProvider`, Dedupe, Debounce & ConnectionBadge (P0)
+
+**Execution:** BE: — · FE: FE2 · Dependency: xem bảng §0.9 (`S7.3`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ người dùng web, _tôi muốn_ giao diện tự động làm mới dữ liệu khi có biến động và hiển thị rõ trạng thái kết nối, _để_ không cần F5 trang.
 
@@ -639,6 +879,8 @@
 ---
 
 ### S7.4 — [FE] Bản đồ Leaflet Trực tuyến (Operator / Reporter) (P0)
+
+**Execution:** BE: — · FE: FE2 (map), FE1 (report) · Dependency: xem bảng §0.9 (`S7.4`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ Operator/Commander (và Reporter khi gửi báo cáo), _tôi muốn_ quan sát sự cố, lực lượng trên bản đồ số Leaflet và lọc theo lớp/mức độ, _để_ điều phối trực quan theo vị trí thực tế.
 
@@ -658,6 +900,8 @@
 
 ### S8.1 — [BE] Lưu & Phát thông báo cá nhân (`NotificationsListener`) (P1)
 
+**Execution:** BE: BE2 · FE: — · Dependency: xem bảng §0.9 (`S8.1`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ hệ thống, _tôi cần_ lưu thông báo vào bảng `notifications` trước khi phát `notification.created`, _để_ không mất thông báo khi người dùng ngoại tuyến.
 
 **AC:**
@@ -671,6 +915,8 @@
 
 ### S8.2 — [FE+BE] Xem, Đếm chưa đọc & Đánh dấu đã đọc thông báo (P1)
 
+**Execution:** BE: BE2 · FE: FE2 (đề xuất) · Dependency: xem bảng §0.9 (`S8.2`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ người dùng, _tôi muốn_ xem danh sách thông báo của riêng tôi và đánh dấu đã đọc, _để_ nắm bắt các việc cần xử lý.
 
 **AC:**
@@ -683,6 +929,8 @@
 ---
 
 ### S8.3 — [FE+BE] Tác vụ nền quét vi phạm SLA (`@Cron`) (P1)
+
+**Execution:** BE: BE4 · FE: FE2 (đề xuất) · Dependency: xem bảng §0.9 (`S8.3`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ Operator/Commander, _tôi muốn_ nhận cảnh báo đỏ ngay khi cảnh báo chờ xác nhận hoặc sự cố đang xử lý vượt hạn mức SLA, _để_ can thiệp kịp thời.
 
@@ -702,6 +950,8 @@
 
 ### S9.1 — [FE+BE] API & Giao diện KPI Tổng quan + Sự cố cần chú ý (P1)
 
+**Execution:** BE: BE4 · FE: FE2 · Dependency: xem bảng §0.9 (`S9.1`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ Operator/Commander/Admin, _tôi muốn_ xem nhanh các chỉ số KPI vận hành và danh sách sự cố khẩn cấp/quá SLA, _để_ nắm tình hình toàn khu vực ngay khi mở Dashboard.
 
 **AC:**
@@ -716,6 +966,8 @@
 
 ### S9.2 — [FE+BE] Thống kê theo loại, thời gian & Thời gian phản hồi (P1)
 
+**Execution:** BE: BE4 · FE: FE2 · Dependency: xem bảng §0.9 (`S9.2`). Status/Branch/PR: theo plan con tương ứng.
+
 **Story:** _Là_ Commander/Admin, _tôi muốn_ xem biểu đồ cơ cấu sự cố theo loại/thời gian và thời gian phản hồi trung bình, _để_ đánh giá hiệu quả vận hành SOC.
 
 **AC:**
@@ -728,6 +980,8 @@
 ---
 
 ### S9.3 — [BE] Script giả lập cảnh báo & Bộ kiểm thử E2E Golden Flow (P0)
+
+**Execution:** BE: BE1 (đề xuất điều phối), BE3+BE4 (hỗ trợ) · FE: — · Dependency: xem bảng §0.9 (`S9.3`). Status/Branch/PR: theo plan con tương ứng.
 
 **Story:** _Là_ đội phát triển, _tôi cần_ script bắn cảnh báo tự động và bộ E2E test luồng vàng MVP, _để_ nghiệm thu ổn định toàn hệ thống.
 

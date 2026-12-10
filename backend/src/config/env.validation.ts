@@ -32,6 +32,19 @@ const postgresUrlSchema = z
     message: 'DATABASE_URL must use postgres:// or postgresql:// scheme',
   });
 
+const r2Setting = (schema: z.ZodString) =>
+  z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    schema.optional(),
+  );
+
+const r2Keys = [
+  'R2_ACCOUNT_ID',
+  'R2_ACCESS_KEY_ID',
+  'R2_SECRET_ACCESS_KEY',
+  'R2_BUCKET_NAME',
+] as const;
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -62,6 +75,20 @@ const envSchema = z
     ALERT_API_KEY: z.string().min(32),
     CORS_ORIGIN: httpUrlListSchema,
     UPLOAD_DIR: z.string().trim().min(1).default('uploads'),
+    R2_ACCOUNT_ID: r2Setting(
+      z
+        .string()
+        .trim()
+        .regex(/^[a-f0-9]{32}$/i),
+    ),
+    R2_ACCESS_KEY_ID: r2Setting(z.string().trim().min(1)),
+    R2_SECRET_ACCESS_KEY: r2Setting(z.string().trim().min(1)),
+    R2_BUCKET_NAME: r2Setting(
+      z
+        .string()
+        .trim()
+        .regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/),
+    ),
     SLA_CHECK_INTERVAL_SECONDS: z.coerce.number().int().min(1).default(30),
 
     THROTTLE_TTL_MS: z.coerce.number().int().min(1000).default(60000),
@@ -69,6 +96,13 @@ const envSchema = z
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).optional(),
   })
   .superRefine((data, ctx) => {
+    if (r2Keys.some((key) => data[key] !== undefined)) {
+      for (const key of r2Keys) {
+        if (data[key] === undefined) {
+          ctx.addIssue({ code: 'custom', path: [key], message: 'Required when R2 is configured' });
+        }
+      }
+    }
     if (data.JWT_REFRESH_SECRET === data.JWT_ACCESS_SECRET) {
       ctx.addIssue({
         code: 'custom',

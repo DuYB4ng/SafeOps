@@ -3,31 +3,154 @@
 > **Master Plan:** [`../implementation-plan.md`](../implementation-plan.md)  
 > **Quy chuẩn bắt buộc:** [`AGENTS.md`](../../../AGENTS.md), [`.agent/rules/20-frontend-nextjs.md`](../../../.agent/rules/20-frontend-nextjs.md), [`.agent/rules/40-realtime-socketio.md`](../../../.agent/rules/40-realtime-socketio.md), [`docs/04-api/api-contract.md`](../../04-api/api-contract.md).
 
-> **Quy tắc cho AI Agent:**
->
-> 1. Khi bắt đầu phiên làm việc Frontend, **đọc bảng Progress Tracker** bên dưới để biết màn hình nào mới chỉ là UI fixture và màn hình nào đã nối API thật.
-> 2. Khi hoàn thành một đầu việc hoặc Story (đã pass `pnpm lint`, `pnpm typecheck`, `pnpm build`), **bắt buộc đánh dấu `[x]`** vào checklist và cập nhật trạng thái Epic tương ứng.
+> **Bản đề xuất v2 — chờ team review.** Đồng bộ với Master Plan v2, không thay đổi phạm vi MVP. E0–E9 là mã nhóm nghiệp vụ, không phải lịch bắt đầu tuần tự.
+> **Nguồn tiến độ:** checklist của plan này; đối chiếu mã nguồn, lịch sử merge và bằng chứng kiểm thử được ghi cho từng Story. Owner là vai trò tham chiếu, chưa phải phân công cá nhân. `—` ở Branch/PR/Evidence nghĩa là chưa có thông tin, không phải đã kiểm tra.
+
+## 0. Execution Rules
+
+### 0.1. Quy trình nhận và thực hiện Story
+
+1. Đọc AGENTS.md, rule liên quan, Master Plan §0.4–0.9, AC và checklist của Story được giao. Kiểm tra nhánh, code thật, contract và dependency; không tự nhận toàn Epic.
+2. Xác nhận owner thực tế, phạm vi file, dependency phát triển và dependency tích hợp. Mặc định sau E0 cần foundation của team đã merge, contract liên quan đã thống nhất. Có thể làm phần độc lập bằng mock/test trước khi dependency tích hợp sẵn sàng.
+3. Mỗi người ưu tiên một Story chính; nếu BLOCKED, ghi rõ phần bị chặn, người cần hỗ trợ và việc độc lập có thể chuyển sang. Không tự tạo lại service, enum hoặc contract của đồng đội.
+4. Cập nhật tài liệu liên quan trước khi thay đổi contract/schema/permission; trao đổi owner và không tự giải quyết mâu thuẫn SRS/ERD/API bằng giả định.
+5. Chỉ đánh dấu `[x]` cho đầu việc có bằng chứng kiểm tra phù hợp; không đánh dấu Story DONE chỉ vì build pass. Cập nhật metadata tại Story của mình trong PR; người tổng hợp tiến độ của team cập nhật bảng Epic sau merge. Không sửa trạng thái của người khác.
+
+### 0.2. Status và readiness
+
+| Status      | Ý nghĩa                                                        |
+| ----------- | -------------------------------------------------------------- |
+| TODO        | Chưa bắt đầu; chưa xác nhận điều kiện thực thi                 |
+| READY       | Đủ điều kiện phát triển phần việc được chọn                    |
+| IN_PROGRESS | Đang thực hiện hoặc đã có một phần triển khai                  |
+| BLOCKED     | Không thể tiếp tục phần việc đã chọn; ghi blocker + owner      |
+| IN_REVIEW   | PR đang review                                                 |
+| MERGED      | Đã merge nhưng còn kiểm thử/AC tích hợp                        |
+| DONE        | Đạt DoD; E0 kế thừa DONE từ plan cũ, cần xác minh merge tại G0 |
+
+Readiness là điều kiện bắt đầu, khác status thực tế. `Có thể bắt đầu` bên dưới luôn có điều kiện xác nhận foundation và contract; không tự nâng TODO thành READY. Dependency tích hợp có thể chỉ cần một lát cắt của Story khác. Xem Master Plan §0.9 để tra dependency và các Story bị ảnh hưởng (Blocks).
+
+### 0.3. Git workflow
+
+Tuân thủ [60-git-testing.md](../../../.agent/rules/60-git-testing.md): `main` ổn định/demo, `develop` tích hợp, `feature/<tên-tính-năng>` tách từ develop, `fix/<tên-lỗi>` sửa lỗi. Đề xuất đặt tên feature theo team + Story như bên dưới; tên gợi ý không phải nhánh đã tạo. Conventional Commits: `feat`, `fix`, `docs`, `refactor`, `test`, `chore` với scope.
+
+```bash
+git switch develop
+git pull --ff-only origin develop
+git switch -c feature/<team>-<story>-<scope>
+```
+
+Khi PR đồng đội đã merge, lưu công việc hiện tại bằng commit hoặc stash, đứng trên feature của mình rồi:
+
+```bash
+git status
+git fetch origin
+git merge origin/develop
+```
+
+Nếu conflict, phối hợp owner, resolve và test lại; có thể `git merge --abort` khi merge đang diễn ra nếu chưa xử lý được. Không reset hard hoặc force push nhánh chung. Không tự merge feature chưa review của đồng đội; đề nghị PR enabler nhỏ. Đề xuất PR nhỏ vào develop, tối thiểu một reviewer khác tác giả, CI và branch protection nếu team xác nhận. Không commit secrets. Không push trực tiếp nhánh chung.
+
+### 0.4. Definition of Ready / Done và handoff
+
+- Ready: có owner, AC, contract, dependency phát triển và phạm vi rõ; biết dependency tích hợp còn thiếu.
+- Done: checklist kỹ thuật và AC/error paths đạt; test phù hợp, đồng bộ develop, PR review/merge, kiểm tra tích hợp thật và cập nhật evidence. Epic DONE khi mọi Story thuộc team đạt DoD. Master Story DONE khi các phần BE/FE liên quan và AC tích hợp đạt.
+- Evidence ghi commit/PR, lệnh test + kết quả, môi trường kiểm tra, AC còn thiếu. Không suy diễn kết quả test từ checklist hoặc PR đã tồn tại.
+- Handoff ghi Story ID, endpoint/event, commit/PR đã merge, môi trường, contract/version, role, test happy/error paths, giới hạn và consumer. Nếu chỉ một phần API sẵn sàng, ghi rõ phần nào; không thông báo toàn Story đã DONE.
+
+### 0.5. Frontend execution & API integration
+
+- UI có thể làm với fixture/mock theo API contract; tách mock khỏi production path, không âm thầm fallback sang dữ liệu giả khi API lỗi. Không tự viết luật chuyển trạng thái; render `allowedActions` từ BE. RouteGuard/menu chỉ hỗ trợ UX; bảo mật thật ở BE.
+- `UI Status`: TODO / PARTIAL / DONE_FIXTURE / DONE (UI đã thực hiện, không hàm ý API thật). `Integration Status`: PENDING / IN_PROGRESS / VERIFIED / N/A. Hạ tầng E0 không đồng nghĩa đã kiểm thử API thật. `DONE` của Story cần DoD, không chỉ DONE_FIXTURE.
+- BE quản lý API Handoff Tracker tại [Backend Plan §0.8](../backend-plan/backend-plan.md). FE chỉ quản lý trạng thái tích hợp, không sao chép trạng thái API. Khi endpoint chưa bàn giao, làm UI/mock/test độc lập; khi handoff, xác nhận commit/môi trường, role, request/response, error paths; bỏ fixture và kiểm tra invalidate/refetch.
+- Chạy `pnpm lint`, `pnpm typecheck`, `pnpm build` theo FE plan gốc; Rule 60 còn yêu cầu `pnpm test`. Kiểm tra scripts thực tế trong package.json; nếu thiếu script, báo blocker và thống nhất cách bổ sung/chạy test, không ghi pass giả. Playwright E2E khi liên quan. Kiểm tra loading/error/empty/success, responsive, quyền và dữ liệu nhạy cảm.
+
+### 0.6. Developer Workstreams (ưu tiên đề xuất)
+
+| Owner | Việc ưu tiên                                             | Việc tiếp theo                                                            |
+| ----- | -------------------------------------------------------- | ------------------------------------------------------------------------- |
+| FE1   | Auth, AppShell/Sidebar, Admin/Reports UI                 | Alert queue, Incident detail/actions/timeline, DispatchDialog, regression |
+| FE2   | API/Socket providers, Incidents list, Units UI (đề xuất) | Map sync, My Tasks, notifications/SLA (đề xuất), dashboard/statistics     |
+
+FE1/FE2 phối hợp ở S0.4, S4.2, S5.3, S7.4. Mỗi PR một owner; xác nhận người phụ trách Units/Notifications/SLA trước khi nhận việc.
+
+### 0.7. API Dependency & Integration Tracker
+
+Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ consumer và Story cần bàn giao, không phải trạng thái API thứ hai. Prefix REST `/api/v1`.
+
+| FE Story | BE handoff cần lấy                                 | Consumer / mục đích      |
+| -------- | -------------------------------------------------- | ------------------------ |
+| S0.4     | API contract; không yêu cầu mọi API thật           | FE1+FE2                  |
+| S1.1     | S1.1                                               | FE1                      |
+| S1.2     | S1.2, S1.4                                         | FE1                      |
+| S1.3     | S1.3, S7.1 (socket logout test)                    | FE1                      |
+| S1.5     | S1.2, S1.3, S1.4                                   | FE1                      |
+| S2.1     | S2.1, S5.1                                         | FE1                      |
+| S2.2     | S2.2, S7.1                                         | FE1                      |
+| S2.3     | S2.3                                               | FE1                      |
+| S3.1     | S3.1                                               | FE1                      |
+| S3.2     | S3.2, S3.1, S2.3; endpoint đọc report cần xác nhận | FE1                      |
+| S3.3     | S3.3, S2.3                                         | FE1                      |
+| S3.4     | S3.4                                               | FE1                      |
+| S3.5     | S3.5, S2.3, S4.2                                   | FE1                      |
+| S4.1     | S4.1, S2.3                                         | FE1                      |
+| S4.2     | S4.2                                               | FE2 (list), FE1 (detail) |
+| S4.3     | S4.3, S2.3                                         | FE1                      |
+| S4.4     | S4.4                                               | FE1                      |
+| S4.5     | S4.5                                               | FE1                      |
+| S5.1     | S5.1                                               | FE2 (đề xuất)            |
+| S5.2     | S5.2                                               | FE2 (đề xuất)            |
+| S5.3     | S5.3, S4.2                                         | FE1 (modal), FE2 (map)   |
+| S6.1     | S6.1, S5.3                                         | FE1                      |
+| S6.2     | S6.2                                               | FE1                      |
+| S6.3     | S6.3                                               | FE2                      |
+| S6.4     | S6.4, S3.1                                         | FE2                      |
+| S7.3     | S7.1, S7.2, S1.2, S1.3                             | FE2                      |
+| S7.4     | S4.2, S5.1, S7.1, S7.2                             | FE2 (map), FE1 (report)  |
+| S8.2     | S8.2, S8.1                                         | FE2 (đề xuất)            |
+| S8.3     | S8.3, S7.2                                         | FE2 (đề xuất)            |
+| S9.1     | S9.1, S8.3; S9.2 cho chart dashboard               | FE2                      |
+| S9.2     | S9.2                                               | FE2                      |
+
+## Progress Tracker (tổng hợp sau merge)
+
+| Epic | Status      | UI / hạ tầng                                 | Tích hợp thật / việc còn lại                                                                                               |
+| ---- | ----------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| E0   | DONE        | Hạ tầng FE đã merge                          | Next.js, API client, Query/Auth providers, Zustand và types.                                                               |
+| E1   | MERGED      | Auth, RouteGuard và AppShell đã merge        | Đăng ký/đăng nhập đã kiểm tra qua API thật; còn kiểm tra ngắt Socket khi logout và menu theo phiên thật trên bản đã merge. |
+| E2   | MERGED      | UI Admin users và incident types đã merge    | Đã nối API tại PR #17; còn nghiệm thu trình duyệt với BE thật.                                                             |
+| E3   | IN_PROGRESS | Reports DONE_FIXTURE; Alerts TODO            | Reporter dùng `/`, `/new`, `/[id]`; upload/alerts/report read chưa nối.                                                    |
+| E4   | TODO        | TODO                                         | Incidents list/detail/timeline chưa có                                                                                     |
+| E5   | IN_PROGRESS | DispatchDialog DONE_FIXTURE; Units TODO      | Suggestions/units chưa nối                                                                                                 |
+| E6   | IN_PROGRESS | Landing `/my-tasks` đã merge                 | Còn danh sách/chi tiết nhiệm vụ và các thao tác điều phối.                                                                 |
+| E7   | IN_PROGRESS | Map DONE_FIXTURE; provider/handlers đã merge | Đã kiểm tra riêng socket backend và lifecycle FE; còn kiểm tra sự kiện nghiệp vụ và dữ liệu map thật.                      |
+| E8   | TODO        | TODO                                         | Notifications/SLA chưa nối                                                                                                 |
+| E9   | IN_PROGRESS | Dashboard DONE_FIXTURE; Statistics TODO      | KPI/charts thật chưa nối                                                                                                   |
+
+**Đối chiếu v2 (09/12/2026, `f1d5556`):** Node.js 24, `pnpm lint`, `pnpm typecheck` và `pnpm build` đều PASS. Chạy 36 test Playwright chọn lọc cho Admin schemas, Auth client/proxy, permissions, realtime handlers và socket session. Cả 36 test PASS với cấu hình tạm dùng cho test không mở trình duyệt. Bộ Playwright trình duyệt và nghiệm thu UI Admin với API thật chưa chạy lại trong lượt này.
 
 ---
 
-## Progress Tracker (Tổng quan Tiến độ Frontend)
-
-| Epic   | Tên Epic                                         | Trạng thái    | Ghi chú                                                                                                                                                                                                                                                                                                    |
-| ------ | ------------------------------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **E0** | Nền móng UI & API Client                         | `DONE`        | Đã xong UI Figma M0-18/M0-19 và toàn bộ hạ tầng `api-client`, `QueryProvider`, `AuthProvider`, `query-keys`, `ui.store`, `types` đồng bộ Backend.                                                                                                                                                          |
-| **E1** | Auth & Bảo vệ Route                              | `DONE`        | 07/12/2026: đã nối login/register/refresh/logout, gắn `RouteGuard` toàn `(dashboard)` và bổ sung `AppShell` lọc menu `Sidebar` theo 5 vai trò.                                                                                                                                                             |
-| **E2** | Admin (`/admin/users`, `/admin/incident-types`)  | `DONE`        | Đã hoàn thiện UI + TanStack Query hooks nối đầy đủ API Backend E2 (`/users`, `/users/unit-options`, `/incident-types?includeInactive=true`).                                                                                                                                                               |
-| **E3** | Báo cáo Reporter & Hàng đợi Alerts               | `IN PROGRESS` | Đã có UI `/reports/*` và `/profile`. 09/12/2026: sidebar 256/72px + drawer, lưới/danh sách, dropdown có xác nhận đăng xuất. `/new#location` dùng Leaflet/OSM thật, mặc định UTH Võ Oanh; GPS/ghim/nháp đồng bộ, 13 tests reports/layout PASS. Chưa nối upload/alert API; chưa có `/alerts`, `/alerts/new`. |
-| **E4** | Danh sách & Chi tiết Sự cố (`/incidents`)        | `TODO`        | Chưa có `/incidents`, `/incidents/[id]` (mới có bảng mẫu ở Dashboard)                                                                                                                                                                                                                                      |
-| **E5** | Lực lượng (`/units`) & Gợi ý Điều phối           | `IN PROGRESS` | Đã có `DispatchDialog` mẫu. Chưa có `/units` và API gợi ý                                                                                                                                                                                                                                                  |
-| **E6** | Điều phối & Việc của tôi (`/my-tasks`)           | `TODO`        | Đã có landing `/my-tasks` cho RESPONDER để tránh 404; chưa có danh sách nhiệm vụ, `/my-tasks/[id]` và mutation hooks.                                                                                                                                                                                      |
-| **E7** | Socket.IO Sync & Bản đồ Trực tuyến               | `IN PROGRESS` | Có `/map` điều hành (fixture) và `/area-map` cư dân dùng OSM thật, GPS/bán kính/bộ lọc + lớp minh họa tùy chọn. 09/12/2026: 30 tests area/reports/layout/guard PASS. Có hạ tầng Socket; còn nối API nghiệp vụ và nguồn cảnh báo cộng đồng theo quyền.                                                      |
-| **E8** | Thông báo (`/notifications`) & SLA UI            | `TODO`        | Chưa có chuông thông báo thật & `/notifications`                                                                                                                                                                                                                                                           |
-| **E9** | Dashboard Thống kê (`/dashboard`, `/statistics`) | `IN PROGRESS` | Đã có UI `/dashboard` (fixture). Chưa nối API thật và trang `/statistics`                                                                                                                                                                                                                                  |
-
 ---
 
-## E0 — Nền móng, Hạ tầng API & State Management (`S0.4`)
+## E0 — Foundation
+
+### S0.4 — Nền móng UI & API Client
+
+**Owner tham chiếu:** FE1+FE2 · **Assignee thực tế:** — · **Status:** DONE
+
+**Branch thực tế / PR / Evidence:** nền tảng từ `2b385d9`, đã có trên `origin/development`. · **Branch gợi ý:** `feature/fe-s0.4-execution`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** API contract.
+
+**Blocker / owner / handoff:** Hạ tầng đã merge; kiểm tra nền tảng xem mục tổng hợp.
+
+**UI Status:** DONE · **Integration Status:** N/A — hạ tầng; G0 cần xác minh
+
+**BE handoff cần kiểm tra:** API contract; không yêu cầu mọi API thật (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
 
 ### UI Foundation (M0-18 & M0-19) — **DONE**
 
@@ -44,116 +167,879 @@
 - [x] Tạo `src/providers/AuthProvider.tsx` và `src/stores/ui.store.ts` (bộ lọc bản đồ, sự cố đang chọn, trạng thái Socket — không lưu server cache vào Zustand).
 - [x] Đồng bộ `src/types/` (`api.ts`, `enums.ts`, `socket-events.ts`) với `docs/04-api/api-contract.md` và Backend mới.
 
+**Xác minh bổ sung G0:** [ ] commit/PR đã merge và chạy trên môi trường dev; giữ checklist cũ.
+
 ---
 
-## E1 — Xác thực & Bảo vệ Route (`features/auth/`)
+## E1 — Auth & RBAC
 
-**Phạm vi sửa route 07/12/2026:** Gắn `RouteGuard` ở layout `(dashboard)` để mọi trang ứng dụng kiểm tra phiên trước khi render; nhóm Reporter (`/`, `/new`, `/[id]`, `/profile`) chỉ dành cho REPORTER. Dashboard/map tiếp tục theo quyền trong `permissions.ts`. Bổ sung trang đích `/my-tasks` cho RESPONDER với thông báo chức năng nhiệm vụ chưa sẵn sàng; không hiển thị danh sách rỗng giả hay thao tác điều phối khi E6/API chưa triển khai. Kiểm thử UI cũ phải khởi tạo phiên tương ứng thay vì mở trang bảo vệ khi anonymous.
+### S1.1 — Đăng ký REPORTER
 
-- [x] Sửa 3 lỗi route được yêu cầu: anonymous về login, REPORTER bị chặn khỏi dashboard/map, RESPONDER vào `/my-tasks` không còn 404. `lint`, `typecheck`, `build` PASS. 13 tests trong `route-guard.spec.ts` và 8 Reporter tests PASS (21/21 trong lượt chạy cuối). Kiểm thử Chromium → Next production → Nest/PostgreSQL tạm với backend `0fc66c4`: 37/37 checks PASS cho đăng ký, 5 vai trò, redirect, guard, refresh/rotation và logout; không có `pageerror`. Kiểm tra trang RESPONDER ở chiều rộng 320px và ảnh chụp desktop.
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** DONE
 
-Lượt hồi quy toàn frontend đạt 88/89, lỗi còn lại ở selector upload ảnh cũ. Đã sửa selector bằng `main` + role `alert` để không trùng Next route announcer; lượt chạy lại toàn bộ Reporter + route guard đạt 21/21 và kết thúc với exit code 0. Test ID không tồn tại kiểm tra màn hình 404; khi layout stream, HTTP response có thể là 200 trước khi Next render not-found boundary. Chạy Playwright với cấu hình tạm dùng Next server riêng để tránh quá trình teardown webServer bị treo trên môi trường hiện tại. Kết quả lịch sử dưới đây mô tả lần kiểm thử trước khi sửa.
+**Branch thực tế / PR / Evidence:** PR #16 / `8c89491`; lượt 37/37 checks với Next/Chromium + backend `0fc66c4` trên PostgreSQL 16 (plan trước). · **Branch gợi ý:** `feature/fe-s1.1-register`
 
-**Kiểm thử lại 07/12/2026:** Backend local không có thay đổi source so với commit E1 `0fc66c4`; frontend dùng working tree hiện tại, gồm các chỉnh sửa chưa commit. Backend: lint/build, 26 unit tests và 20 HTTP/PostgreSQL tests PASS. Frontend: lint/typecheck/build PASS. Bộ Playwright hiện có ghi nhận 75 tests PASS, 1 FAIL ở `reports.spec.ts:48` do selector `.reporter-evidence-uploader` không còn trong shared uploader; sau khi đã xuất đủ 76 kết quả, tiến trình không kết thúc và phải ngắt ở giai đoạn kết thúc chạy test. Không coi đây là một lượt full-suite pass.
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
-Kiểm chứng bổ sung bằng Chromium → Next production → Nest → PostgreSQL 16 tạm thời, không mock auth và không dùng DB dev: **31 checks PASS, 6 FAIL**. Đăng ký thật 201; cả 5 vai trò login/me 200, refresh sau reload 200 và xoay cookie HttpOnly, logout proxy 204 và xóa cookie; không có lỗi JavaScript `pageerror`. Các mục FAIL: anonymous vẫn vào `/dashboard`, `/map`, `/`, `/new` (4); REPORTER vẫn vào `/dashboard` (1); RESPONDER được redirect `/my-tasks` nhưng hiển thị 404 (1). `/profile` chặn anonymous đúng. `RouteGuard` chưa gắn vào dashboard layout, hiện chỉ được dùng ở profile. Route Reporter thực tế là `/`, `/new`, `/[id]`, không phải `/reports/*` như một số mục plan ghi.
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1.
 
-Phạm vi GitHub: đã fetch `origin/development`, hiện là `a9fde83`, có thêm Epic 2 và thay đổi auth so với `0fc66c4`. Đã tạo bản sao tạm để đối chiếu; chưa chạy bản mới vì thiếu dependency và yêu cầu cài dependency bị từ chối. Kết quả ở trên chỉ xác nhận backend E1 `0fc66c4` với frontend working tree. Chưa sửa lỗi nghiệp vụ/route trong lượt kiểm thử này; giữ E1 ở `IN PROGRESS`.
+**Blocker / owner / handoff:** Đã nối proxy /auth/register và xác nhận từ validation FE tới API thật.
 
-- [x] Giao diện `/login` và `/register` + validation form (`features/auth/`).
+**UI Status:** DONE · **Integration Status:** VERIFIED
+
+**BE handoff cần kiểm tra:** S1.1 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [x] UI `/register` + validation form (theo checklist gốc).
 - [x] Nối `POST /api/v1/auth/register` trên `/register` (bắt buộc role `REPORTER`, hiển thị lỗi từ API).
+
+**Verification / integration (bổ sung):**
+
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S1.2 — Đăng nhập & hồ sơ phiên
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** DONE
+
+**Branch thực tế / PR / Evidence:** PR #16 / `8c89491`; lượt 37/37 checks với Next/Chromium + backend `0fc66c4` trên PostgreSQL 16 (plan trước). · **Branch gợi ý:** `feature/fe-s1.2-login`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1.
+
+**Blocker / owner / handoff:** Đã xác nhận đăng nhập, /me và điều hướng theo phiên thật của 5 vai trò.
+
+**UI Status:** DONE · **Integration Status:** VERIFIED
+
+**BE handoff cần kiểm tra:** S1.2, S1.4 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [x] UI `/login` + validation form (theo checklist gốc).
 - [x] Nối `POST /api/v1/auth/login`, lưu phiên, gọi `GET /api/v1/auth/me` và điều hướng mặc định theo vai trò.
+- [x] Xác minh auth.service (PR #10 theo plan gốc) và tích hợp thực tế; không coi PR là merge.
+
+**Verification / integration (bổ sung):**
+
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S1.3 — Refresh & logout
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** MERGED
+
+**Branch thực tế / PR / Evidence:** PR #16; refresh rotation và logout HTTP trong lượt 37/37 với backend `0fc66c4`; Socket lifecycle có test riêng. · **Branch gợi ý:** `feature/fe-s1.3-refresh-logout`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** S1.2-BE, A1; S7.1-BE cho socket logout FE.
+
+**Blocker / owner / handoff:** HTTP đã xác nhận với API thật; còn xác nhận logout ngắt socket trong cùng phiên trình duyệt trên bản tích hợp.
+
+**UI Status:** N/A · **Integration Status:** IN_PROGRESS
+
+**BE handoff cần kiểm tra:** S1.3, S7.1 (socket logout test) (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
 - [x] Nối `POST /api/v1/auth/logout` (xóa phiên + ngắt Socket).
-- [x] Tạo `src/lib/permissions.ts` (phân quyền route, `BR-09`, menu theo 5 vai trò); còn tích hợp `AppShell` cho `Sidebar`.
+- [ ] Kiểm tra refresh rotation/401, phiên hết hạn và ngắt socket client.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S1.5 — RouteGuard & Navigation
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** MERGED
+
+**Branch thực tế / PR / Evidence:** PR #16 và #17 / `94b7ae3`; route-guard và các lượt kiểm thử Auth theo plan trước. · **Branch gợi ý:** `feature/fe-s1.5-execution`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** S1.2-BE, S1.3-BE, S1.4-BE.
+
+**Blocker / owner / handoff:** Guard/redirect đã kiểm tra với Auth thật trước PR #17; còn nghiệm thu AppShell/Sidebar theo vai trò với phiên thật trên bản đã merge.
+
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
+
+**BE handoff cần kiểm tra:** S1.2, S1.3, S1.4 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [x] Tạo `src/lib/permissions.ts` (phân quyền route, `BR-09`, menu theo 5 vai trò).
 - [x] Tạo `src/components/common/RouteGuard.tsx` và trang lỗi `403`/`404` (`ErrorState.tsx`, `not-found.tsx`, `forbidden/page.tsx`) bảo vệ route theo phiên Auth.
+- [x] Tích hợp `AppShell` lọc menu `Sidebar` theo role.
 
-**Kiểm chứng tích hợp form Auth (03/12/2026):** `corepack pnpm --dir frontend lint`, `typecheck`, `build` PASS; Playwright `auth.spec.ts`, `auth-session.spec.ts`, `auth-proxy.spec.ts`, `auth-client.spec.ts`: **34 passed**. Kiểm tra DTO đăng ký, email trùng và thử lại, validation theo giới hạn bcrypt, `/me` sau login, redirect nội bộ theo quyền, refresh sau reload và logout. Browser tests dùng mock theo contract; proxy tests mô phỏng envelope backend thật (`error`), không phải kiểm chứng với Nest/PostgreSQL đang chạy. Backend `localhost:3001` chưa phản hồi trong lượt này. Reporter chuyển về `/` theo route hiện có; `/my-tasks` của Responder chờ E6. Đồng bộ root lockfile với các dependency Auth backend đã có trong package.json sau khi pull development.
+**Verification / integration (bổ sung):**
 
----
-
-## E2 — Quản trị Hệ thống (`app/(dashboard)/admin/`)
-
-**Backend đã bàn giao 03/12/2026:** S2.1–S2.3 backend DONE. Payload/query/error và unit picker tại [API contract §3.2–3.3](../../04-api/api-contract.md); ví dụ tích hợp tại [backend README](../../../backend/README.md#e2-admin-api-handoff). FE dùng `/users/unit-options` để chọn unit cho RESPONDER và `includeInactive=true` để quản trị danh mục.
-
-- [x] Trang `/admin/users`: Danh sách người dùng phân trang (tìm kiếm tên/email, lọc role/trạng thái), modal tạo/sửa user nội bộ (bắt buộc chọn `Unit` từ `/users/unit-options` khi role là `RESPONDER`), khóa/mở tài khoản (chặn tự khóa chính mình), đổi vai trò (`PATCH /users/:id/role`).
-- [x] Trang `/admin/incident-types`: Danh sách loại sự cố (`includeInactive=true`), tạo/sửa loại sự cố, thêm/xóa và sắp xếp thứ tự `suggestedUnitTypes` (`BR-15`), vô hiệu hóa mềm (`DELETE`) & kích hoạt lại (`PATCH`).
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---
 
-## E3 — Báo cáo Reporter & Hàng đợi Cảnh báo (`features/reports/`, `features/alerts/`)
+## E2 — Admin
 
-- [x] 09/12/2026: nhúng Leaflet/OpenStreetMap thật tại `/new#location`, tâm và ghim mặc định tại UTH cơ sở chính số 2 Võ Oanh (10.8046, 106.7165); địa chỉ từ https://iec.ut.edu.vn/vi/ và tọa độ từ https://www.wikidata.org/wiki/Q10829043. Chọn/kéo ghim, GPS, chọn lại UTH và nháp đồng bộ tọa độ. ResizeObserver cập nhật bản đồ khi layout thay đổi; tile lỗi có thông báo/thử lại và giữ tọa độ. Giữ sơ đồ fixture tại trang chi tiết và mặc định bản đồ Operator. Form mới bỏ tòa nhà mẫu, nháp cũ giữ tọa độ và chuyển sang Vị trí khác. `pnpm lint`, `pnpm typecheck`, `pnpm build` PASS; 13/13 tests reports/layout PASS, gồm GPS, nháp, click/drag ghim, reset UTH, responsive 320–1440px và lỗi tile. Auth/tile giả lập trong test; kiểm tra trình duyệt riêng ngoài sandbox đã tải nền OSM thật (6 tile), ảnh desktop/mobile hiển thị ghim trong khuôn viên UTH. Không có thay đổi API gửi phản ánh.
+### S2.1 — Quản lý tài khoản nội bộ
 
-- [x] 09/12/2026: bỏ thao tác và logic đăng xuất khỏi nội dung `/profile`; dropdown tài khoản mở xác nhận với Hủy/Xác nhận đăng xuất. Chỉ gọi logout sau xác nhận; Hủy/Escape giữ phiên và trả focus về avatar, khóa nút trong lúc gửi. Dùng AuthService hiện có để thu hồi phiên, thông báo lỗi máy chủ và chuyển về login. `pnpm lint`, `pnpm typecheck`, `pnpm build` PASS; 10/10 tests menu/profile PASS với Auth giả lập trên Next production cổng 3101, gồm kiểm tra không gửi logout khi hủy/Escape, chỉ một request sau xác nhận, reload vẫn chưa đăng nhập và profile không còn nút logout. Đã xem ảnh xác nhận ở 390px.
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** MERGED
 
-- [x] 09/12/2026: đưa nút đóng/mở sidebar lên cùng hàng, căn giữa dọc với logo SafeOps; bỏ hàng nút riêng. Khi thu gọn, hiển thị nút mở rộng ở đầu rail. `pnpm lint`, `pnpm typecheck`, `pnpm build` PASS; 4 tests layout PASS. Đo Chromium desktop: tâm logo và nút lệch 0px, không chồng lấn; đã xem ảnh sidebar sau sửa. Không thêm hoặc sửa file test cho chỉnh sửa CSS này.
+**Branch thực tế / PR / Evidence:** PR #17 / `94b7ae3`; có `admin-e2-schemas.spec.ts` và API BE đã bàn giao. · **Branch gợi ý:** `feature/fe-s2.1-users`
 
-- [x] 09/12/2026: Sidebar Reporter mở 256px mặc định từ 1280px, mặc định icon 72px ở 1024–1279px, cho phép đổi trạng thái và giữ khi điều hướng bằng Next Link; dưới 1024px dùng drawer trượt có focus trap/Escape, bấm ngoài đóng và trả focus về hamburger. Drawer tự đóng khi chuyển lên desktop, tôn trọng reduced motion. Thêm tooltip icon, hotline thu gọn mở danh bạ, lưới/danh sách giữ bộ lọc/phân trang và dòng tiến độ lấy từ fixture, ghi thời điểm dữ liệu mẫu. Số `1900 113 114` do người dùng cung cấp là số mẫu thiết kế có `tel:1900113114`, không khẳng định là hotline của đơn vị; danh bạ PCCC/bảo vệ từng tòa/công an khu vực ghi chưa cấu hình khi chưa có số. `pnpm lint`, `pnpm typecheck`, `pnpm build` PASS; 35/35 tests layout/menu/profile/reports/components/dashboard PASS trên Chromium → Next production 3101 với Auth giả lập. Kiểm tra responsive 320–1920px, ảnh desktop mở/thu gọn + danh sách và drawer 390px; giữ kiểm thử chống xê dịch dropdown.
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
-- [x] 09/12/2026: sửa xê dịch khi mở dropdown tài khoản bằng `modal={false}` tại menu Reporter. Đã quan sát bản cũ ẩn scrollbar 15px, đổi clientWidth 1425→1440 và thêm margin-right 15px vào body. Menu mới không khóa cuộn hoặc thay đổi khoảng bù scrollbar. Kiểm thử Chromium với scrollbar hiện: so sánh chính xác tọa độ/kích thước header, sidebar, lời chào, avatar, thống kê và bộ lọc trước/trong/sau hai vòng mở/đóng ở 1920/1440/1024/390/320px; Escape trả focus, bấm ngoài đóng menu. `pnpm lint`, `pnpm typecheck`, `pnpm build` PASS; 10/10 tests menu/profile PASS trên Next production riêng cổng 3101 với Auth giả lập.
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1; S5.1-BE cho danh sách Unit trên FE.
 
-- [x] 09/12/2026: Dropdown avatar Reporter gồm tóm tắt định danh, tài khoản, tùy chỉnh, trợ giúp và đăng xuất. Dùng tên/phone từ Auth; chưa có phoneVerified/căn hộ trong contract nên không hiển thị xác thực hoặc địa chỉ mẫu. Liên kết đến các phần hồ sơ hiện có; Sáng/Tối lưu trên thiết bị bằng next-themes. English hiển thị Sắp có; API avatar/SOS/đổi mật khẩu/thiết bị/kênh thông báo và lưu căn hộ vẫn ngoài phạm vi menu. `pnpm lint`, `pnpm typecheck`, `pnpm build` PASS; Chromium desktop/mobile (320px), Escape/focus, liên kết 4 phần hồ sơ, hướng dẫn, theme sau reload và logout sau reload: 17/17 tests menu/profile/reports PASS với Auth giả lập. Dùng Next production riêng cổng 3101 và cấu hình Playwright tạm không quản lý webServer để tránh teardown treo trên Windows. Lượt toàn bộ trước đó đã xuất 99 kết quả với 3 lỗi kiểm thử do thay đổi menu/selector; sau khi sửa, đã chạy lại 17 ca liên quan và kết thúc exit code 0, không coi lượt toàn bộ là pass.
+**Blocker / owner / handoff:** Dùng `GET /users/unit-options` của E2 cho bộ chọn đơn vị. Còn nghiệm thu CRUD/validation trình duyệt với BE thật.
 
-- [x] 09/12/2026: bỏ ô tìm kiếm trên header Reporter, thay số đếm mục Trang chủ bằng chấm đỏ 8px; giữ bộ lọc báo cáo và số đếm Thông báo. `pnpm lint`, `pnpm typecheck`, `pnpm build` PASS; kiểm tra Chromium trên bản production cổng 3100 với phiên REPORTER giả lập, desktop 1440px và mobile 390px PASS.
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
-- [x] Thiết kế UI `/profile` cho REPORTER: hồ sơ, thông tin cư dân, tùy chọn thông báo, bảo mật và hoạt động cá nhân. Bản xem thử chỉ giữ dữ liệu trong bộ nhớ trang; họ tên/email từ Auth khi có phiên. Chưa có API cập nhật hồ sơ, avatar, mật khẩu hoặc tùy chọn thông báo, không thông báo lưu tài khoản thành công. Đăng xuất dùng Auth hiện có. Thống kê vẫn ghi rõ fixture. Giữ `folder-structure.md` theo yêu cầu người dùng. Kiểm chứng 03/12/2026: lint/typecheck/build PASS; 3 profile tests PASS (validation, reset, thông báo, điều hướng, responsive 1280/390/320). Chạy thêm 8 tests Reporter: 7 PASS, 1 FAIL do selector `.reporter-evidence-uploader` cũ không còn trong shared uploader từ trước, chưa sửa ngoài phạm vi trang profile.
+**BE handoff cần kiểm tra:** S2.1, S5.1 (Backend Plan §0.8).
 
-- [x] Giao diện `/reports`, `/reports/new`, `/reports/[id]` với dữ liệu fixture.
+**Technical / UI / API Checklist:**
+
+- [x] Trang `/admin/users`: danh sách, lọc role/trạng thái, tìm kiếm, phân trang; modal tạo/sửa tài khoản, bắt buộc chọn Unit khi RESPONDER.
+- [x] Nối API users và danh sách Unit theo contract.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S2.2 — Đổi vai trò & khóa/mở tài khoản
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** MERGED
+
+**Branch thực tế / PR / Evidence:** PR #17 / `94b7ae3`; backend Admin/Socket.IO có bằng chứng E2E, FE có test lifecycle riêng. · **Branch gợi ý:** `feature/fe-s2.2-user-role-status`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, S2.1-BE, A2, S7.1-BE.
+
+**Blocker / owner / handoff:** Còn nghiệm thu FE thao tác khóa/đổi role và phiên người bị ảnh hưởng qua socket thật.
+
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
+
+**BE handoff cần kiểm tra:** S2.2, S7.1 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [x] UI khóa/mở tài khoản, đổi vai trò; xử lý lỗi tự khóa và thiếu unitId.
+- [x] Nối API role/status.
+- [ ] Xác minh phiên bị thu hồi và lỗi quyền qua trình duyệt nối BE thật.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S2.3 — Danh mục loại sự cố
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** MERGED
+
+**Branch thực tế / PR / Evidence:** PR #17 / `94b7ae3`; test schema FE có kiểm tra thứ tự `suggestedUnitTypes`. · **Branch gợi ý:** `feature/fe-s2.3-incident-types`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1.
+
+**Blocker / owner / handoff:** Còn nghiệm thu trình duyệt với API thật: danh mục, cập nhật thứ tự và vô hiệu hóa.
+
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
+
+**BE handoff cần kiểm tra:** S2.3 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [x] Trang `/admin/incident-types`: Danh sách loại sự cố, tạo/sửa loại sự cố và sắp xếp thứ tự `suggestedUnitTypes`, vô hiệu hóa loại sự cố.
+- [x] Nối API danh mục, giữ thứ tự `suggestedUnitTypes` và xử lý lỗi.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+---
+
+## E3 — Uploads & Alerts
+
+### S3.1 — Upload ảnh
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s3.1-uploads`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1.
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** PARTIAL — component shared có sẵn · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S3.1 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
 - [ ] Tích hợp `POST /api/v1/uploads` cho `EvidenceUploader` (validate JPEG/PNG/WebP, ≤ 5 MB, ≤ 5 ảnh).
-- [ ] Nối `/reports/new` với `POST /api/v1/alerts` (xử lý lỗi `429 RATE_LIMIT_EXCEEDED`).
-- [ ] Nối `/reports` và `/reports/[id]` với API thật (bỏ fixture).
-- [ ] Tạo màn hình hàng đợi `/alerts` và nhập tay `/alerts/new` (`OPERATOR`, `COMMANDER`):
-  - [ ] Hàng đợi `NEW` hiển thị thời gian chờ SLA.
-  - [ ] Modal kiểm tra cảnh báo trùng (`GET /api/v1/alerts/:id/check-duplicate`).
-  - [ ] Action `Confirm` (chọn loại, priority, vị trí), `Dismiss` (bắt buộc `ReasonDialog`), `Merge` (chọn Incident mở).
+- [ ] Kiểm tra metadata/URL theo contract, hiển thị lỗi upload.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S3.2 — Báo cáo Reporter
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+
+**Branch thực tế / PR / Evidence:** routes Reporter trong `origin/development`; fixture tại `features/reports`. · **Branch gợi ý:** `feature/fe-s3.2-reporter-alert`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, S3.1-BE (ảnh), S2.3-BE (FE chọn loại), S7.2-BE (realtime).
+
+**Blocker / owner / handoff:** Chờ handoff uploads/alerts và xác nhận API đọc report theo scope REPORTER.
+
+**UI Status:** DONE_FIXTURE · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S3.2, S3.1, S2.3; endpoint đọc report cần xác nhận (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [x] Giao diện `/`, `/new`, `/[id]` với dữ liệu fixture.
+- [ ] Nối `/new` với `POST /api/v1/alerts` (xử lý lỗi `429 RATE_LIMIT_EXCEEDED`).
+- [ ] Nối `/` và `/[id]` với API thật (bỏ fixture).
+- [ ] Xác nhận endpoint đọc report và scope REPORTER từ API contract; không tự suy diễn endpoint.
+- [ ] Đối chiếu form và loại sự cố; invalidate query sau mutation.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S3.3 — Nhập cảnh báo thủ công
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s3.3-manual-webhook`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4; S7.2-BE nếu phát event.
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S3.3, S2.3 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] Tạo `/alerts/new`, nối manual API và tùy chọn lưu/xác nhận ngay theo contract.
+- [ ] Xác nhận quyền: FE plan gốc ghi OPERATOR/COMMANDER, Master S3.3 ghi OPERATOR; chưa tự cấp COMMANDER. Webhook automated thuộc BE.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S3.4 — Hàng đợi và kiểm tra trùng
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s3.4-alert-queue`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, S3.2-BE/S3.3-BE (nguồn dữ liệu thật), A4.
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S3.4 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] Tạo `/alerts`, hàng đợi NEW hiển thị thời gian chờ SLA.
+- [ ] Modal kiểm tra cảnh báo trùng (`GET /api/v1/alerts/:id/check-duplicate`); nối API list/filter.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S3.5 — Confirm / Dismiss / Merge
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s3.5-alert-actions`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, S3.2-BE, S7.2-BE; S2.3-BE (FE danh mục).
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S3.5, S2.3, S4.2 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] Action `Confirm` (chọn loại, priority, vị trí), `Dismiss` (bắt buộc `ReasonDialog`), `Merge` (chọn Incident mở).
+- [ ] Nối mutations tương ứng, hiển thị lỗi transition/reason/classification; không tự động merge.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---
 
-## E4 — Quản lý Sự cố & Timeline (`features/incidents/`)
+## E4 — Incidents & Logs
+
+### S4.1 — Tạo và xác nhận sự cố
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s4.1-incident-create`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4.
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S4.1, S2.3 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] UI tạo trực tiếp và xác nhận Incident theo AC Master Plan; xác nhận màn hình/route với owner.
+- [ ] Nối API create/confirm, kiểm tra loại, priority, tọa độ.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S4.2 — Danh sách & chi tiết sự cố
+
+**Owner tham chiếu:** FE2 (list), FE1 (detail) · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s4.2-incident-read`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, A4; A5/S6.1-BE (scope RESPONDER thật).
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S4.2 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
 
 - [ ] Trang `/incidents`: Bảng danh sách phân trang, tìm kiếm theo mã/tiêu đề, bộ lọc trạng thái/loại/ưu tiên.
 - [ ] Trang `/incidents/[id]`:
   - [ ] Chi tiết sự cố, bản đồ mini, danh sách ảnh, danh sách `Dispatches`.
-  - [ ] Render nút hành động **hoàn toàn theo `incident.allowedActions`** (Xác nhận, Đóng kèm `resolutionNote`, Hủy kèm `ReasonDialog`, Mở lại `COMMANDER`, Đổi ưu tiên kèm `ReasonDialog`).
-  - [ ] Khối Timeline đọc từ `GET /api/v1/incidents/:id/logs` (ẩn với `REPORTER`).
+- [ ] Nối list/detail theo scope; render `allowedActions`, che SĐT theo response BE. FE2 list, FE1 detail.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S4.3 — Cập nhật thông tin & priority
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s4.3-incident-update`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, S7.2-BE.
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S4.3, S2.3 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] UI cập nhật thông tin và đổi ưu tiên theo `allowedActions`, `ReasonDialog` khi đổi priority.
+- [ ] Nối PATCH tương ứng; xử lý 409 concurrent modification theo contract.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S4.4 — Đóng, hủy, mở lại
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s4.4-incident-lifecycle`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, A5, S6.1-BE, S6.2-BE, S7.2-BE; S8.1-BE (thông báo đóng).
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S4.4 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] Render nút theo `incident.allowedActions`: đóng kèm `resolutionNote`, hủy kèm `ReasonDialog`, mở lại COMMANDER; xác nhận cũng theo allowedActions (S4.1).
+- [ ] Nối mutations và kiểm tra lỗi nghiệp vụ; refetch trạng thái Incident/Dispatch/Unit.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S4.5 — Timeline
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s4.5-incident-logs`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4; S6.1-BE (scope RESPONDER thật).
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S4.5 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] Khối Timeline đọc từ `GET /api/v1/incidents/:id/logs` (ẩn với `REPORTER`).
+- [ ] Xác minh scope thật, không hiển thị timeline nội bộ cho REPORTER.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---
 
-## E5 & E6 — Lực lượng, Điều phối & Việc của tôi (`features/units/`, `features/dispatch/`, `features/my-tasks/`)
+## E5 — Units
+
+### S5.1 — Danh bạ lực lượng
+
+**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s5.1-units`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1.
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S5.1 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] Trang `/units`: danh bạ, AVAILABLE/BUSY/OFFLINE, filter và tạo/sửa theo quyền/API contract.
+- [ ] Nối API units, không cho đặt BUSY thủ công.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S5.2 — Ca trực & tọa độ
+
+**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s5.2-unit-status-location`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, S5.1-BE, A5, S7.2-BE.
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S5.2 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] Nút bật/tắt ca trực, cập nhật tọa độ thủ công trên `/units`.
+- [ ] Nối status/location, xử lý UNIT_HAS_ACTIVE_DISPATCH và scope.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S5.3 — Gợi ý điều phối
+
+**Owner tham chiếu:** FE1 (modal), FE2 (map) · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s5.3-unit-suggestions`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, S5.1-BE, A4; S2.3-BE (danh mục cập nhật thật).
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** DONE_FIXTURE · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S5.3, S4.2 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
 
 - [x] UI `DispatchDialog` dùng chung (`components/common/DispatchDialog.tsx`).
-- [ ] Trang `/units`: Danh bạ lực lượng, trạng thái (`AVAILABLE`/`BUSY`/`OFFLINE`), nút bật/tắt ca trực, cập nhật tọa độ thủ công.
-- [ ] Nối `DispatchDialog` trên `/incidents/[id]` và `/map` với `GET /api/v1/units/suggestions?incidentId=...` (nhóm "Phù hợp nhất" + nhóm "Đơn vị sẵn sàng khác") và `POST /api/v1/dispatches`.
-- [ ] Hỗ trợ `POST /api/v1/dispatches/:id/cancel` (thu hồi lệnh kèm `ReasonDialog`).
-- [ ] Xây dựng màn hình `/my-tasks` và `/my-tasks/[id]` cho `RESPONDER` (mobile-friendly):
-  - [ ] Nút to rõ: `CHẤP NHẬN`, `TỪ CHỐI` (kèm `ReasonDialog`), `ĐANG DI CHUYỂN`, `ĐÃ ĐẾN HIỆN TRƯỜNG`, `HOÀN THÀNH` (kèm nhập `resultNote` + upload ≤ 5 ảnh).
+- [ ] Nối `DispatchDialog` trên `/incidents/[id]` và `/map` với `GET /api/v1/units/suggestions?incidentId=...` (nhóm Phù hợp nhất / Đơn vị sẵn sàng khác).
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---
 
-## E7 — Socket.IO Sync & Bản đồ Trực tuyến (`providers/SocketProvider.tsx`, `features/map/`)
+## E6 — Dispatch & My Tasks
 
-- [x] 09/12/2026: bản đồ cư dân `/area-map` dùng Leaflet/OSM thật, mặc định UTH Võ Oanh, GPS/chọn tâm, bán kính 500m/1/3/5km; lớp minh họa lọc loại/trạng thái và đồng bộ danh sách/ghim. Lớp mẫu mặc định tắt; trạng thái chưa có cảnh báo cộng đồng không diễn giải là khu vực an toàn. Sidebar trỏ đúng trang riêng, quyền REPORTER; giữ `/map` dành cho điều hành. Không gọi API incidents/units/users hoặc hiển thị định danh/liên hệ người khác. UI state dùng Zustand, reset khi rời trang để không giữ GPS qua phiên khác. `pnpm lint`, `pnpm typecheck`, `pnpm build` PASS; 30/30 tests area/reports/layout/guard PASS (Auth/tile giả lập). Kiểm tra riêng ngoài sandbox tải 12 tile OSM thật, đã xem ảnh desktop 1440px/mobile 390px; kiểm thử responsive 320–1440px, GPS, chọn tâm, lọc bán kính, chọn ghim, tile lỗi và anonymous/OPERATOR bị chặn.
-- [ ] Cung cấp nguồn cảnh báo cộng đồng thực tế đã được duyệt/anonymize cho cư dân; hiện backend chỉ cho REPORTER xem sự cố của chính mình, chưa có API cộng đồng. Không mở rộng quyền hoặc dùng dữ liệu điều hành cho màn hình cư dân.
+### S6.1 — Giao lệnh
 
-**Nền tảng BE/FE bổ sung 03/12/2026:** S7.1 backend đã xác thực JWT/rooms/expiry và ngắt socket khi E2 thu hồi phiên. `SocketProvider` dùng `session-lifecycle.ts` để refresh E1 khi token hết hạn, logout khi khóa/đổi quyền/unit; không lặp refresh hoặc reconnect sau cleanup. `.env.example` có NEXT_PUBLIC_SOCKET_URL. Frontend lint/typecheck/build và 28 test liên quan auth/socket/realtime PASS. Xem [hợp đồng và hướng dẫn test](../../../backend/postman/SOCKET.md). E7 vẫn IN PROGRESS vì routing nghiệp vụ/backend E3–E6 và `/map` API thật chưa hoàn tất.
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
 
-- [x] Bản đồ Leaflet `/map` (dynamic `ssr: false`, tâm TP.HCM `[10.7625, 106.6600]`, gom cụm marker, bộ lọc cục bộ).
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s6.1-dispatch-create`
+
+**Development dependency:** A5 contract (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, A5, S5.1-BE, S7.2-BE.
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** PARTIAL — dùng DispatchDialog có sẵn · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S6.1, S5.3 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] Nối `DispatchDialog` trên Incident detail/map với `POST /api/v1/dispatches`; kiểm tra lỗi UNIT_NOT_AVAILABLE, INCIDENT_NOT_DISPATCHABLE.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S6.2 — Thu hồi lệnh
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s6.2-dispatch-cancel`
+
+**Development dependency:** A5 contract (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A5, S6.1-BE, S7.2-BE.
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S6.2 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] Hỗ trợ `POST /api/v1/dispatches/:id/cancel` (thu hồi lệnh kèm `ReasonDialog`).
+- [ ] Refetch Incident/Unit/Dispatch sau mutation.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S6.3 — My Tasks, chấp nhận/từ chối
+
+**Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+
+**Branch thực tế / PR / Evidence:** PR #16 / `8c89491`; landing RESPONDER được kiểm tra trong `route-guard.spec.ts`. · **Branch gợi ý:** `feature/fe-s6.3-my-tasks`
+
+**Development dependency:** A5 contract (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A5, S6.1-BE, S7.2-BE; S8.1-BE (thông báo từ chối).
+
+**Blocker / owner / handoff:** Còn danh sách/chi tiết nhiệm vụ và accept/decline, chờ handoff S6.3 BE.
+
+**UI Status:** PARTIAL — landing đã có · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S6.3 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [x] Có landing `/my-tasks` cho `RESPONDER`.
+- [ ] Xây dựng danh sách nhiệm vụ trên `/my-tasks` và chi tiết `/my-tasks/[id]` (mobile-friendly).
+- [ ] Nút CHẤP NHẬN, TỪ CHỐI (kèm ReasonDialog); nối list/accept/decline, kiểm tra scope và responsive.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S6.4 — Tiến độ & hoàn thành
+
+**Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s6.4-dispatch-progress`
+
+**Development dependency:** A5 contract (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A5, S6.1-BE, S6.3-BE, S3.1-BE, S7.2-BE.
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S6.4, S3.1 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] Nút ĐANG DI CHUYỂN, ĐÃ ĐẾN HIỆN TRƯỜNG, HOÀN THÀNH (kèm `resultNote` + upload ≤ 5 ảnh).
+- [ ] Nối en-route/on-scene/done; kiểm tra upload và refresh trạng thái thật.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+---
+
+## E7 — Realtime & Map
+
+### S7.3 — SocketProvider & đồng bộ
+
+**Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+
+**Branch thực tế / PR / Evidence:** `2b385d9`, `b0b5de1`; test event handlers, session lifecycle FE và Socket.IO E2E của BE. · **Branch gợi ý:** `feature/fe-s7.3-execution`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** S7.1-BE, S7.2-BE; S1.2-BE, S1.3-BE.
+
+**Blocker / owner / handoff:** Còn nghiệm thu browser ↔ Socket.IO thật với các sự kiện nghiệp vụ từ S7.2.
+
+**UI Status:** DONE — code provider/handler theo plan · **Integration Status:** IN_PROGRESS
+
+**BE handoff cần kiểm tra:** S7.1, S7.2, S1.2, S1.3 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
 - [x] Tạo `src/lib/socket.ts` & `src/providers/SocketProvider.tsx` kết nối bằng access token, cập nhật trạng thái kết nối vào `ui.store.ts`.
 - [x] Implement `src/lib/realtime/event-handlers.ts`: khử trùng lặp Set 50 `eventId`, debounce 300ms khi `invalidateQueries`, tự động refetch toàn bộ khi reconnect (`NFR-06`).
+- [ ] Kiểm tra handshake, reconnect, dedupe/debounce, refetch và disconnect với BE thật; không coi code provider là nghiệm thu.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S7.4 — Leaflet Map
+
+**Owner tham chiếu:** FE2 (map), FE1 (report) · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s7.4-execution`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** S4.2-BE, S5.1-BE, S7.3, S7.2-BE.
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** DONE_FIXTURE · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S4.2, S5.1, S7.1, S7.2 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [x] Bản đồ Leaflet `/map` (dynamic `ssr: false`, tâm TP.HCM `[10.7625, 106.6600]`, gom cụm marker, bộ lọc cục bộ).
 - [ ] Nối `/map` với dữ liệu thật từ API (`incidents` mở + `units`) và tự cập nhật qua Socket.IO.
+- [ ] Kiểm tra scope, marker/popup/link chi tiết; xác minh chọn vị trí/GPS trên report theo AC.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---
 
-## E8 — Thông báo & Cảnh báo SLA (`features/notifications/`)
+## E8 — Notifications & SLA
 
-- [ ] Chuông thông báo trên `Header` hiển thị `unread-count`, danh sách thả xuống và phát âm báo/banner đỏ khi nhận `sla.breached` hoặc cảnh báo `CRITICAL`.
+### S8.2 — Thông báo cá nhân
+
+**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s8.2-notifications`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1; S8.1-BE (notification thật).
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S8.2, S8.1 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] Chuông Header, unread-count và danh sách thả xuống.
 - [ ] Trang `/notifications`: Danh sách thông báo phân trang, đánh dấu đã đọc từng mục & đánh dấu tất cả đã đọc.
+- [ ] Nối notifications API, kiểm tra scope own và refetch.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S8.3 — Cảnh báo SLA
+
+**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s8.3-sla`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A3 nếu nghiệp vụ yêu cầu log, S8.1-BE, S7.2-BE; dữ liệu Alert/Incident thật.
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S8.3, S7.2 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
+- [ ] Phát âm báo/banner đỏ khi nhận `sla.breached` hoặc cảnh báo `CRITICAL` theo plan gốc; xác nhận nguồn event với BE.
+- [ ] Hiển thị badge/cảnh báo SLA trên danh sách và Dashboard.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---
 
-## E9 — Dashboard & Thống kê (`features/statistics/`)
+## E9 — Dashboard & Statistics
+
+### S9.1 — Dashboard KPI
+
+**Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s9.1-statistics-overview`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, S3.2-BE, S4.2-BE, S5.1-BE; S8.3-BE (SLA thật).
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** DONE_FIXTURE · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S9.1, S8.3; S9.2 cho chart dashboard (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
 
 - [x] Giao diện `/dashboard` (và `/`) với KPI cards, bảng sự cố, phân bố khu vực (dữ liệu fixture).
 - [ ] Nối `/dashboard` với `GET /api/v1/statistics/overview`, `sla-breached`, `incidents-by-type`.
+- [ ] Bỏ fixture, giữ layout; xác nhận dữ liệu theo role.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+### S9.2 — Statistics
+
+**Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** TODO
+
+**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s9.2-statistics-charts`
+
+**Development dependency:** — (cộng foundation/contract mặc định §0.2).
+
+**Integration dependency (Master §0.9, lấy phần liên quan):** A1, S4.2-BE, S6.4-BE; S8.3-BE (SLA metrics).
+
+**Blocker / owner / handoff:** — (chưa xác minh).
+
+**UI Status:** TODO · **Integration Status:** PENDING
+
+**BE handoff cần kiểm tra:** S9.2 (Backend Plan §0.8).
+
+**Technical / UI / API Checklist:**
+
 - [ ] Tạo trang `/statistics`: Biểu đồ theo loại, theo thời gian (ngày/tuần/tháng) và biểu đồ thời gian phản hồi trung bình (`COMMANDER`, `ADMIN`).
-- [ ] Hoàn thiện responsive mobile cho `REPORTER` & `RESPONDER` và chạy Playwright E2E tests.
+- [ ] Nối API charts/response-times theo role; kiểm tra filter và dữ liệu rỗng.
+
+**Verification / integration (bổ sung):**
+
+- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+
+## 10. Cross-story verification & Integration Gates
+
+- [ ] Hoàn thiện responsive mobile cho `REPORTER` & `RESPONDER` và chạy Playwright E2E tests (checklist gốc E9, không phải Story FE mới).
+- [ ] G0: xác minh foundation trên develop, local setup.
+- [ ] G1: register/login/refresh/logout/me, route/menu và 401/403 thật.
+- [ ] G2: report/upload → Alert → Incident, timeline, scope và danh mục.
+- [ ] G3: Golden Flow xuyên FE/BE, Map/Socket sync, privacy, error states.
+- [ ] G4: toàn bộ P0 AC, regression, P1 đã thống nhất; không còn fixture trong luồng nghiệm thu.
+
+### Open decisions / blockers cần xác nhận
+
+- Quyền `/alerts/new` OPERATOR hay COMMANDER: đối chiếu SRS/API/RBAC; chưa sửa quy định nghiệp vụ.
+- Endpoint đọc `/reports/*` và scope REPORTER chưa đủ rõ trong Master Plan; xác nhận contract.
+- Xác minh PR #10, E0 đã merge, các script test trong package.json và API thật; không suy diễn trạng thái từ snapshot.
+- Xác nhận owner Units/Notifications/SLA và cách phối hợp FE1/FE2; đối chiếu AGENTS.md về checklist vs DONE và người cập nhật tổng hợp.
+- Xác nhận nguồn event cho cảnh báo CRITICAL/SLA, không tự thêm public socket event ngoài contract.

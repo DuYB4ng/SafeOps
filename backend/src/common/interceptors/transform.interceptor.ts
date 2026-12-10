@@ -1,4 +1,10 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import {
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
+  StreamableFile,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import { map, Observable } from 'rxjs';
 import { getRequestId, type RequestWithId } from '../../shared/helpers/request.helper';
@@ -18,6 +24,7 @@ export class TransformInterceptor implements NestInterceptor<unknown, unknown> {
 
     return next.handle().pipe(
       map((result: unknown) => {
+        if (result instanceof StreamableFile) return result;
         const timestamp = new Date().toISOString();
         if (result && typeof result === 'object' && 'data' in result && 'meta' in result) {
           return {
