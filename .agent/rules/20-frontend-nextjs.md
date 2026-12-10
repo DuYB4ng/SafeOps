@@ -110,6 +110,7 @@ features/incidents/
    ```
 2. Mọi component Leaflet đều phải có khai báo `"use client"` ở đầu file.
 3. Tọa độ tâm bản đồ mặc định đặt theo khu vực TP.HCM (`[10.7625, 106.6600]`).
+   Riêng form Reporter `/new` và bản đồ cư dân `/area-map`, theo yêu cầu người dùng, mặc định tại UTH cơ sở chính số 2 Võ Oanh (`[10.8046, 106.7165]`); GPS, chọn ghim hoặc khôi phục nháp được ưu tiên hơn mặc định này.
 
 ---
 

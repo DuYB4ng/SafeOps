@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { GeoPoint } from '@/types/geo';
@@ -41,6 +41,10 @@ export default function LocationPickerMapClient({
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const onChangeRef = useRef(onChange);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const [tileError, setTileError] = useState(false);
+  const latitude = value?.latitude;
+  const longitude = value?.longitude;
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -57,10 +61,15 @@ export default function LocationPickerMapClient({
       zoomControl: true,
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
+    const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19,
-    }).addTo(map);
+    });
+    tiles.on('tileerror', () => setTileError(true));
+    tiles.on('tileload', () => setTileError(false));
+    tiles.addTo(map);
+    tileLayerRef.current = tiles;
 
     if (value) {
       const marker = L.marker([value.latitude, value.longitude], {
@@ -107,11 +116,18 @@ export default function LocationPickerMapClient({
     }
 
     mapRef.current = map;
+    const resizeObserver = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    resizeObserver.observe(container);
+    const frame = requestAnimationFrame(() => map.invalidateSize({ pan: false }));
 
     return () => {
+      cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+      tiles.off();
       map.remove();
       mapRef.current = null;
       markerRef.current = null;
+      tileLayerRef.current = null;
     };
     // Khởi tạo bản đồ một lần duy nhất; cập nhật vị trí qua effect bên dưới.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,9 +135,9 @@ export default function LocationPickerMapClient({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !value) return;
+    if (!map || latitude === undefined || longitude === undefined) return;
 
-    const latLng: [number, number] = [value.latitude, value.longitude];
+    const latLng: [number, number] = [latitude, longitude];
     if (markerRef.current) {
       markerRef.current.setLatLng(latLng);
     } else {
@@ -141,14 +157,33 @@ export default function LocationPickerMapClient({
       markerRef.current = marker;
     }
     map.panTo(latLng, { animate: true });
-  }, [value, readOnly]);
+  }, [latitude, longitude, readOnly]);
 
   return (
     <div
-      ref={containerRef}
-      style={{ height }}
+      style={{ position: 'relative', isolation: 'isolate', zIndex: 0 }}
       className={className ?? 'w-full overflow-hidden rounded-lg border border-border bg-secondary'}
-      aria-label={readOnly ? 'Bản đồ vị trí sự cố' : 'Bản đồ chọn vị trí'}
-    />
+    >
+      <div
+        ref={containerRef}
+        style={{ height }}
+        aria-label={readOnly ? 'Bản đồ vị trí sự cố' : 'Bản đồ chọn vị trí'}
+      />
+      {tileError && (
+        <div
+          role="status"
+          className="absolute inset-x-2 bottom-7 z-[1000] rounded-md border bg-card p-2 text-xs text-card-foreground shadow-sm"
+        >
+          Không tải được nền bản đồ. Tọa độ và ghim vẫn được giữ.
+          <button
+            type="button"
+            className="ml-2 font-semibold text-primary underline"
+            onClick={() => tileLayerRef.current?.redraw()}
+          >
+            Thử tải lại bản đồ
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

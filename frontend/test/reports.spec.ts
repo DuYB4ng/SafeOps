@@ -135,6 +135,54 @@ test('details support lightbox and supplemental validation without exposing phon
   );
 });
 
+test('real location picker starts at UTH, selects and drags a pin, restores coordinates and handles tile failure', async ({
+  page,
+}) => {
+  await page.route('https://*.tile.openstreetmap.org/**', (route) =>
+    route.fulfill({ body: png, contentType: 'image/png' }),
+  );
+  await page.goto('/new#location');
+  const map = page.getByLabel('Bản đồ chọn vị trí', { exact: true });
+  const coordinates = page.locator('.reporter-location-map .reporter-map-coordinates');
+  await expect(map).toHaveClass(/leaflet-container/);
+  await expect(coordinates).toContainText('10.80460, 106.71650');
+  await expect(page.getByLabel('Chọn địa điểm')).toContainText('UTH');
+  await map.click({ position: { x: 160, y: 200 } });
+  await expect(coordinates).not.toContainText('10.80460, 106.71650');
+  await expect(page.getByLabel('Chọn địa điểm')).toContainText('Vị trí khác');
+  const afterClick = await coordinates.innerText();
+  const marker = page.locator('.reporter-location-map .leaflet-marker-icon');
+  await marker.scrollIntoViewIfNeeded();
+  const markerBounds = (await marker.boundingBox())!;
+  await page.mouse.move(
+    markerBounds.x + markerBounds.width / 2,
+    markerBounds.y + markerBounds.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(markerBounds.x + 65, markerBounds.y + 35, { steps: 10 });
+  await page.mouse.up();
+  await expect(coordinates).not.toHaveText(afterClick);
+  const selected = await coordinates.innerText();
+  await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Khôi phục nháp', exact: true }).click();
+  await expect(coordinates).toHaveText(selected);
+  await page.getByRole('button', { name: 'Về vị trí UTH', exact: true }).click();
+  await expect(coordinates).toContainText('10.80460, 106.71650');
+  for (const width of [1440, 1024, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(map).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  }
+  await page.unroute('https://*.tile.openstreetmap.org/**');
+  await page.route('https://*.tile.openstreetmap.org/**', (route) => route.abort());
+  await page.reload();
+  await expect(page.getByText('Không tải được nền bản đồ.', { exact: false })).toBeVisible();
+  await expect(coordinates).toContainText('10.80460, 106.71650');
+});
+
 test('unknown report IDs show the not-found screen', async ({ page }) => {
   await page.goto('/unknown-report');
   // The guarded layout can stream HTTP 200 before Next renders the not-found boundary.

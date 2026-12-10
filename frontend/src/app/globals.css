@@ -54,6 +54,28 @@
   --banner-fg: #b45309;
 }
 
+.dark {
+  color-scheme: dark;
+  --background: #0f172a;
+  --foreground: #e2e8f0;
+  --card: #182235;
+  --card-foreground: #e2e8f0;
+  --popover: #182235;
+  --popover-foreground: #e2e8f0;
+  --secondary: #243247;
+  --secondary-foreground: #cbd5e1;
+  --muted: #243247;
+  --muted-foreground: #a4b3c8;
+  --accent: #243858;
+  --accent-foreground: #93c5fd;
+  --primary: #60a5fa;
+  --primary-foreground: #0f172a;
+  --destructive: #f87171;
+  --border: #334155;
+  --input: #475569;
+  --sidebar-foreground: #cbd5e1;
+}
+
 @theme inline {
   --font-sans: 'Inter', Arial, sans-serif;
   --font-heading: 'Inter', Arial, sans-serif;
