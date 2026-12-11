@@ -325,6 +325,14 @@ Mỗi request cần xác thực gắn với revision của phiên khi gửi. Cli
 
 ### 4.2 Module Alerts
 
+#### `GET /api/v1/alerts`
+
+Hàng đợi dành cho `OPERATOR` và `COMMANDER` dùng Bearer JWT. Thiếu phiên hợp lệ trả `401`, sai vai trò trả `403 FORBIDDEN_ROLE`.
+
+- Query nhận `status` (`NEW` mặc định, `CONFIRMED`, `DISMISSED`, `MERGED`) và `page`, `limit` theo §2.2. Query không hợp lệ trả `400 VALIDATION_FAILED`.
+- Kết quả `200` dùng envelope phân trang §2.2. Mỗi phần tử gồm `id`, `source`, `description`, `status`, `priority`, `incidentType` (`{ id, code, name }`), `locationDescription`, `receivedAt`, `handledAt`. Phân loại, ưu tiên, mô tả vị trí và thời điểm xử lý có thể là `null`. Thời điểm dùng ISO 8601. Danh sách bỏ qua cảnh báo đã xóa mềm và không trả thông tin liên hệ.
+- Thứ tự là `CRITICAL`, `HIGH`, `MEDIUM`, `LOW` rồi chưa phân mức. Trong cùng mức, cảnh báo nhận trước đứng trước. Khi trùng thời điểm, sắp theo `id` tăng dần để phân trang ổn định. FE tính thời gian chờ từ `receivedAt` đến thời điểm hiện tại hoặc `handledAt` nếu đã xử lý.
+
 #### `POST /api/v1/alerts`
 
 - **Request Body:**
