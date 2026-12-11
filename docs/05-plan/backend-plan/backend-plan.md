@@ -131,7 +131,7 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 | S2.3     | GET/POST /incident-types; PATCH/DELETE /incident-types/:id                                          | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin)                                               |
 | S3.1     | POST /uploads. GET /uploads/:id trong phạm vi người tải                                             | FE1                      | PENDING        | Đã kiểm thử HTTP với R2 giả lập trên `feature/be-s3.1-uploads`. Còn kiểm thử bucket riêng tư và merge. |
 | S3.2     | POST /alerts                                                                                        | FE1                      | PENDING        | —                                                                                                      |
-| S3.3     | POST /alerts/manual, /alerts/automated                                                              | FE1                      | PENDING        | —                                                                                                      |
+| S3.3     | POST /alerts/manual, /alerts/automated                                                              | FE1                      | PENDING        | Webhook và lưu manual NEW đã triển khai. Chưa merge; xác nhận ngay chờ A3/A4.                          |
 | S3.4     | GET /alerts; /alerts/:id/check-duplicate                                                            | FE1                      | PENDING        | —                                                                                                      |
 | S3.5     | POST /alerts/:id/confirm, /dismiss, /merge                                                          | FE1                      | PENDING        | —                                                                                                      |
 | S4.1     | POST /incidents; /incidents/:id/confirm                                                             | FE1                      | PENDING        | —                                                                                                      |
@@ -458,18 +458,21 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 ### S3.3 — Nhập cảnh báo thủ công & Webhook tự động (`P0`)
 
-**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s3.3-manual-webhook`
+**Branch thực tế / PR / Evidence:** `feature/be-s3.3-manual-webhook` · Chưa mở PR. Backend lint, build và 8 test HTTP E2E S3.3 trên PostgreSQL 16 tạm PASS, gồm 4 test nhập tay và 4 test webhook. Môi trường chạy Node.js 22.22.2, cần xác minh lại trên Node.js 24+ theo `engines`.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4; S7.2-BE nếu phát event.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Xác nhận ngay chờ A3 (BE2) cho audit và A4 (BE3, BE1 review) cho tạo Incident. FE1 dùng API Contract §4.2 khi nhận handoff. Phân phối `alert.created` qua Socket.IO chờ S7.2 (BE4).
 
-- [ ] `POST /api/v1/alerts/manual` (`OPERATOR`): hỗ trợ cờ "Lưu và xác nhận ngay" (`NEW → CONFIRMED` trong 1 transaction).
-- [ ] `POST /api/v1/alerts/automated` (`@Public()` + `ApiKeyGuard`): kiểm tra `x-api-key`, lưu `source = AUTOMATED`, `status = NEW` (`BR-14`).
+- [x] `POST /api/v1/alerts/manual` (`OPERATOR`, `COMMANDER`): lưu `NEW`, lấy `operatorId` từ phiên và phát event nội bộ sau khi lưu.
+- [ ] Manual xác nhận ngay (`NEW → CONFIRMED` trong một transaction). Khi A3/A4 chưa sẵn sàng, API trả `503` trước khi ghi dữ liệu.
+- [x] `POST /api/v1/alerts/automated` (`@Public()` + `ApiKeyGuard`): kiểm tra `x-api-key`, lưu `source = AUTOMATED`, `status = NEW` (`BR-14`).
+
+**Handoff xác nhận ngay:** A3 cần chốt cách ghi nhận bước tạo Alert. Máy trạng thái yêu cầu ghi cả hai bước khi xác nhận ngay, còn `incident_logs` bắt buộc có `incidentId` và hiện chỉ có action `ALERT_CONFIRMED` cho bước xác nhận. Chốt cách biểu diễn với BE2 trước khi đổi enum hoặc schema.
 
 **Verification / integration (bổ sung):**
 

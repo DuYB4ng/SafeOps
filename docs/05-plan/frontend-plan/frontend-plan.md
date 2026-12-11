@@ -449,7 +449,7 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 **Technical / UI / API Checklist:**
 
 - [ ] Tạo `/alerts/new`, nối manual API và tùy chọn lưu/xác nhận ngay theo contract.
-- [ ] Xác nhận quyền: FE plan gốc ghi OPERATOR/COMMANDER, Master S3.3 ghi OPERATOR; chưa tự cấp COMMANDER. Webhook automated thuộc BE.
+- [x] SRS và API Contract quy định OPERATOR/COMMANDER được nhập tay và xác nhận ngay trong cùng request. Việc tích hợp và kiểm thử UI theo quyền vẫn chờ API handoff. Webhook automated thuộc BE.
 
 **Verification / integration (bổ sung):**
 

@@ -19,6 +19,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { IncidentTypesModule } from './modules/incident-types/incident-types.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
+import { AlertIntakeModule } from './modules/alerts/alert-intake.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 
 @Module({
@@ -58,6 +59,7 @@ import { UploadsModule } from './modules/uploads/uploads.module';
     AuthModule,
     IncidentTypesModule,
     RealtimeModule,
+    AlertIntakeModule,
     UploadsModule,
   ],
   providers: [

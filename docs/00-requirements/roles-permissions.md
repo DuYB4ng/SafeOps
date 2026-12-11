@@ -24,27 +24,28 @@ Bối cảnh và quy trình xem [`overview.md`](overview.md); yêu cầu chi ti�
 
 Ký hiệu: ✔ được phép · — không · (own) chỉ với dữ liệu của chính mình · (unit) chỉ với lực lượng của mình.
 
-| Chức năng                         | REPORTER | OPERATOR   | RESPONDER   | COMMANDER | ADMIN       |
-| --------------------------------- | -------- | ---------- | ----------- | --------- | ----------- |
-| Đăng ký / đăng nhập               | ✔        | ✔          | ✔           | ✔         | ✔           |
-| Gửi báo cáo sự cố                 | ✔        | ✔          | ✔           | ✔         | —           |
-| Xem báo cáo đã gửi                | (own)    | ✔          | —           | ✔         | —           |
-| Xem hàng đợi cảnh báo             | —        | ✔          | —           | ✔         | —           |
-| Xác nhận / loại bỏ / gộp cảnh báo | —        | ✔          | —           | —         | —           |
-| Tạo sự cố trực tiếp               | —        | ✔          | —           | ✔         | —           |
-| Sửa thông tin sự cố               | —        | ✔          | —           | ✔         | —           |
-| Xem danh sách / chi tiết sự cố    | (own)    | ✔          | (được giao) | ✔         | ✔ (chỉ đọc) |
-| Hủy sự cố                         | —        | ✔          | —           | ✔         | —           |
-| Đóng sự cố                        | —        | ✔          | —           | ✔         | —           |
-| Mở lại sự cố                      | —        | —          | —           | ✔         | —           |
-| Xem bản đồ điều hành              | —        | ✔          | (được giao) | ✔         | ✔           |
-| Quản lý lực lượng                 | —        | ✔          | —           | ✔         | ✔           |
-| Giao / thu hồi lệnh điều phối     | —        | ✔          | —           | ✔         | —           |
-| Nhận / từ chối / cập nhật lệnh    | —        | —          | (unit)      | —         | —           |
-| Xem dashboard thống kê            | —        | ✔ (cơ bản) | —           | ✔         | ✔           |
-| Xem nhật ký sự cố                 | —        | ✔          | (được giao) | ✔         | ✔           |
-| Quản lý người dùng                | —        | —          | —           | —         | ✔           |
-| Quản lý danh mục / cấu hình       | —        | —          | —           | —         | ✔           |
+| Chức năng                                                     | REPORTER | OPERATOR   | RESPONDER   | COMMANDER | ADMIN       |
+| ------------------------------------------------------------- | -------- | ---------- | ----------- | --------- | ----------- |
+| Đăng ký / đăng nhập                                           | ✔        | ✔          | ✔           | ✔         | ✔           |
+| Gửi báo cáo sự cố                                             | ✔        | ✔          | ✔           | ✔         | —           |
+| Xem báo cáo đã gửi                                            | (own)    | ✔          | —           | ✔         | —           |
+| Xem hàng đợi cảnh báo                                         | —        | ✔          | —           | ✔         | —           |
+| Nhập tay / xác nhận ngay cảnh báo vừa nhập trong cùng yêu cầu | —        | ✔          | —           | ✔         | —           |
+| Xác nhận / loại bỏ / gộp cảnh báo                             | —        | ✔          | —           | —         | —           |
+| Tạo sự cố trực tiếp                                           | —        | ✔          | —           | ✔         | —           |
+| Sửa thông tin sự cố                                           | —        | ✔          | —           | ✔         | —           |
+| Xem danh sách / chi tiết sự cố                                | (own)    | ✔          | (được giao) | ✔         | ✔ (chỉ đọc) |
+| Hủy sự cố                                                     | —        | ✔          | —           | ✔         | —           |
+| Đóng sự cố                                                    | —        | ✔          | —           | ✔         | —           |
+| Mở lại sự cố                                                  | —        | —          | —           | ✔         | —           |
+| Xem bản đồ điều hành                                          | —        | ✔          | (được giao) | ✔         | ✔           |
+| Quản lý lực lượng                                             | —        | ✔          | —           | ✔         | ✔           |
+| Giao / thu hồi lệnh điều phối                                 | —        | ✔          | —           | ✔         | —           |
+| Nhận / từ chối / cập nhật lệnh                                | —        | —          | (unit)      | —         | —           |
+| Xem dashboard thống kê                                        | —        | ✔ (cơ bản) | —           | ✔         | ✔           |
+| Xem nhật ký sự cố                                             | —        | ✔          | (được giao) | ✔         | ✔           |
+| Quản lý người dùng                                            | —        | —          | —           | —         | ✔           |
+| Quản lý danh mục / cấu hình                                   | —        | —          | —           | —         | ✔           |
 
 > Ma trận này là đề xuất. Chi tiết "được giao" và "own" phải được kiểm tra ở backend (xem FR-AUTH-05).
 
@@ -52,15 +53,15 @@ Ký hiệu: ✔ được phép · — không · (own) chỉ với dữ liệu c�
 
 ## 3. Quyền chuyển trạng thái sự cố
 
-| Từ                                                 | Sang                   | Ai được thực hiện   | Điều kiện                         |
-| -------------------------------------------------- | ---------------------- | ------------------- | --------------------------------- |
-| `NEW`                                              | `CONFIRMED`            | OPERATOR            | Đã có loại, mức ưu tiên, vị trí   |
-| `CONFIRMED`                                        | `DISPATCHED`           | OPERATOR            | Đã giao ít nhất một lệnh          |
-| `DISPATCHED`                                       | `IN_PROGRESS`          | Hệ thống            | Có lệnh chuyển sang `ON_SCENE`    |
-| `IN_PROGRESS`                                      | `RESOLVED`             | Hệ thống            | Mọi lệnh đang hoạt động đã `DONE` |
-| `RESOLVED`                                         | `CLOSED`               | OPERATOR, COMMANDER | Đã nhập kết quả xử lý             |
-| `NEW` / `CONFIRMED` / `DISPATCHED` / `IN_PROGRESS` | `CANCELLED`            | OPERATOR, COMMANDER | Bắt buộc có lý do                 |
-| `RESOLVED` / `CLOSED`                              | `CONFIRMED` (mở lại)   | COMMANDER           | Bắt buộc có lý do (để Operator giao lệnh mới) |
+| Từ                                                 | Sang                 | Ai được thực hiện   | Điều kiện                                     |
+| -------------------------------------------------- | -------------------- | ------------------- | --------------------------------------------- |
+| `NEW`                                              | `CONFIRMED`          | OPERATOR            | Đã có loại, mức ưu tiên, vị trí               |
+| `CONFIRMED`                                        | `DISPATCHED`         | OPERATOR            | Đã giao ít nhất một lệnh                      |
+| `DISPATCHED`                                       | `IN_PROGRESS`        | Hệ thống            | Có lệnh chuyển sang `ON_SCENE`                |
+| `IN_PROGRESS`                                      | `RESOLVED`           | Hệ thống            | Mọi lệnh đang hoạt động đã `DONE`             |
+| `RESOLVED`                                         | `CLOSED`             | OPERATOR, COMMANDER | Đã nhập kết quả xử lý                         |
+| `NEW` / `CONFIRMED` / `DISPATCHED` / `IN_PROGRESS` | `CANCELLED`          | OPERATOR, COMMANDER | Bắt buộc có lý do                             |
+| `RESOLVED` / `CLOSED`                              | `CONFIRMED` (mở lại) | COMMANDER           | Bắt buộc có lý do (để Operator giao lệnh mới) |
 
 Các trạng thái và ý nghĩa của chúng được mô tả ở [`overview.md`](overview.md) mục 4.
 

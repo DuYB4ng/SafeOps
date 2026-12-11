@@ -46,6 +46,14 @@ export class IncidentTypesService {
     });
   }
 
+  findActiveByCode(code: string) {
+    return this.safe(async () => {
+      const item = await this.types.findOneBy({ code, isActive: true });
+      if (!item) throw new NotFoundException('Incident type not found');
+      return item;
+    });
+  }
+
   create(input: CreateIncidentTypeDto) {
     return this.safe(() =>
       this.types.save(
