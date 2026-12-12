@@ -16,3 +16,22 @@ export type DashboardIncident = {
   date: string;
   allowedActions: readonly string[];
 };
+
+export type IncidentSummary = {
+  id: string;
+  code: string;
+  title: string;
+  priority: IncidentPriority;
+  status: IncidentStatus;
+  latitude: number;
+  longitude: number;
+  locationDescription: string | null;
+  incidentType: { id: string; code: string; name: string } | null;
+  version: number;
+  createdAt: string;
+};
+
+export type IncidentDetail = IncidentSummary & {
+  description: string | null;
+  allowedActions: string[];
+};

@@ -33,6 +33,8 @@ export type DispatchSelection = {
 };
 
 type DispatchDialogProps = {
+  readOnly?: boolean;
+  notice?: React.ReactNode;
   trigger?: React.ReactElement;
   returnFocusTo?: HTMLElement | null;
   open: boolean;
@@ -61,6 +63,8 @@ function formatDistance(meters?: number): string | null {
 }
 
 function DispatchForm({
+  readOnly = false,
+  notice,
   units,
   initialPriority = 'HIGH',
   allowedActions,
@@ -101,6 +105,7 @@ function DispatchForm({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (readOnly) return;
     if (!allowedActions.includes('DISPATCH') || pending) return;
     if (activeSelection.length === 0) {
       setError('Vui lòng chọn ít nhất một lực lượng sẵn sàng.');
@@ -125,7 +130,7 @@ function DispatchForm({
   }
 
   function renderUnitRow(unit: UnitSuggestion) {
-    const disabled = unit.status !== 'AVAILABLE' || pending;
+    const disabled = readOnly || unit.status !== 'AVAILABLE' || pending;
     const distance = formatDistance(unit.distanceMeters);
     const selected = multiSelect ? selectedIds.includes(unit.id) : unit.id === unitId;
 
@@ -164,12 +169,15 @@ function DispatchForm({
     );
   }
 
-  const unitStepLabel = showPriority
-    ? '2. Gợi ý lực lượng sẵn sàng gần nhất:'
-    : '1. Chọn lực lượng sẵn sàng để điều phối:';
+  const unitStepLabel = readOnly
+    ? 'Lực lượng sẵn sàng theo thứ tự gợi ý:'
+    : showPriority
+      ? '2. Gợi ý lực lượng sẵn sàng gần nhất:'
+      : '1. Chọn lực lượng sẵn sàng để điều phối:';
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      {notice}
       {showPriority && (
         <div className="min-w-0">
           <p className="dispatch-label mb-2.5">1. Xác nhận mức độ nghiêm trọng:</p>
@@ -269,12 +277,12 @@ function DispatchForm({
       )}
 
       <div className="flex flex-wrap items-center justify-center gap-3">
-        {allowedActions.includes('DISPATCH') && (
+        {!readOnly && allowedActions.includes('DISPATCH') && (
           <Button type="submit" disabled={pending || activeSelection.length === 0}>
             {pending ? 'Đang gửi...' : 'Xác nhận & Điều phối ngay'}
           </Button>
         )}
-        {allowedActions.includes('CANCEL') && onRequestCancel ? (
+        {!readOnly && allowedActions.includes('CANCEL') && onRequestCancel ? (
           <Button type="button" variant="secondary" disabled={pending} onClick={onRequestCancel}>
             Hủy / Báo cáo giả
           </Button>
@@ -310,7 +318,7 @@ export function DispatchDialog(props: DispatchDialogProps) {
       >
         <DialogHeader className="gap-1.5 text-left">
           <DialogTitle className="text-lg leading-[22px] font-semibold">
-            Xác minh &amp; Điều phối sự cố
+            {props.readOnly ? 'Gợi ý lực lượng' : 'Xác minh & Điều phối sự cố'}
           </DialogTitle>
           <DialogDescription className="text-[13px] leading-4">
             Mã sự cố: {props.incidentCode} — Vị trí: {props.location}

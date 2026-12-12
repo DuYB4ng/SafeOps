@@ -116,6 +116,15 @@ export class IncidentsReadService {
     return this.logs.timeline(id);
   }
 
+  async suggestionContext(id: string, actor: AuthenticatedUser) {
+    const item = await this.access.requireReadable(id, actor);
+    return {
+      latitude: item.latitude,
+      longitude: item.longitude,
+      suggestedUnitTypes: item.incidentType?.suggestedUnitTypes ?? [],
+    };
+  }
+
   private summary(item: Incident) {
     return {
       id: item.id,

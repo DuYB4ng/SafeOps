@@ -3,9 +3,56 @@ import { mockSession } from './helpers/auth';
 
 test.beforeEach(async ({ page }) => {
   await mockSession(page, 'OPERATOR');
+  await page.route('**/api/v1/incidents**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const items = mapIncidents.map((item) => ({
+      ...item,
+      createdAt: item.receivedAt,
+      locationDescription: item.location,
+      incidentType: { id: item.category, code: item.category, name: item.category },
+      version: 1,
+    }));
+    const detail = items.find((item) => path.endsWith(`/${item.id}`));
+    return route.fulfill({
+      json: detail
+        ? { success: true, data: detail }
+        : {
+            success: true,
+            data: items,
+            meta: { total: items.length, page: 1, limit: 100, totalPages: 1 },
+          },
+    });
+  });
+  await page.route('**/api/v1/units**', (route) => {
+    const url = new URL(route.request().url());
+    const items = mapUnits.map((item) => ({
+      ...item,
+      area: item.assignment,
+      type: 'SECURITY',
+      allowedActions: [],
+      version: 1,
+    }));
+    return route.fulfill({
+      json: url.pathname.endsWith('/suggestions')
+        ? {
+            success: true,
+            data: {
+              incidentId: url.searchParams.get('incidentId'),
+              data: items
+                .filter((item) => item.status === 'AVAILABLE')
+                .map((item) => ({ ...item, recommended: true, distanceMeters: 150 })),
+            },
+          }
+        : {
+            success: true,
+            data: items,
+            meta: { total: items.length, page: 1, limit: 100, totalPages: 1 },
+          },
+    });
+  });
 });
 import { clusterMapIncidents, distanceMeters } from '../src/lib/map/geometry';
-import { mapIncidents } from '../src/features/map/fixtures';
+import { mapIncidents, mapUnits } from '../src/features/map/fixtures';
 
 test('map geometry preserves filtered cluster membership and metre distances', () => {
   expect(distanceMeters({ latitude: 0, longitude: 0 }, { latitude: 0, longitude: 0 })).toBe(0);
@@ -28,6 +75,7 @@ test('map geometry preserves filtered cluster membership and metre distances', (
 test.beforeEach(async ({ page }) => {
   await page.goto('/map');
   await expect(page.locator('.operator-map-leaflet .leaflet-image-layer')).toBeVisible();
+  await page.getByRole('button', { name: 'Định vị SC-8921', exact: true }).click();
 });
 
 test('renders real Leaflet with source geometry and selects list cards and markers', async ({
@@ -44,6 +92,7 @@ test('renders real Leaflet with source geometry and selects list cards and marke
     'Cảnh báo xâm nhập',
   );
   await page.getByRole('button', { name: 'Đóng tóm tắt sự cố' }).click();
+  await page.getByRole('button', { name: 'Định vị SC-8914', exact: true }).click();
   await page.getByRole('button', { name: 'Sự cố SC-8914', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Tóm tắt SC-8914', exact: true })).toContainText(
     'Cửa thoát hiểm',
@@ -111,34 +160,26 @@ test('toggles units and inspects unit details', async ({ page }) => {
   await expect(markers).toHaveCount(4);
 });
 
-test('opens shared dispatch modal and requires a cancellation reason', async ({ page }) => {
+test('opens API suggestions in the shared dialog without mock dispatch or cancellation writes', async ({
+  page,
+}) => {
   const trigger = page
     .getByRole('region', { name: 'Tóm tắt SC-8921' })
-    .getByRole('button', { name: 'Xác minh & điều phối', exact: true });
+    .getByRole('button', { name: 'Gợi ý lực lượng', exact: true });
   await trigger.click();
+  await expect(page.getByRole('dialog').getByText('Phù hợp nhất', { exact: true })).toBeVisible();
   await expect(
-    page.getByRole('dialog').getByRole('radio', { name: 'CRITICAL', exact: true }),
-  ).toBeChecked();
-  await page
-    .getByRole('dialog')
-    .getByRole('radio', { name: /Trần Minh Quân/ })
-    .click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận & Điều phối ngay' }).click();
+    page.getByRole('dialog').getByRole('radio', { name: /Trần Minh Quân/ }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: 'Xác nhận & Điều phối ngay' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: 'Hủy / Báo cáo giả' }),
+  ).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button', { name: 'Đóng', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(trigger).toBeFocused();
-  await expect(page.locator('[data-sonner-toast]')).toContainText(
-    'SC-8921 · CRITICAL · Trần Minh Quân',
-  );
-  await trigger.click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Hủy / Báo cáo giả' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận hủy (mẫu)' }).click();
-  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('Vui lòng nhập lý do.');
-  await page
-    .getByRole('dialog')
-    .getByLabel('Lý do bắt buộc')
-    .fill('Sự cố trùng với bản đã xác minh.');
-  await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận hủy (mẫu)' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('switches basemaps and provides a useful fallback when street tiles fail', async ({
@@ -192,7 +233,7 @@ test('mobile toggles list/map, resizes Leaflet and keeps dispatch within viewpor
   }
   await page
     .getByRole('region', { name: 'Tóm tắt SC-8918' })
-    .getByRole('button', { name: 'Xác minh & điều phối' })
+    .getByRole('button', { name: 'Gợi ý lực lượng' })
     .click();
   const bounds = await page.getByRole('dialog').boundingBox();
   expect(bounds!.x).toBeGreaterThanOrEqual(0);

@@ -119,8 +119,8 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 | E1   | MERGED      | Auth, RouteGuard và AppShell đã merge        | Đăng ký/đăng nhập đã kiểm tra qua API thật; còn kiểm tra ngắt Socket khi logout và menu theo phiên thật trên bản đã merge. |
 | E2   | MERGED      | UI Admin users và incident types đã merge    | Đã nối API tại PR #17; còn nghiệm thu trình duyệt với BE thật.                                                             |
 | E3   | IN_PROGRESS | Reports DONE_FIXTURE; Alerts TODO            | Reporter dùng `/`, `/new`, `/[id]`; upload/alerts/report read chưa nối.                                                    |
-| E4   | TODO        | TODO                                         | Incidents list/detail/timeline chưa có                                                                                     |
-| E5   | IN_PROGRESS | DispatchDialog DONE_FIXTURE; Units TODO      | Suggestions/units chưa nối                                                                                                 |
+| E4   | TODO        | Bề mặt đọc tối thiểu phục vụ E5              | `/incidents`, `/incidents/[id]` đọc API và mở gợi ý E5; chưa nghiệm thu đầy đủ E4 FE/timeline/workflows.                   |
+| E5   | IN_PROGRESS | Units/gợi ý nối API thật; F1/F3 đã sửa       | 119 Playwright PASS; chờ người dùng kiểm tra/commit và review/merge.                                                       |
 | E6   | IN_PROGRESS | Landing `/my-tasks` đã merge                 | Còn danh sách/chi tiết nhiệm vụ và các thao tác điều phối.                                                                 |
 | E7   | IN_PROGRESS | Map DONE_FIXTURE; provider/handlers đã merge | Đã kiểm tra riêng socket backend và lifecycle FE; còn kiểm tra sự kiện nghiệp vụ và dữ liệu map thật.                      |
 | E8   | TODO        | TODO                                         | Notifications/SLA chưa nối                                                                                                 |
@@ -658,83 +658,83 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S5.1 — Danh bạ lực lượng
 
-**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s5.1-units`
+**Branch thực tế / PR / Evidence:** `development` (gói E5 từ feature/e5-units, chờ người dùng kiểm tra/tự commit); 13/12/2026: lint/typecheck/build, 119 Playwright tests và browser→NestJS→PostgreSQL thật PASS; xem [nghiệm thu E5](../../07-testing/epic5.md) · **Branch gợi ý:** `feature/fe-s5.1-units`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã sửa F1/F3, batch Dispatch F2; nối API thật đã nghiệm thu local; chờ review/merge và bàn giao. Dialog gợi ý chỉ đọc; giao lệnh là E6.
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** VERIFIED (local)
 
 **BE handoff cần kiểm tra:** S5.1 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] Trang `/units`: danh bạ, AVAILABLE/BUSY/OFFLINE, filter và tạo/sửa theo quyền/API contract.
-- [ ] Nối API units, không cho đặt BUSY thủ công.
+- [x] Trang `/units`: danh bạ, AVAILABLE/BUSY/OFFLINE, filter và tạo/sửa theo quyền/API contract.
+- [x] Nối API units, không cho đặt BUSY thủ công.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S5.2 — Ca trực & tọa độ
 
-**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s5.2-unit-status-location`
+**Branch thực tế / PR / Evidence:** `development` (gói E5 từ feature/e5-units, chờ người dùng kiểm tra/tự commit); 13/12/2026: lint/typecheck/build, 119 Playwright tests và browser→NestJS→PostgreSQL thật PASS; xem [nghiệm thu E5](../../07-testing/epic5.md) · **Branch gợi ý:** `feature/fe-s5.2-unit-status-location`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S5.1-BE, A5, S7.2-BE.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã sửa F1/F3, batch Dispatch F2; nối API thật đã nghiệm thu local; chờ review/merge và bàn giao. Dialog gợi ý chỉ đọc; giao lệnh là E6.
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** VERIFIED (local)
 
 **BE handoff cần kiểm tra:** S5.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] Nút bật/tắt ca trực, cập nhật tọa độ thủ công trên `/units`.
-- [ ] Nối status/location, xử lý UNIT_HAS_ACTIVE_DISPATCH và scope.
+- [x] Nút bật/tắt ca trực, cập nhật tọa độ thủ công trên `/units`.
+- [x] Nối status/location, xử lý UNIT_HAS_ACTIVE_DISPATCH và scope.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S5.3 — Gợi ý điều phối
 
-**Owner tham chiếu:** FE1 (modal), FE2 (map) · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+**Owner tham chiếu:** FE1 (modal), FE2 (map) · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s5.3-unit-suggestions`
+**Branch thực tế / PR / Evidence:** `development` (gói E5 từ feature/e5-units, chờ người dùng kiểm tra/tự commit); 13/12/2026: lint/typecheck/build, 119 Playwright tests và browser→NestJS→PostgreSQL thật PASS; xem [nghiệm thu E5](../../07-testing/epic5.md) · **Branch gợi ý:** `feature/fe-s5.3-unit-suggestions`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S5.1-BE, A4; S2.3-BE (danh mục cập nhật thật).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã sửa F1/F3, batch Dispatch F2; nối API thật đã nghiệm thu local; chờ review/merge và bàn giao. Dialog gợi ý chỉ đọc; giao lệnh là E6.
 
-**UI Status:** DONE_FIXTURE · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** VERIFIED (local)
 
 **BE handoff cần kiểm tra:** S5.3, S4.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [x] UI `DispatchDialog` dùng chung (`components/common/DispatchDialog.tsx`).
-- [ ] Nối `DispatchDialog` trên `/incidents/[id]` và `/map` với `GET /api/v1/units/suggestions?incidentId=...` (nhóm Phù hợp nhất / Đơn vị sẵn sàng khác).
+- [x] Nối `DispatchDialog` trên `/incidents/[id]` và `/map` với `GET /api/v1/units/suggestions?incidentId=...` (nhóm Phù hợp nhất / Đơn vị sẵn sàng khác).
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---

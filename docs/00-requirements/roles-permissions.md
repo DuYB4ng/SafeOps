@@ -49,6 +49,8 @@ Ký hiệu: ✔ được phép · — không · (own) chỉ với dữ liệu c�
 
 > Ma trận này là đề xuất. Chi tiết "được giao" và "own" phải được kiểm tra ở backend (xem FR-AUTH-05).
 
+**E5, quyền chi tiết đã chốt 13/12/2026:** danh bạ GET cho OPERATOR/COMMANDER/ADMIN; POST/PATCH thông tin cho OPERATOR/ADMIN. Status cho OPERATOR/COMMANDER và RESPONDER đúng đơn vị; location cho OPERATOR và RESPONDER đúng đơn vị. RESPONDER được GET chi tiết duy nhất đơn vị mình để tự phục vụ; không được xem danh bạ hoặc gợi ý của đội khác. ADMIN không thay status/location; COMMANDER không POST/PATCH thông tin/location. `allowedActions` do backend quyết định, kiểm tra scope ở service và guard ở controller.
+
 `/area-map` là bản đồ địa lý riêng cho cư dân, mặc định tại UTH Võ Oanh, hỗ trợ GPS/bán kính và lớp minh họa tùy chọn. Chưa có API công khai sự cố cộng đồng: không gọi API điều hành hoặc mở quyền xem báo cáo của người khác. Không diễn giải việc chưa có dữ liệu thành khu vực an toàn. Lớp minh họa mặc định tắt, mỗi điểm được ghi rõ dữ liệu mẫu.
 
 ---

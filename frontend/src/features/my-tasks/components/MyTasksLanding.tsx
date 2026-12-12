@@ -2,6 +2,7 @@
 
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
+import { MyUnitPanel } from '@/components/common/MyUnitPanel';
 
 export function MyTasksLanding() {
   const { user, logout } = useAuth();
@@ -17,6 +18,7 @@ export function MyTasksLanding() {
           Đăng xuất
         </Button>
       </header>
+      {user?.role === 'RESPONDER' && <MyUnitPanel unitId={user.unitId} />}
       <section className="rounded-xl border border-border bg-card p-6">
         <h2 className="text-lg font-medium">Chức năng nhiệm vụ chưa sẵn sàng</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">

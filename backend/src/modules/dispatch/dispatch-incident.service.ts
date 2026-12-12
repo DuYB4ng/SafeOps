@@ -90,6 +90,19 @@ export class DispatchIncidentService {
       .getRepository(Dispatch)
       .existsBy({ unitId, status: In([...ACTIVE_DISPATCH_STATUSES]) });
   }
+
+  async activeUnitIdsFor(manager: EntityManager, unitIds: readonly string[]): Promise<Set<string>> {
+    if (!unitIds.length) return new Set();
+    const rows = await manager
+      .getRepository(Dispatch)
+      .createQueryBuilder('dispatch')
+      .select('dispatch.unitId', 'unitId')
+      .distinct(true)
+      .where('dispatch.unitId IN (:...unitIds)', { unitIds: [...new Set(unitIds)] })
+      .andWhere('dispatch.status IN (:...statuses)', { statuses: ACTIVE_DISPATCH_STATUSES })
+      .getRawMany<{ unitId: string }>();
+    return new Set(rows.map((row) => row.unitId));
+  }
 }
 
 @Module({ providers: [DispatchIncidentService], exports: [DispatchIncidentService] })

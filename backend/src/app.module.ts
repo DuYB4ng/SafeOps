@@ -23,6 +23,7 @@ import { UploadsModule } from './modules/uploads/uploads.module';
 import { IncidentsModule } from './modules/incidents/incidents.module';
 import { IncidentWorkflowsModule } from './modules/incident-workflows/incident-workflows.module';
 import { IncidentNotificationsModule } from './modules/notifications/incident-notifications.module';
+import { UnitsModule } from './modules/units/units.module';
 
 @Module({
   imports: [
@@ -65,6 +66,7 @@ import { IncidentNotificationsModule } from './modules/notifications/incident-no
     IncidentsModule,
     IncidentWorkflowsModule,
     IncidentNotificationsModule,
+    UnitsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

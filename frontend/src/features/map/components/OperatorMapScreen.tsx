@@ -26,14 +26,13 @@ import { toast } from 'sonner';
 import { buildRoleSidebarItems } from '@/components/layout/AppShell';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { ConnectionBadge } from '@/components/layout/ConnectionBadge';
-import { DispatchDialog, type DispatchSelection } from '@/components/common/DispatchDialog';
+import { UnitSuggestionsDialog } from '@/components/common/UnitSuggestionsDialog';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
 import { IncidentStatusBadge } from '@/components/common/IncidentStatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+
 import {
   Select,
   SelectContent,
@@ -49,9 +48,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useAuth } from '@/hooks/useAuth';
+import { useUiStore } from '@/stores/ui.store';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
 import { isImplementedRoute, ROLE_LABELS } from '@/lib/permissions';
-import { mapCategories, mapIncidents, mapUnits } from '../fixtures';
+import { mapCategories } from '../fixtures';
 import { mapStatusLabels, mapUnitLabels } from '../presentation';
 import { useOperatorMap } from '../hooks/useOperatorMap';
 import { MapIncidentSummary } from './MapIncidentSummary';
@@ -67,6 +67,7 @@ const LeafletCanvas = dynamic(() => import('./LeafletCanvas'), {
 });
 export function OperatorMapScreen() {
   const { user, logout } = useAuth();
+  const connectionStatus = useUiStore((store) => store.connectionStatus);
   const router = useRouter();
   const role = user?.role ?? 'OPERATOR';
   const navItems = buildRoleSidebarItems(role);
@@ -78,34 +79,13 @@ export function OperatorMapScreen() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [unitId, setUnitId] = useState<string | null>(null);
-  const [reasonOpen, setReasonOpen] = useState(false);
-  const [reason, setReason] = useState('');
-  const [reasonError, setReasonError] = useState('');
   const searchInput = useRef<HTMLInputElement>(null);
-  const selectedUnit = mapUnits.find((item) => item.id === unitId);
+  const selectedUnit = state.units.find((item) => item.id === unitId);
   const onUnitSelect = useCallback((id: string) => setUnitId(id), []);
   useKeyboardShortcut('Escape', () => setNavOpen(false));
   useKeyboardShortcut('k', () => searchInput.current?.focus(), {
     ctrlOrMeta: true,
     preventDefault: true,
-  });
-
-  function previewDispatch(selection: DispatchSelection) {
-    toast.success('Đã ghi nhận lựa chọn điều phối mẫu', {
-      description: `${state.selected?.code} · ${selection.priority} · ${mapUnits.find((unit) => unit.id === selection.unitId)?.name}. Chưa gửi lệnh thật.`,
-    });
-  }
-  const dispatchUnits = (state.selected?.suggestions ?? []).flatMap((item) => {
-    const unit = mapUnits.find((candidate) => candidate.id === item.unitId);
-    return unit
-      ? [
-          {
-            id: unit.id,
-            label: `${unit.name} — ${item.distanceLabel} — ${mapUnitLabels[unit.status]}`,
-            status: unit.status,
-          },
-        ]
-      : [];
   });
 
   return (
@@ -130,11 +110,6 @@ export function OperatorMapScreen() {
         items={navItems}
         onNavigate={(id) => {
           setNavOpen(false);
-          if (id === 'units') {
-            state.setTab('units');
-            state.setMobileView('list');
-            return false;
-          }
           const target = navItems.find((item) => item.id === id);
           if (!target) return undefined;
           if (!isImplementedRoute(target.href)) {
@@ -218,7 +193,7 @@ export function OperatorMapScreen() {
         <header>
           <div>
             <h1>Giám sát sự cố</h1>
-            <ConnectionBadge status="disconnected" />
+            <ConnectionBadge status={connectionStatus} />
           </div>
           <div className="operator-map-search">
             <Search size={14} />
@@ -250,6 +225,19 @@ export function OperatorMapScreen() {
           </div>
         </header>
         <div className="operator-map-list-scroll">
+          {state.loading && (
+            <p role="status" className="p-4">
+              Đang tải dữ liệu bản đồ...
+            </p>
+          )}
+          {state.error && (
+            <div role="alert" className="p-4">
+              <p>{state.error}</p>
+              <Button variant="outline" onClick={state.reload}>
+                Thử lại
+              </Button>
+            </div>
+          )}
           {state.tab === 'incidents' ? (
             state.pageItems.length ? (
               state.pageItems.map((incident) => (
@@ -286,7 +274,7 @@ export function OperatorMapScreen() {
                         minute: '2-digit',
                         hourCycle: 'h23',
                       }).format(new Date(incident.receivedAt))}{' '}
-                      · Dữ liệu mẫu
+                      · Sự cố
                     </small>
                   </button>
                   {state.selected?.id === incident.id && (
@@ -341,7 +329,7 @@ export function OperatorMapScreen() {
           <span>
             {state.tab === 'incidents'
               ? `${state.incidents.length} sự cố · Trang ${state.page}/${state.pageCount}`
-              : `${state.units.length} lực lượng · Vị trí mẫu`}
+              : `${state.units.length} lực lượng có vị trí / ${state.totalUnits}`}
           </span>
           {state.tab === 'incidents' && (
             <div>
@@ -464,17 +452,17 @@ export function OperatorMapScreen() {
             Lực lượng
           </Button>
         </div>
-        {alarmOpen && !state.selected && (
+        {alarmOpen && !state.selected && state.incidents.length > 0 && (
           <div className="operator-map-alarm">
             <Flame size={21} />
             <div>
-              <strong>Cảnh báo ưu tiên · Dữ liệu mẫu</strong>
-              <p>{mapIncidents[0].title}</p>
+              <strong>Sự cố gần nhất</strong>
+              <p>{state.incidents[0].title}</p>
               <Button
                 size="sm"
                 onClick={() => {
                   state.resetFilters();
-                  state.selectIncident('map-8921');
+                  state.selectIncident(state.incidents[0].id);
                 }}
               >
                 Định vị sự cố
@@ -528,36 +516,25 @@ export function OperatorMapScreen() {
         <div className="operator-map-statusbar">
           <span>
             <MapPin size={11} />
-            TP.HCM · Khuôn viên mẫu
+            TP.HCM
           </span>
-          <span>Chưa kết nối API / Socket.IO</span>
+          <span>Tối đa 100 sự cố mới nhất / {state.totalIncidents} · Lực lượng có tọa độ</span>
         </div>
       </main>
       {state.selected && (
-        <DispatchDialog
+        <UnitSuggestionsDialog
           key={state.selected.id}
           open={dispatchOpen}
           onOpenChange={setDispatchOpen}
-          incidentCode={`#${state.selected.code}`}
-          location={state.selected.location}
-          initialPriority={state.selected.priority}
-          units={dispatchUnits}
-          allowedActions={state.selected.allowedActions}
+          incident={state.selected}
           returnFocusTo={dispatchTrigger}
-          onConfirm={previewDispatch}
-          onRequestCancel={() => {
-            setDispatchOpen(false);
-            setReason('');
-            setReasonError('');
-            setReasonOpen(true);
-          }}
         />
       )}
       <Dialog open={detailOpen && Boolean(state.selected)} onOpenChange={setDetailOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Chi tiết #{state.selected?.code}</DialogTitle>
-            <DialogDescription>Thông tin sự cố mẫu dành cho điều phối viên.</DialogDescription>
+            <DialogDescription>Thông tin sự cố từ trung tâm điều hành.</DialogDescription>
           </DialogHeader>
           {state.selected && (
             <div className="operator-map-detail">
@@ -588,50 +565,11 @@ export function OperatorMapScreen() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{selectedUnit?.name}</DialogTitle>
-            <DialogDescription>{selectedUnit?.code} · Thông tin lực lượng mẫu</DialogDescription>
+            <DialogDescription>{selectedUnit?.code} · Thông tin lực lượng</DialogDescription>
           </DialogHeader>
           <p className="text-sm leading-6 text-muted-foreground">
             {selectedUnit && mapUnitLabels[selectedUnit.status]} · {selectedUnit?.assignment}
           </p>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={reasonOpen} onOpenChange={setReasonOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Lý do hủy / báo cáo giả</DialogTitle>
-            <DialogDescription>Thao tác mẫu chưa thay đổi dữ liệu sự cố.</DialogDescription>
-          </DialogHeader>
-          <form
-            className="grid gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!reason.trim()) {
-                setReasonError('Vui lòng nhập lý do.');
-                return;
-              }
-              toast.info('Đã ghi nhận lý do mẫu', { description: reason.trim() });
-              setReasonOpen(false);
-            }}
-          >
-            <Label htmlFor="map-cancel-reason">Lý do bắt buộc</Label>
-            <Textarea
-              id="map-cancel-reason"
-              value={reason}
-              onChange={(event) => {
-                setReason(event.target.value);
-                setReasonError('');
-              }}
-              aria-required="true"
-              aria-invalid={Boolean(reasonError)}
-              aria-describedby={reasonError ? 'map-reason-error' : undefined}
-            />
-            {reasonError && (
-              <p className="text-sm text-destructive" role="alert" id="map-reason-error">
-                {reasonError}
-              </p>
-            )}
-            <Button type="submit">Xác nhận hủy (mẫu)</Button>
-          </form>
         </DialogContent>
       </Dialog>
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
@@ -647,7 +585,9 @@ export function OperatorMapScreen() {
             </p>
             <p>
               Nền chiến thuật/tối giản là sơ đồ cục bộ; nền đường phố dùng OpenStreetMap và cần
-              mạng. Gợi ý điều phối là fixture, chưa có kết nối API.
+              mạng. Gợi ý lực lượng ưu tiên chuyên môn trước, sau đó khoảng cách đường chim bay. Bản
+              đồ hiển thị tối đa 100 sự cố mới nhất và 100 lực lượng có trong trang dữ liệu đầu
+              tiên; lực lượng thiếu tọa độ vẫn có trong danh bạ.
             </p>
           </div>
         </DialogContent>

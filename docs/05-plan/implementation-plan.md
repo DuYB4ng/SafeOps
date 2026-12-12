@@ -725,8 +725,8 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 
 **AC:**
 
-- `PATCH /api/v1/units/:id/status`: cho phép `AVAILABLE ↔ OFFLINE` (`RESPONDER` đúng `unitId` của mình, hoặc `OPERATOR`/`COMMANDER`/`ADMIN`). Nếu đơn vị đang `BUSY` (còn lệnh hoạt động), chặn ngay với `409 UNIT_HAS_ACTIVE_DISPATCH`.
-- `PATCH /api/v1/units/:id/location`: cập nhật tọa độ thủ công (`latitude`, `longitude`) độc lập với trạng thái ca trực (`FR-UNIT-03`).
+- `PATCH /api/v1/units/:id/status`: cho phép `AVAILABLE ↔ OFFLINE` (`RESPONDER` đúng `unitId` của mình, hoặc `OPERATOR`/`COMMANDER`; ADMIN không đổi ca trực). Nếu đơn vị đang `BUSY` hoặc còn lệnh hoạt động, chặn ngay với `409 UNIT_HAS_ACTIVE_DISPATCH`.
+- `PATCH /api/v1/units/:id/location`: cập nhật tọa độ thủ công (`latitude`, `longitude`) độc lập với trạng thái ca trực (`FR-UNIT-03`); chỉ OPERATOR hoặc RESPONDER đúng đơn vị. GET `/units/:id` bổ sung RESPONDER đúng đơn vị để hiển thị ca trực. Quyền đã được người dùng chốt ngày 13/12/2026 theo API Contract.
 - Sau commit, phát `unit.updated` tới `role:OPERATOR`, `role:COMMANDER`.
 
 **Tech note:** `units/unit-transitions.ts` · kiểm tra scope `unitId` với `RESPONDER`.

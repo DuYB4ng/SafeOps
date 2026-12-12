@@ -55,6 +55,14 @@ export class UsersService {
     return users.map((user) => user.id);
   }
 
+  unitMembers(unitId: string) {
+    return this.users.find({
+      where: { unitId, role: UserRole.RESPONDER },
+      select: { id: true, fullName: true, isActive: true },
+      order: { fullName: 'ASC', id: 'ASC' },
+    });
+  }
+
   async createReporter(input: {
     email: string;
     passwordHash: string;

@@ -171,15 +171,23 @@ Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng 
 
 ### 3.6 Quản lý lực lượng (`/api/v1/units`)
 
-| Phương thức | Đường dẫn                    | Vai trò                                      | Mô tả                                       |
-| ----------- | ---------------------------- | -------------------------------------------- | ------------------------------------------- |
-| `GET`       | `/api/v1/units`              | OPERATOR, COMMANDER, ADMIN                   | Danh sách lực lượng & trạng thái            |
-| `GET`       | `/api/v1/units/suggestions`  | OPERATOR, COMMANDER                          | Gợi ý lực lượng sẵn sàng theo vị trí sự cố  |
-| `GET`       | `/api/v1/units/:id`          | OPERATOR, COMMANDER, ADMIN                   | Chi tiết lực lượng                          |
-| `POST`      | `/api/v1/units`              | ADMIN, OPERATOR                              | Thêm mới lực lượng                          |
-| `PATCH`     | `/api/v1/units/:id`          | ADMIN, OPERATOR                              | Cập nhật thông tin lực lượng                |
-| `PATCH`     | `/api/v1/units/:id/status`   | RESPONDER (đơn vị mình), OPERATOR, COMMANDER | Cập nhật trạng thái `AVAILABLE` / `OFFLINE` |
-| `PATCH`     | `/api/v1/units/:id/location` | RESPONDER (đơn vị mình), OPERATOR            | Cập nhật vị trí thủ công                    |
+**E5 — contract triển khai (13/12/2026):** `GET /units?page=1&limit=20&type=SECURITY&status=AVAILABLE&search=...` dùng envelope phân trang §2.2, sắp xếp tên rồi ID; `search` tìm tên/khu vực không phân biệt hoa thường. POST nhận `name`, `type`, `area?`, `contactInfo?`, `latitude?`, `longitude?`; trạng thái ban đầu luôn OFFLINE, không nhận `status`, `id` hoặc `version`. PATCH thông tin chỉ nhận `name?`, `type?`, `area?`, `contactInfo?` và `version` bắt buộc; không nhận trạng thái hoặc tọa độ. Tên trim, dài 1–255; chuỗi không chứa NUL; tọa độ JSON number, tối đa 7 chữ số thập phân, latitude [-90,90], longitude [-180,180]. Tọa độ phải có đủ cặp, hoặc cả hai null để xóa. PATCH rỗng (chỉ version) trả 400. Không có DELETE; bản ghi đã xóa mềm trả 404.
+
+Mỗi bản ghi trả `id`, `name`, `type`, `status`, `area`, `contactInfo`, `latitude`, `longitude`, `version`, `createdAt`, `updatedAt`, `allowedActions`. Detail bổ sung `members` chỉ gồm ID/tên/trạng thái hoạt động của RESPONDER thuộc đơn vị; không trả password/hash/token. Frontend chỉ render nút từ `allowedActions`; metadata danh sách có `allowedActions` cho thao tác CREATE ngay cả khi danh sách rỗng. Mutation kiểm tra expected `version` dưới khóa Unit và UPDATE có điều kiện id+version; version lệch trả `409 CONCURRENT_MODIFICATION`. Sự kiện `unit.updated` chỉ phát sau commit và chỉ có payload tối thiểu theo realtime contract.
+
+`GET /units/suggestions?incidentId=<UUID>` trả `{incidentId, data:[...]}` trong envelope chuẩn. Incident lấy qua service E4, kiểm tra quyền đọc. Chỉ lấy Unit AVAILABLE, chưa xóa mềm; ưu tiên thứ tự `incidentType.suggestedUnitTypes`, sau đó Haversine mét, rồi tên/ID để ổn định. Mỗi dòng có Unit fields, `distanceMeters` (number hoặc null), `recommended`, `groupLabel` ("Phù hợp nhất" / "Đơn vị sẵn sàng khác"). Đơn vị thiếu một trong hai tọa độ vẫn được liệt kê với khoảng cách null, xếp cuối trong cùng nhóm chuyên môn; không bịa vị trí. Incident không có/đã xóa trả 404; UUID sai trả 400. Gợi ý là snapshot, không tạo Dispatch hoặc đặt BUSY; E6 phải kiểm tra lại Unit dưới khóa khi giao lệnh. FE hiển thị gợi ý chỉ đọc ở E5; giao lệnh được tích hợp khi producer E6 sẵn sàng.
+
+| Phương thức | Đường dẫn                    | Vai trò                                             | Mô tả                                       |
+| ----------- | ---------------------------- | --------------------------------------------------- | ------------------------------------------- |
+| `GET`       | `/api/v1/units`              | OPERATOR, COMMANDER, ADMIN                          | Danh sách lực lượng & trạng thái            |
+| `GET`       | `/api/v1/units/suggestions`  | OPERATOR, COMMANDER                                 | Gợi ý lực lượng sẵn sàng theo vị trí sự cố  |
+| `GET`       | `/api/v1/units/:id`          | OPERATOR, COMMANDER, ADMIN; RESPONDER (đơn vị mình) | Chi tiết lực lượng                          |
+| `POST`      | `/api/v1/units`              | ADMIN, OPERATOR                                     | Thêm mới lực lượng                          |
+| `PATCH`     | `/api/v1/units/:id`          | ADMIN, OPERATOR                                     | Cập nhật thông tin lực lượng                |
+| `PATCH`     | `/api/v1/units/:id/status`   | RESPONDER (đơn vị mình), OPERATOR, COMMANDER        | Cập nhật trạng thái `AVAILABLE` / `OFFLINE` |
+| `PATCH`     | `/api/v1/units/:id/location` | RESPONDER (đơn vị mình), OPERATOR                   | Cập nhật vị trí thủ công                    |
+
+**Quyền chốt E5 — 13/12/2026:** theo quyết định người dùng, giữ quyền status/location trong bảng trên; mở GET detail cho RESPONDER đúng `unitId` (không mở danh bạ/suggestions cho RESPONDER). ADMIN không đổi ca trực/vị trí; COMMANDER không tạo/sửa danh bạ hoặc cập nhật vị trí. PATCH thông tin **không nhận latitude/longitude** để tránh đi vòng quyền location; POST có thể đặt vị trí ban đầu. Status/location yêu cầu `version` như PATCH thông tin; location bắt buộc đủ cặp hoặc cả hai null. BUSY hoặc tồn tại Dispatch ASSIGNED/ACCEPTED/EN_ROUTE/ON_SCENE chặn đổi ca với `409 UNIT_HAS_ACTIVE_DISPATCH`; không khóa ngược Dispatch sau Unit. Kiểm tra Dispatch qua service sở hữu, transaction ca trực khóa Unit; producer E6 phải khóa Unit trước khi ghi lệnh/thay đổi tính khả dụng. GET list meta `allowedActions` chỉ chứa CREATE cho ADMIN/OPERATOR. Mỗi Unit trả UPDATE cho ADMIN/OPERATOR, UPDATE_LOCATION theo quyền; SET_AVAILABLE/SET_OFFLINE chỉ khi đúng quyền, trạng thái và không có lệnh active. Sự kiện emit sau commit; listener lỗi được ghi log, không biến một transaction đã commit thành HTTP rollback giả.
 
 ---
 

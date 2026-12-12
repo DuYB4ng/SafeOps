@@ -1,5 +1,23 @@
 # SafeOps Base Backend
 
+## E5 — Units and suggestions (13/12/2026)
+
+S5.1–S5.3 are implemented on `feature/e5-units`: paginated/filterable Unit
+directory, create/detail/update, shift/location changes with expected versions,
+and specialty-first Haversine suggestions. The existing E0 schema is reused.
+See [E5 acceptance and role matrix](../docs/07-testing/epic5.md) and API Contract
+§3.6 for request/response fields, null coordinates and `allowedActions`.
+
+RESPONDER may read and change shift/location only for their own Unit. ADMIN
+can manage directory information but cannot change shift/location; COMMANDER
+can change shift but cannot change metadata/location. BUSY or active Dispatches
+block shift changes. Metadata PATCH cannot bypass the separate location route.
+`unit.updated` is published only after commit through the existing SOC listener.
+
+`pnpm test:e5:isolated` reuses the existing shared E4 runner for E0–E5 on disposable PostgreSQL 16 and cleans up its
+own container. Current evidence: 52 unit tests and 121 HTTP/Socket/Audit tests
+PASS. Review/merge and E6 Dispatch producers remain separate handoffs.
+
 ## E4 — Incident lifecycle and immutable audit (12/12/2026)
 
 Backend S4.1–S4.5 is implemented locally, with real PostgreSQL/HTTP/Socket tests.

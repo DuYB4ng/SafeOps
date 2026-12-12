@@ -26,6 +26,7 @@ export function getInvalidationKeys<E extends SocketEventName>(
       return [
         queryKeys.incidents.all,
         queryKeys.incidents.detail(data.incidentId),
+        queryKeys.units.suggestions(data.incidentId),
         queryKeys.map.all,
         queryKeys.myTasks.all,
         queryKeys.reports.all,
