@@ -20,6 +20,9 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { IncidentTypesModule } from './modules/incident-types/incident-types.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
+import { IncidentsModule } from './modules/incidents/incidents.module';
+import { IncidentWorkflowsModule } from './modules/incident-workflows/incident-workflows.module';
+import { IncidentNotificationsModule } from './modules/notifications/incident-notifications.module';
 
 @Module({
   imports: [
@@ -59,6 +62,9 @@ import { UploadsModule } from './modules/uploads/uploads.module';
     IncidentTypesModule,
     RealtimeModule,
     UploadsModule,
+    IncidentsModule,
+    IncidentWorkflowsModule,
+    IncidentNotificationsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -57,7 +57,7 @@ Ký hiệu: ✔ được phép · — không · (own) chỉ với dữ liệu c�
 
 | Từ                                                 | Sang                 | Ai được thực hiện   | Điều kiện                                     |
 | -------------------------------------------------- | -------------------- | ------------------- | --------------------------------------------- |
-| `NEW`                                              | `CONFIRMED`          | OPERATOR            | Đã có loại, mức ưu tiên, vị trí               |
+| `NEW`                                              | `CONFIRMED`          | OPERATOR, COMMANDER | Đã có loại, mức ưu tiên, vị trí               |
 | `CONFIRMED`                                        | `DISPATCHED`         | OPERATOR            | Đã giao ít nhất một lệnh                      |
 | `DISPATCHED`                                       | `IN_PROGRESS`        | Hệ thống            | Có lệnh chuyển sang `ON_SCENE`                |
 | `IN_PROGRESS`                                      | `RESOLVED`           | Hệ thống            | Mọi lệnh đang hoạt động đã `DONE`             |

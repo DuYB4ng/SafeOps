@@ -165,7 +165,7 @@ Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng 
 | `POST`      | `/api/v1/incidents/:id/close`    | OPERATOR, COMMANDER                                                                | Đóng sự cố (bắt buộc ghi nhận kết quả xử lý)     |
 | `POST`      | `/api/v1/incidents/:id/cancel`   | OPERATOR, COMMANDER                                                                | Hủy sự cố (bắt buộc kèm lý do)                   |
 | `POST`      | `/api/v1/incidents/:id/reopen`   | COMMANDER                                                                          | Mở lại sự cố đã hoàn thành/đóng                  |
-| `GET`       | `/api/v1/incidents/:id/logs`     | Theo quyền xem sự cố                                                               | Lấy toàn bộ timeline/nhật ký sự cố               |
+| `GET`       | `/api/v1/incidents/:id/logs`     | OPERATOR, COMMANDER, ADMIN; RESPONDER (được giao); không REPORTER                  | Lấy toàn bộ timeline/nhật ký nội bộ              |
 
 ---
 
@@ -420,6 +420,19 @@ Xác nhận cảnh báo và chuyển thành sự cố:
 ---
 
 ### 4.3 Module Incidents
+
+#### Quyết định triển khai E4 (12/12/2026)
+
+- Triển khai toàn bộ backend E4 theo yêu cầu người giao việc; bám state machine §4 khi diễn đạt master plan cũ chưa rõ. Tạo trực tiếp luôn `NEW`; xác nhận bằng request riêng. Core fields chỉ được sửa ở `NEW`, `CONFIRMED`, `DISPATCHED`, `IN_PROGRESS`; không sửa khi `RESOLVED`. REPORTER không được xem logs nội bộ.
+- `POST /api/v1/incidents`: body `{title, incidentTypeId, priority, latitude, longitude, description?, locationDescription?}`; loại phải active; trả `201` chi tiết an toàn với `version`. Client không được truyền `status`, `code`, `reporterId`, timestamps hoặc creator. Phân loại/vị trí bắt buộc theo schema hiện có; xác nhận kiểm tra lại và ghi `confirmedAt`/`confirmedById`.
+- `PATCH /api/v1/incidents/:id`: body gồm `version` bắt buộc và ít nhất một core field ở trên, **không** nhận `priority`. `PATCH /:id/priority`: `{version, priority, reason}`. Mọi mutation dùng transaction; kiểm tra expected version dưới row lock và UPDATE có điều kiện `id + version`. Sai version trả `409 CONCURRENT_MODIFICATION`, không chỉ dựa vào `@VersionColumn` tự tăng.
+- Confirm nhận `{version?}`; close nhận `{resolutionNote, version?}`; cancel/reopen nhận `{reason, version?}`. Row lock ngăn chuyển đồng thời kể cả khi không gửi version. Các action trả `200` chi tiết an toàn, `allowedActions` và version mới. Thiếu/blank lý do hoặc kết quả xử lý trả `422 REASON_REQUIRED`/`RESOLUTION_REQUIRED`; sai kiểu/field dư trả `400 VALIDATION_FAILED`. Chuyển sai trạng thái trả `409 INVALID_TRANSITION`.
+- Scope REPORTER gồm `incident.reporterId` hoặc Alert CONFIRMED/MERGED chưa soft-delete do mình gửi. Scope RESPONDER yêu cầu Dispatch active, chưa soft-delete thuộc `user.unitId`; hết lệnh active thì mất quyền xem. ADMIN chỉ đọc; scope sai `403 FORBIDDEN_SCOPE`, không tìm thấy/soft-deleted `404 NOT_FOUND`. List luôn áp scope trước phân trang; `startDate <= endDate`, search là chuỗi literal không mở wildcard.
+- Detail có attachments và tóm tắt dispatches; không trả raw User/Unit. `reporter.phone` chỉ cho OPERATOR/COMMANDER, không trả trên list. Timeline trả mảng tăng dần `createdAt`, rồi `id`; actor chỉ `id/fullName`. Các route logs sửa/xóa không tồn tại.
+- Số Incident theo ngày `Asia/Ho_Chi_Minh`, cấp trong transaction qua advisory lock theo ngày, lấy MAX cả bản ghi soft-delete; không thêm bảng thứ 13. Các producer tương lai dùng chung allocator. Hết 9999 số/ngày trả `409 INCIDENT_CODE_EXHAUSTED`.
+- Contract nội bộ A4 cho E3: `IncidentsService.createFromAlert(manager, dto, actor, {alertId, reporterId})` chỉ nhận actor OPERATOR và manager đang transaction. Caller E3 chịu trách nhiệm validate/lock Alert NEW, update Alert và attachments cùng manager; creator E4 tạo CONFIRMED + audit và trả `{item,event}`, không tự mở/commit transaction hoặc emit. Caller publish event chỉ sau outer COMMIT. Đây không phải endpoint Alert mới.
+- Hủy là workflow E4: lock INCIDENT trước, tất cả Dispatch active theo id, sau đó Unit theo id; thu hồi cả ON_SCENE, giữ lệnh terminal và Unit còn lệnh active khác. Notification tối thiểu phục vụ E4: CLOSED → REPORT_UPDATED cho reporter liên quan; Dispatch bị hủy → DISPATCH_CANCELLED cho responder liên quan. Lưu notification trước emit `notification.created`; domain/socket chỉ sau commit. Không bổ sung CRUD E6/E8, SLA cron hoặc frontend.
+- Reopen xóa `resolvedAt`/`closedAt` nhưng giữ `confirmedAt`, các mốc lần đầu, cờ SLA và Dispatch cũ; không gọi derive ngay khi reopen. Socket là tín hiệu làm mới; không có outbox/replay bền vững trong phạm vi này. Lỗi listener sau commit không làm HTTP báo rollback một giao dịch đã commit; ghi log tổng quát để vận hành phát hiện và client đồng bộ lại bằng REST.
 
 #### `GET /api/v1/incidents`
 

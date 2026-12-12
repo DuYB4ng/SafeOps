@@ -1,5 +1,126 @@
 # SafeOps Base Backend
 
+## E4 — Incident lifecycle and immutable audit (12/12/2026)
+
+Backend S4.1–S4.5 is implemented locally, with real PostgreSQL/HTTP/Socket tests.
+Review/merge and frontend acceptance are still pending; this is not a claim of
+completed E3/E6/E8 or the end-to-end system Golden Flow. No new schema, entities,
+dependencies or production test routes are required. Apply the existing E0 migration.
+
+All routes below use `/api/v1`, Bearer authentication and the global response envelope.
+
+| Method | Route                     | Role / result                                                                |
+| ------ | ------------------------- | ---------------------------------------------------------------------------- |
+| GET    | `/incidents`              | All five roles, scoped/filterable/paginated                                  |
+| POST   | `/incidents`              | OPERATOR/COMMANDER; 201 NEW                                                  |
+| GET    | `/incidents/:id`          | Scoped detail, BR-09, attachments, dispatches, allowedActions                |
+| PATCH  | `/incidents/:id`          | OPERATOR/COMMANDER; core fields + required version                           |
+| PATCH  | `/incidents/:id/priority` | OPERATOR/COMMANDER; priority + reason + required version                     |
+| POST   | `/incidents/:id/confirm`  | OPERATOR/COMMANDER; NEW to CONFIRMED                                         |
+| POST   | `/incidents/:id/close`    | OPERATOR/COMMANDER; RESOLVED to CLOSED, resolutionNote required              |
+| POST   | `/incidents/:id/cancel`   | OPERATOR/COMMANDER; cancel all active dispatches atomically, reason required |
+| POST   | `/incidents/:id/reopen`   | COMMANDER only; RESOLVED/CLOSED to CONFIRMED, reason required                |
+| GET    | `/incidents/:id/logs`     | SOC/ADMIN or actively assigned RESPONDER; not REPORTER                       |
+
+Create accepts `title`, `incidentTypeId`, `priority`, numeric `latitude`/`longitude`,
+optional `description`/`locationDescription`; it never accepts status, reporter,
+code or creator from the client. List accepts page/limit, status, priority, typeId,
+search and ISO startDate/endDate. REPORTER scope includes owned confirmed/merged
+Alerts. RESPONDER scope requires an active dispatch for the current unitId. ADMIN
+is read-only. Phone is only visible to OPERATOR/COMMANDER in detail, never list.
+
+Core edits and priority changes are blocked after RESOLVED. Version mismatch is
+409 CONCURRENT_MODIFICATION, wrong state 409 INVALID_TRANSITION, missing reason
+or close result 422 REASON_REQUIRED/RESOLUTION_REQUIRED. Fields with wrong types
+or unknown fields fail validation with 400. Actions accept optional expected version;
+row locking still serializes them. Daily codes use a transaction advisory lock,
+Asia/Ho_Chi_Minh and the existing unique index, including soft-deleted codes.
+
+Cancellation is coordinated in `modules/incident-workflows/`, not by injecting
+Dispatch repositories into Incidents. It locks INCIDENT, then all active Dispatches
+by id, then Units by id; terminal dispatches are untouched and units with another
+active command remain BUSY. Narrow adapters provide E4 reads/release/cancel only,
+not a new E6/Unit CRUD API. Reopen retains first timestamps, SLA flag and old commands.
+
+E4 publishes incident.created/updated, dispatch.updated and unit.updated after commit.
+RealtimeListener maps minimal payloads to documented rooms, not global broadcasts.
+The small IncidentNotificationsListener persists CLOSED reporter notifications and
+cancelled-command responder notifications before notification.created. It does not
+implement the rest of E8. Post-commit listener failures are logged without pretending
+the business transaction rolled back; there is no durable outbox/replay. REST refresh
+is still necessary after reconnect. R2 serving/linking from future Alert/Dispatch
+workflows and frontend wiring remain their own handoffs.
+
+### Transaction-aware E3/E6 integration
+
+`IncidentLogsModule` exports `IncidentLogsService.record(manager, input)`.
+Use the caller's active EntityManager; the writer only INSERTs UUIDv7 logs and
+propagates failures. `actorId: null` means SYSTEM; fields are `fromValue`/`toValue`.
+The Timeline controller authorizes scope before calling the internal reader.
+
+```typescript
+await dataSource.transaction(async (manager) => {
+  // Apply business changes using this same manager, then:
+  await incidentLogs.record(manager, {
+    incidentId,
+    actorId: currentUser.id,
+    action: LogAction.STATUS_CHANGED,
+    fromValue: 'NEW',
+    toValue: 'CONFIRMED',
+  });
+});
+// Publish domain events only after the transaction promise succeeds.
+```
+
+For E3 confirm, `IncidentsService.createFromAlert(manager, dto, actor, {alertId,
+reporterId})` creates CONFIRMED with audit and returns `{item,event}` without
+opening/committing a nested transaction or emitting. E3 must validate and lock NEW
+Alert, update its pointer/attachments using the same manager, then publish the
+returned event only after outer COMMIT. Only OPERATOR may use this internal port.
+Dispatch producers reuse `IncidentLogsService`, `IncidentCodeService` where needed,
+and the state helpers; this E4 change does not expose Dispatch progress endpoints.
+
+Example bodies (use your own Bearer access token in your HTTP client; no real tokens here):
+
+```http
+POST /api/v1/incidents
+Content-Type: application/json
+
+{"title":"Example incident","incidentTypeId":"<active-type-uuid>","priority":"HIGH","latitude":10.7,"longitude":106.6}
+
+POST /api/v1/incidents/<id>/confirm
+Content-Type: application/json
+
+{"version":1}
+
+PATCH /api/v1/incidents/<id>/priority
+Content-Type: application/json
+
+{"version":2,"priority":"CRITICAL","reason":"Risk increased"}
+
+POST /api/v1/incidents/<id>/cancel
+Content-Type: application/json
+
+{"reason":"Report verified as invalid"}
+```
+
+### Verification
+
+Run `pnpm lint`, `pnpm test`, `pnpm build` for static/unit checks. For real DB
+regressions, start Docker Engine and run `pnpm test:e4:isolated` from `backend/`.
+It creates its own PostgreSQL 16 container on a random loopback port, generates
+test-only credentials, applies real migrations, runs all HTTP/Socket/Audit tests,
+and removes only that invocation's test container. It does not use or clear dev
+data. Set `DOCKER_BIN` if Docker CLI is not on PATH or in its default Windows
+per-user installation. The image is `postgres:16-alpine`.
+
+`pnpm test:e2e` is also available for a manually provisioned **dedicated** migrated
+test database. Configure the required env and `SAFEOPS_E1_TEST_ISOLATED=1` plus
+`SAFEOPS_E4_TEST_ISOLATED=1`; never point it at a development database. Prefer the
+isolated runner above. Schema/locking/scope tests use real PostgreSQL; fixtures seed
+Dispatch states because the E6 API is not part of this change. See API Contract §4.3
+for the explicit E4 decisions and backend-plan for current evidence/status.
+
 NestJS 11, TypeScript strict, PostgreSQL 16 and TypeORM (migrations only).
 Use pnpm 10.34.9, matching the root workspace. Install local dependencies from
 the repository root; run backend scripts with `corepack pnpm --dir backend <script>`.

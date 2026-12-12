@@ -618,7 +618,7 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 
 **AC:**
 
-- `POST /api/v1/incidents` tạo sự cố ở `NEW` (hoặc `CONFIRMED` nếu đủ thông tin theo quy định) với mã duy nhất `INC-YYYYMMDD-NNNN` (`BR-01`) và ghi log khởi tạo.
+- `POST /api/v1/incidents` luôn tạo sự cố trực tiếp ở `NEW`, kể cả khi đủ thông tin. Xác nhận qua endpoint riêng theo TR-IN-01; tạo từ Alert đã duyệt ở `CONFIRMED` thuộc E3. Mã duy nhất `INC-YYYYMMDD-NNNN` (`BR-01`) và log khởi tạo là bắt buộc.
 - `POST /api/v1/incidents/:id/confirm` (`TR-IN-01`) kiểm tra đủ loại, mức ưu tiên, vị trí → chuyển `NEW → CONFIRMED`, ghi `confirmedAt` và `incident_logs`.
 
 **Tech note:** `code-generator.util.ts` · `incident-transitions.ts`.
@@ -652,7 +652,7 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 
 **AC:**
 
-- `PATCH /api/v1/incidents/:id` cho phép sửa loại, mô tả, vị trí khi sự cố chưa kết thúc (`CLOSED`/`CANCELLED`), kiểm tra `@VersionColumn` chống ghi đè, ghi giá trị cũ/mới vào `incident_logs`.
+- `PATCH /api/v1/incidents/:id` cho phép sửa tiêu đề, loại, mô tả, vị trí chỉ ở `NEW`/`CONFIRMED`/`DISPATCHED`/`IN_PROGRESS` theo state machine §4.4; chặn core fields ở `RESOLVED`/`CLOSED`/`CANCELLED`. Client gửi `version`, server kiểm tra nguyên tử chống ghi đè và ghi `fromValue`/`toValue` vào `incident_logs`. Đổi priority qua endpoint riêng để không bỏ qua lý do BR-12.
 - `PATCH /api/v1/incidents/:id/priority` bắt buộc có `reason` (`BR-12`), ghi log thay đổi mức ưu tiên và phát `incident.updated`.
 
 **Error paths:**

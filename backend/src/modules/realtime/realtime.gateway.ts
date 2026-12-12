@@ -14,6 +14,7 @@ import { UserRole } from '../../common/enums';
 import { UserSessionsInvalidatedEvent } from '../../common/events/domain-events';
 import { JwtStrategy } from '../auth/strategies/jwt.strategy';
 import { SESSION_EVENTS, SessionServerEvents } from './events/session-events';
+import { IncidentServerEvents } from './events/incident-socket-events';
 import { Rooms } from './rooms';
 
 interface SocketIdentity {
@@ -27,13 +28,13 @@ type ClientEvents = Record<string, never>;
 type InterServerEvents = Record<string, never>;
 export type SafeOpsSocket = Socket<
   ClientEvents,
-  SessionServerEvents,
+  SessionServerEvents & IncidentServerEvents,
   InterServerEvents,
   SocketIdentity
 >;
 export type SafeOpsSocketServer = Server<
   ClientEvents,
-  SessionServerEvents,
+  SessionServerEvents & IncidentServerEvents,
   InterServerEvents,
   SocketIdentity
 >;

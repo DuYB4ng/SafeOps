@@ -1,6 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, QueryFailedError, Repository } from 'typeorm';
+import { EntityManager, In, QueryFailedError, Repository } from 'typeorm';
 import { UserRole } from '../../common/enums';
 import { User } from './entities/user.entity';
 
@@ -25,6 +25,34 @@ export class UsersService {
         .getRepository(User)
         .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
     return (manager?.getRepository(User) ?? this.users).findOneBy({ id });
+  }
+
+  async responderIdsForUnits(
+    manager: EntityManager,
+    unitIds: string[],
+  ): Promise<Map<string, string[]>> {
+    if (!unitIds.length) return new Map();
+    const users = await manager
+      .getRepository(User)
+      .createQueryBuilder('user')
+      .select(['user.id', 'user.unitId'])
+      .where('user.unitId IN (:...unitIds)', { unitIds })
+      .andWhere('user.role = :role AND user.isActive = true', { role: UserRole.RESPONDER })
+      .getMany();
+    const result = new Map<string, string[]>();
+    for (const user of users)
+      if (user.unitId) result.set(user.unitId, [...(result.get(user.unitId) ?? []), user.id]);
+    return result;
+  }
+
+  async activeIds(manager: EntityManager, ids: readonly string[]): Promise<string[]> {
+    if (!ids.length) return [];
+    const users = await manager.getRepository(User).find({
+      where: { id: In([...new Set(ids)]), isActive: true },
+      select: { id: true },
+      order: { id: 'ASC' },
+    });
+    return users.map((user) => user.id);
   }
 
   async createReporter(input: {
