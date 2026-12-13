@@ -289,7 +289,7 @@ Cảnh báo — tín hiệu thô chưa xác minh (mục 4 `overview.md`). Ba ngu
 | `id`                      | `UUID`          | —    |          | PK                                                                                         |
 | `source`                  | `VARCHAR(20)`   | —    |          | Enum: `REPORTER`, `OPERATOR`, `AUTOMATED` (FR-ALERT-04)                                    |
 | `reporter_id`             | `UUID`          | ✓    |          | FK → `users.id`; người gửi báo cáo (khi `source = 'REPORTER'` hoặc `'OPERATOR'`)           |
-| `operator_id`             | `UUID`          | ✓    |          | FK → `users.id`; Operator nhập tay (khi `source = 'OPERATOR'`)                             |
+| `operator_id`             | `UUID`          | ✓    |          | FK → `users.id`; tài khoản OPERATOR hoặc COMMANDER nhập tay (khi `source = 'OPERATOR'`)    |
 | `incident_type_id`        | `UUID`          | ✓    |          | FK → `incident_types.id`; có thể chưa có (BR-13), hoặc là đề xuất từ nguồn tự động (BR-14) |
 | `priority`                | `VARCHAR(20)`   | ✓    |          | Enum: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`; `NULL` = chưa phân loại (BR-13)                 |
 | `description`             | `TEXT`          | —    |          | Mô tả cảnh báo                                                                             |

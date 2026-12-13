@@ -24,28 +24,29 @@ Bối cảnh và quy trình xem [`overview.md`](overview.md); yêu cầu chi ti�
 
 Ký hiệu: ✔ được phép · — không · (own) chỉ với dữ liệu của chính mình · (unit) chỉ với lực lượng của mình.
 
-| Chức năng                             | REPORTER | OPERATOR   | RESPONDER   | COMMANDER | ADMIN       |
-| ------------------------------------- | -------- | ---------- | ----------- | --------- | ----------- |
-| Đăng ký / đăng nhập                   | ✔        | ✔          | ✔           | ✔         | ✔           |
-| Gửi báo cáo sự cố                     | ✔        | ✔          | ✔           | ✔         | —           |
-| Xem báo cáo đã gửi                    | (own)    | ✔          | —           | ✔         | —           |
-| Xem hàng đợi cảnh báo                 | —        | ✔          | —           | ✔         | —           |
-| Xác nhận / loại bỏ / gộp cảnh báo     | —        | ✔          | —           | —         | —           |
-| Tạo sự cố trực tiếp                   | —        | ✔          | —           | ✔         | —           |
-| Sửa thông tin sự cố                   | —        | ✔          | —           | ✔         | —           |
-| Xem danh sách / chi tiết sự cố        | (own)    | ✔          | (được giao) | ✔         | ✔ (chỉ đọc) |
-| Hủy sự cố                             | —        | ✔          | —           | ✔         | —           |
-| Đóng sự cố                            | —        | ✔          | —           | ✔         | —           |
-| Mở lại sự cố                          | —        | —          | —           | ✔         | —           |
-| Xem bản đồ điều hành                  | —        | ✔          | (được giao) | ✔         | ✔           |
-| Xem bản đồ khu vực cư dân `/area-map` | ✔        | —          | —           | —         | —           |
-| Quản lý lực lượng                     | —        | ✔          | —           | ✔         | ✔           |
-| Giao / thu hồi lệnh điều phối         | —        | ✔          | —           | ✔         | —           |
-| Nhận / từ chối / cập nhật lệnh        | —        | —          | (unit)      | —         | —           |
-| Xem dashboard thống kê                | —        | ✔ (cơ bản) | —           | ✔         | ✔           |
-| Xem nhật ký sự cố                     | —        | ✔          | (được giao) | ✔         | ✔           |
-| Quản lý người dùng                    | —        | —          | —           | —         | ✔           |
-| Quản lý danh mục / cấu hình           | —        | —          | —           | —         | ✔           |
+| Chức năng                                                     | REPORTER | OPERATOR   | RESPONDER   | COMMANDER | ADMIN       |
+| ------------------------------------------------------------- | -------- | ---------- | ----------- | --------- | ----------- |
+| Đăng ký / đăng nhập                                           | ✔        | ✔          | ✔           | ✔         | ✔           |
+| Gửi báo cáo sự cố                                             | ✔        | ✔          | ✔           | ✔         | —           |
+| Xem báo cáo đã gửi                                            | (own)    | ✔          | —           | ✔         | —           |
+| Xem hàng đợi cảnh báo                                         | —        | ✔          | —           | ✔         | —           |
+| Nhập tay / xác nhận ngay cảnh báo vừa nhập trong cùng yêu cầu | —        | ✔          | —           | ✔         | —           |
+| Xác nhận / loại bỏ / gộp cảnh báo                             | —        | ✔          | —           | —         | —           |
+| Tạo sự cố trực tiếp                                           | —        | ✔          | —           | ✔         | —           |
+| Sửa thông tin sự cố                                           | —        | ✔          | —           | ✔         | —           |
+| Xem danh sách / chi tiết sự cố                                | (own)    | ✔          | (được giao) | ✔         | ✔ (chỉ đọc) |
+| Hủy sự cố                                                     | —        | ✔          | —           | ✔         | —           |
+| Đóng sự cố                                                    | —        | ✔          | —           | ✔         | —           |
+| Mở lại sự cố                                                  | —        | —          | —           | ✔         | —           |
+| Xem bản đồ điều hành                                          | —        | ✔          | (được giao) | ✔         | ✔           |
+| Xem bản đồ khu vực cư dân `/area-map`                         | ✔        | —          | —           | —         | —           |
+| Quản lý lực lượng                                             | —        | ✔          | —           | ✔         | ✔           |
+| Giao / thu hồi lệnh điều phối                                 | —        | ✔          | —           | ✔         | —           |
+| Nhận / từ chối / cập nhật lệnh                                | —        | —          | (unit)      | —         | —           |
+| Xem dashboard thống kê                                        | —        | ✔ (cơ bản) | —           | ✔         | ✔           |
+| Xem nhật ký sự cố                                             | —        | ✔          | (được giao) | ✔         | ✔           |
+| Quản lý người dùng                                            | —        | —          | —           | —         | ✔           |
+| Quản lý danh mục / cấu hình                                   | —        | —          | —           | —         | ✔           |
 
 > Ma trận này là đề xuất. Chi tiết "được giao" và "own" phải được kiểm tra ở backend (xem FR-AUTH-05).
 
