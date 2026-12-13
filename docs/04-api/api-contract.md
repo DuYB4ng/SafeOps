@@ -378,7 +378,7 @@ JWT bắt buộc. Backend lấy `operatorId` từ phiên và lưu `source = OPER
 - Khi `confirmImmediately = true`, cần `incidentTypeId`, `priority` và `title`. Tạo Alert, xác nhận, tạo Incident và ghi nhật ký trong cùng transaction. Thiếu loại hoặc mức ưu tiên trả `422 MISSING_CLASSIFICATION`. Thiếu tiêu đề hoặc DTO sai trả `400 VALIDATION_FAILED`. Loại không khả dụng trả `404 NOT_FOUND`.
 - Thành công trả `201` với `data` gồm `alertId`, `status`, `incidentId` và `incidentCode`. Hai trường Incident là `null` khi lưu `NEW`. Khi xác nhận ngay thành công, trả `status = CONFIRMED`, ID và mã Incident.
 
-Trong bản triển khai đầu tiên, yêu cầu xác nhận ngay đủ dữ liệu trả `503 SERVICE_UNAVAILABLE` trước khi ghi dữ liệu. FE chỉ nối nút xác nhận ngay sau khi bàn giao A3/A4 và kiểm thử transaction.
+Xác nhận ngay dùng cổng nội bộ `createFromManualIntake(...)` cho Alert `NEW` do chính actor vừa nhập. Hai bước tạo và xác nhận Alert được ghi trong `metadata.transitions` của nhật ký `ALERT_CONFIRMED`. Sự kiện `alert.resolved` và `incident.created` được phát sau commit.
 
 #### `POST /api/v1/alerts/automated`
 

@@ -9,9 +9,18 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { setupApp } from '../src/bootstrap/setup-app';
-import { AlertSource, AlertStatus, IncidentPriority, UserRole } from '../src/common/enums';
+import {
+  AlertSource,
+  AlertStatus,
+  IncidentPriority,
+  IncidentStatus,
+  LogAction,
+  UserRole,
+} from '../src/common/enums';
 import { DomainEvents, type AlertCreatedEvent } from '../src/common/events/domain-events';
 import { Alert } from '../src/modules/alerts/entities/alert.entity';
+import { IncidentLog } from '../src/modules/incident-logs/entities/incident-log.entity';
+import { IncidentLogsService } from '../src/modules/incident-logs/incident-logs.service';
 import { IncidentType } from '../src/modules/incident-types/entities/incident-type.entity';
 import { Incident } from '../src/modules/incidents/entities/incident.entity';
 import { User } from '../src/modules/users/entities/user.entity';
@@ -196,30 +205,98 @@ describe('Alert intake on PostgreSQL', () => {
         .expect(403);
     });
 
-    it('rejects unavailable immediate confirmation without creating an alert or incident', async () => {
+    it.each([UserRole.OPERATOR, UserRole.COMMANDER])(
+      'allows %s to confirm a new manual alert atomically',
+      async (role) => {
+        const actor = await authenticatedUser(role);
+        const catalog = await db.manager.save(
+          db.manager.create(IncidentType, {
+            code: `S33_MANUAL_${role}`,
+            name: 'Manual fire',
+            isActive: true,
+          }),
+        );
+        const submit = (body: Record<string, unknown>) =>
+          request(server).post(manualRoute).set('Authorization', actor.authorization).send(body);
+        await submit({ ...input, confirmImmediately: 'false' }).expect(400);
+        await submit({ ...input, confirmImmediately: true }).expect(422);
+        const response = await submit({
+          ...input,
+          incidentTypeId: catalog.id,
+          priority: IncidentPriority.HIGH,
+          title: 'Manual fire incident',
+          confirmImmediately: true,
+        }).expect(201);
+        const { data } = response.body as { data: { alertId: string; incidentId: string } };
+        expect(data).toMatchObject({ status: AlertStatus.CONFIRMED });
+        await expect(db.manager.findOneBy(Alert, { id: data.alertId })).resolves.toMatchObject({
+          source: AlertSource.OPERATOR,
+          status: AlertStatus.CONFIRMED,
+          operatorId: actor.id,
+          incidentId: data.incidentId,
+        });
+        await expect(
+          db.manager.findOneBy(Incident, { id: data.incidentId }),
+        ).resolves.toMatchObject({
+          status: IncidentStatus.CONFIRMED,
+          confirmedById: actor.id,
+        });
+        await expect(
+          db.manager.findOneBy(IncidentLog, {
+            incidentId: data.incidentId,
+            action: LogAction.ALERT_CONFIRMED,
+          }),
+        ).resolves.toMatchObject({
+          metadata: {
+            alertId: data.alertId,
+            transitions: [
+              { from: null, to: AlertStatus.NEW },
+              { from: AlertStatus.NEW, to: AlertStatus.CONFIRMED },
+            ],
+          },
+        });
+      },
+    );
+
+    it('rolls back both new records when alert audit fails', async () => {
       const actor = await authenticatedUser(UserRole.COMMANDER);
-      const catalog = await db.manager.save(
-        db.manager.create(IncidentType, {
-          code: 'S33_MANUAL',
-          name: 'Manual fire',
-          isActive: true,
-        }),
+      const type = await db.manager.save(
+        db.manager.create(IncidentType, { code: 'S33_ROLLBACK', name: 'Rollback', isActive: true }),
       );
       const alertCount = await db.manager.count(Alert);
       const incidentCount = await db.manager.count(Incident);
-      const submit = (body: Record<string, unknown>) =>
-        request(server).post(manualRoute).set('Authorization', actor.authorization).send(body);
-      await submit({ ...input, confirmImmediately: 'false' }).expect(400);
-      await submit({ ...input, confirmImmediately: true }).expect(422);
-      await submit({
-        ...input,
-        incidentTypeId: catalog.id,
-        priority: IncidentPriority.HIGH,
-        title: 'Manual fire incident',
-        confirmImmediately: true,
-      }).expect(503);
+      const logCount = await db.manager.count(IncidentLog);
+      const logs = app.get(IncidentLogsService);
+      const original = logs.record.bind(logs);
+      const spy = jest.spyOn(logs, 'record').mockImplementation(async (manager, record) => {
+        if (record.action === LogAction.ALERT_CONFIRMED) throw new Error('Audit failure fixture');
+        await original(manager, record);
+      });
+      const emitter = app.get(EventEmitter2);
+      const event = jest.fn();
+      emitter.on(DomainEvents.ALERT_RESOLVED, event);
+      emitter.on(DomainEvents.INCIDENT_CREATED, event);
+      try {
+        await request(server)
+          .post(manualRoute)
+          .set('Authorization', actor.authorization)
+          .send({
+            ...input,
+            incidentTypeId: type.id,
+            priority: IncidentPriority.HIGH,
+            title: 'Rollback incident',
+            confirmImmediately: true,
+          })
+          .expect(500);
+      } finally {
+        spy.mockRestore();
+        emitter.off(DomainEvents.ALERT_RESOLVED, event);
+        emitter.off(DomainEvents.INCIDENT_CREATED, event);
+      }
       expect(await db.manager.count(Alert)).toBe(alertCount);
       expect(await db.manager.count(Incident)).toBe(incidentCount);
+      expect(await db.manager.count(IncidentLog)).toBe(logCount);
+      expect(event).not.toHaveBeenCalled();
     });
   });
 });

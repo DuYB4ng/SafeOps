@@ -432,23 +432,23 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S3.3 — Nhập cảnh báo thủ công
 
-**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s3.3-manual-webhook`
+**Branch thực tế / PR / Evidence:** `feature/be-s3.3-manual-webhook` · Lint, build, typecheck và Playwright luồng COMMANDER với API giả lập PASS.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4; S7.2-BE nếu phát event.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã nối API manual theo §4.2, còn kiểm thử trình duyệt trên môi trường chung và handoff.
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
 **BE handoff cần kiểm tra:** S3.3, S2.3 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] Tạo `/alerts/new`, nối manual API và tùy chọn lưu/xác nhận ngay theo contract.
+- [x] Tạo `/alerts/new`, nối manual API và tùy chọn lưu/xác nhận ngay theo contract.
 - [x] SRS và API Contract quy định OPERATOR/COMMANDER được nhập tay và xác nhận ngay trong cùng request. Việc tích hợp và kiểm thử UI theo quyền vẫn chờ API handoff. Webhook automated thuộc BE.
 
 **Verification / integration (bổ sung):**

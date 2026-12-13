@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { IncidentStatus, LogAction, UserRole } from '../../common/enums';
+import { AlertSource, AlertStatus, IncidentStatus, LogAction, UserRole } from '../../common/enums';
 import {
   ConcurrentModificationError,
   InvalidTransitionError,
@@ -21,6 +21,7 @@ import {
   IncidentUpdatedEvent,
 } from '../../common/events/domain-events';
 import { AuthenticatedUser } from '../auth/types/authenticated-user';
+import type { Alert } from '../alerts/entities/alert.entity';
 import { IncidentLogsService } from '../incident-logs/incident-logs.service';
 import { IncidentTypesService } from '../incident-types/incident-types.service';
 import {
@@ -97,6 +98,26 @@ export class IncidentsService {
         message: 'Only OPERATOR confirms alerts',
       });
     return this.createRecord(manager, input, actor, source);
+  }
+
+  // E3 manual intake calls this only for the NEW alert it created in the caller transaction.
+  createFromManualIntake(
+    manager: EntityManager,
+    input: CreateIncidentDto,
+    actor: AuthenticatedUser,
+    alert: Pick<Alert, 'id' | 'source' | 'status' | 'operatorId'>,
+  ) {
+    this.assertOperator(actor);
+    if (alert.source !== AlertSource.OPERATOR || alert.operatorId !== actor.id) {
+      throw new ForbiddenException({
+        code: 'FORBIDDEN_ROLE',
+        message: 'Manual alert must belong to the actor',
+      });
+    }
+    if (alert.status !== AlertStatus.NEW) {
+      throw new InvalidTransitionError(alert.status, AlertStatus.CONFIRMED);
+    }
+    return this.createRecord(manager, input, actor, { alertId: alert.id, reporterId: null });
   }
 
   private async createRecord(
