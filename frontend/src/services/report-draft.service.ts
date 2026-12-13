@@ -21,7 +21,7 @@ export function readReportDraft(): ReportDraft | null {
   )
     return null;
   if (
-    !['landmark', 'riverside', 'parking'].includes(String(value.building)) ||
+    !['uth', 'custom', 'landmark', 'riverside', 'parking'].includes(String(value.building)) ||
     typeof value.category !== 'string' ||
     (value.priority !== null &&
       !['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(String(value.priority)))
@@ -36,5 +36,8 @@ export function readReportDraft(): ReportDraft | null {
     Math.abs(value.longitude) > 180
   )
     return null;
-  return value as ReportDraft;
+  return {
+    ...value,
+    building: ['uth', 'custom'].includes(String(value.building)) ? value.building : 'custom',
+  } as ReportDraft;
 }

@@ -294,17 +294,17 @@ frontend/src/
 
 Mặc định mỗi sự kiện chỉ gọi `queryClient.invalidateQueries` cho các khóa liên quan; TanStack Query sẽ tự tải lại các truy vấn đang hiển thị.
 
-| Sự kiện                | Khóa truy vấn làm mới                                                                                   | Hiệu ứng giao diện                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `alert.created`        | `['alerts']`, `['dashboard']`                                                                           | Toast; âm báo nếu `CRITICAL`/`HIGH` (FR-RT-05) |
-| `alert.resolved`       | `['alerts']`, `['reports']`, `['dashboard']`                                                            | —                                              |
-| `incident.created`     | `['incidents']`, `['map']`, `['dashboard']`                                                             | —                                              |
-| `incident.updated`     | `['incidents']`, `['incidents', incidentId]`, `['map']`, `['my-tasks']`, `['reports']`, `['dashboard']` | —                                              |
-| `dispatch.assigned`    | `['my-tasks']`                                                                                          | Toast nổi bật cho lực lượng                    |
-| `dispatch.updated`     | `['incidents', incidentId]`, `['my-tasks']`, `['units']`, `['map']`                                     | —                                              |
-| `unit.updated`         | `['units']`, `['map']`                                                                                  | —                                              |
-| `sla.breached`         | `['alerts']`, `['incidents']`, `['dashboard']`                                                          | Banner cảnh báo giữ lại đến khi xử lý          |
-| `notification.created` | `['notifications']`                                                                                     | Tăng số chưa đọc trên chuông                   |
+| Sự kiện                | Khóa truy vấn làm mới                                                                                                                           | Hiệu ứng giao diện                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `alert.created`        | `['alerts']`, `['dashboard']`                                                                                                                   | Toast; âm báo nếu `CRITICAL`/`HIGH` (FR-RT-05) |
+| `alert.resolved`       | `['alerts']`, `['reports']`, `['dashboard']`                                                                                                    | —                                              |
+| `incident.created`     | `['incidents']`, `['map']`, `['dashboard']`                                                                                                     | —                                              |
+| `incident.updated`     | `['incidents']`, `['incidents', incidentId]`, `['units', 'suggestions', incidentId]`, `['map']`, `['my-tasks']`, `['reports']`, `['dashboard']` | Làm mới gợi ý E5 khi E4 đổi vị trí/phân loại   |
+| `dispatch.assigned`    | `['my-tasks']`                                                                                                                                  | Toast nổi bật cho lực lượng                    |
+| `dispatch.updated`     | `['incidents', incidentId]`, `['my-tasks']`, `['units']`, `['map']`                                                                             | —                                              |
+| `unit.updated`         | `['units']`, `['map']`                                                                                                                          | —                                              |
+| `sla.breached`         | `['alerts']`, `['incidents']`, `['dashboard']`                                                                                                  | Banner cảnh báo giữ lại đến khi xử lý          |
+| `notification.created` | `['notifications']`                                                                                                                             | Tăng số chưa đọc trên chuông                   |
 
 ### 6.3 Quy tắc ở client
 

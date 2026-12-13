@@ -111,11 +111,12 @@ describe('Reporter alerts on PostgreSQL', () => {
         .set('Authorization', other.auth)
         .expect(200);
       expect(empty.body).toMatchObject({ data: [], meta: { total: 0 } });
-      await request(server)
+      const conflict = await request(server)
         .post(path)
         .set('Authorization', owner.auth)
         .send({ ...input, attachmentIds: [image] })
         .expect(409);
+      expect(conflict.body).toMatchObject({ error: 'ATTACHMENT_ALREADY_LINKED' });
       expect(await db.manager.countBy(Alert, { reporterId: owner.id })).toBe(1);
       expect(await Promise.all(seen)).toEqual([id]);
     } finally {

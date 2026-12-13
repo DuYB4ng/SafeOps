@@ -1,5 +1,11 @@
 import type { UnitType } from '@/types/enums';
 
+export const UNIT_STATUS_LABELS = {
+  AVAILABLE: 'Sẵn sàng',
+  BUSY: 'Đang làm nhiệm vụ',
+  OFFLINE: 'Ngoài ca',
+};
+
 export const ALL_UNIT_TYPES: readonly UnitType[] = [
   'SECURITY',
   'FIRE_FIGHTING',

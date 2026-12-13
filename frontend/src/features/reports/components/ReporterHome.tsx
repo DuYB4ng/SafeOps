@@ -1,7 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { Camera, FilePlus2, MapPin, RefreshCcw, Search, ShieldCheck, Siren } from 'lucide-react';
+import {
+  Camera,
+  FilePlus2,
+  LayoutGrid,
+  List,
+  MapPin,
+  RefreshCcw,
+  Search,
+  ShieldCheck,
+  Siren,
+} from 'lucide-react';
+import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,6 +30,7 @@ import { alertLabels, reportHeading } from '../report-view';
 
 export function ReporterHome({ initialSearch = '' }: { initialSearch?: string }) {
   const filters = useReportFilters(initialSearch);
+  const [view, setView] = useState<'grid' | 'list'>('grid');
   const { result, types } = filters;
   const reports = result.data?.data ?? [];
   const pages = result.data?.meta.totalPages ?? 0;
@@ -123,9 +135,27 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
           <h2 id="my-reports-title">
             Báo cáo của tôi {result.data && <span>{result.data.meta.total}</span>}
           </h2>
-          <Link className="reporter-new-link" href="/new">
-            <FilePlus2 size={14} /> Gửi phản ánh mới
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="reporter-view-toggle" role="group" aria-label="Chế độ xem báo cáo">
+              <Button
+                variant="ghost"
+                aria-pressed={view === 'grid'}
+                onClick={() => setView('grid')}
+              >
+                <LayoutGrid size={15} /> Dạng lưới
+              </Button>
+              <Button
+                variant="ghost"
+                aria-pressed={view === 'list'}
+                onClick={() => setView('list')}
+              >
+                <List size={15} /> Dạng danh sách
+              </Button>
+            </div>
+            <Link className="reporter-new-link" href="/new">
+              <FilePlus2 size={14} /> Gửi phản ánh mới
+            </Link>
+          </div>
         </div>
         {!filters.dateError && result.isPending && <p role="status">Đang tải báo cáo…</p>}
         {!filters.dateError && result.isError && (
@@ -137,7 +167,7 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
         {!filters.dateError && result.isSuccess && (
           <>
             {reports.length === 0 && <p>Không tìm thấy báo cáo.</p>}
-            <div className="reporter-card-grid">
+            <div className="reporter-card-grid" data-view={view}>
               {reports.map((report) => (
                 <article className="reporter-report-card p-4" key={report.id}>
                   <Badge>{alertLabels[report.status]}</Badge>

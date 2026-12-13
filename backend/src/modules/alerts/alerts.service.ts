@@ -88,7 +88,10 @@ export class AlertsService {
             error instanceof QueryFailedError &&
             (error.driverError as { code?: string }).code === '23505'
           ) {
-            throw new ConflictException('An attachment is already linked to a report.');
+            throw new ConflictException({
+              code: 'ATTACHMENT_ALREADY_LINKED',
+              message: 'An attachment is already linked to a report.',
+            });
           }
           throw error;
         }
