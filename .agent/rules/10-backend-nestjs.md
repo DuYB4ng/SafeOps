@@ -27,6 +27,7 @@ modules/incidents/
 ```
 
 ### Nguyên tắc liên kết giữa các module:
+
 1. **Controller mỏng, Service dày:** Controller chỉ nhận DTO, áp Guard, gọi Service và trả kết quả. Mọi logic nghiệp vụ, transaction, kiểm tra dữ liệu nằm trong Service.
 2. **Không inject Repository chéo:** Module A muốn truy cập dữ liệu của Module B **bắt buộc** phải gọi qua `Service` được export của Module B. Tuyệt đối không `@InjectRepository()` của module khác.
 3. **Không phụ thuộc vòng (Circular Dependency):** `dispatch` được phép gọi `incidents` và `units`; chiều ngược lại thì không. Nếu cần báo tin, sử dụng **EventEmitter2**.
@@ -40,9 +41,9 @@ modules/incidents/
    ```typescript
    app.useGlobalPipes(
      new ValidationPipe({
-       whitelist: true,              // Tự động loại bỏ các field không khai báo trong DTO
-       forbidNonWhitelisted: true,   // Báo lỗi 400 nếu client gửi field lạ
-       transform: true,              // Tự động convert type (ví dụ query string 'page=1' -> number 1)
+       whitelist: true, // Tự động loại bỏ các field không khai báo trong DTO
+       forbidNonWhitelisted: true, // Báo lỗi 400 nếu client gửi field lạ
+       transform: true, // Tự động convert type (ví dụ query string 'page=1' -> number 1)
        transformOptions: { enableImplicitConversion: true },
      }),
    );
@@ -70,6 +71,7 @@ Mọi ngoại lệ phải đi qua `AllExceptionsFilter` (`src/common/filters/all
 ```
 
 ### Bảng mã lỗi nghiệp vụ quy chuẩn:
+
 - `VALIDATION_FAILED` (400): Dữ liệu DTO không hợp lệ.
 - `UNAUTHORIZED` (401): Thiếu hoặc sai token xác thực.
 - `FORBIDDEN_ROLE` (403): Vai trò không có quyền truy cập endpoint.
@@ -103,7 +105,7 @@ Mọi thao tác thay đổi trạng thái (Confirm alert, Dispatch unit, Update 
    });
    ```
 2. **Khóa lạc quan (Optimistic Lock):**  
-   Thực thể `Incident`, `Dispatch`, `Unit` phải có `@VersionColumn() version: number`. Khi lưu, TypeORM tự kiểm tra `version`. Nếu bị ghi đè đồng thời sẽ ném `OptimisticLockVersionMismatchError` -> filter chuyển thành `CONCURRENT_MODIFICATION`.
+   Thực thể `Incident`, `Dispatch`, `Unit` phải có `@VersionColumn() version: number`. Cột này tự tăng version, **không được giả định `save()` tự ngăn lost update**. Mutation nhận expected version theo API contract, kiểm tra trong transaction dưới row lock và UPDATE có điều kiện `id + version`; version lệch hoặc affected rows khác 1 trả `409 CONCURRENT_MODIFICATION`. Khi dùng optimistic read lock, `OptimisticLockVersionMismatchError` vẫn được filter ánh xạ cùng mã lỗi. Row lock giữ đúng thứ tự ở trên; không dùng cột version thay thế việc khóa các đối tượng liên động.
 
 ---
 
