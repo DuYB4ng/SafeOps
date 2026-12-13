@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { AlertDuplicatesDialog } from './AlertDuplicatesDialog';
 import {
   Table,
   TableBody,
@@ -57,6 +58,7 @@ function formatWaitingTime(alert: QueueAlert, now: number) {
 export function AlertQueueScreen() {
   const [status, setStatus] = useState<AlertStatus>('NEW');
   const [page, setPage] = useState(1);
+  const [duplicateAlert, setDuplicateAlert] = useState<QueueAlert | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const queue = useQuery({
     queryKey: queryKeys.alerts.list({ status, page }),
@@ -126,6 +128,11 @@ export function AlertQueueScreen() {
                       <TableHead>Nguồn</TableHead>
                       <TableHead>Mức ưu tiên</TableHead>
                       <TableHead>Thời gian chờ</TableHead>
+                      {status === 'NEW' && (
+                        <TableHead>
+                          <span className="sr-only">Thao tác</span>
+                        </TableHead>
+                      )}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -148,6 +155,17 @@ export function AlertQueueScreen() {
                           </Badge>
                         </TableCell>
                         <TableCell>{formatWaitingTime(alert, now)}</TableCell>
+                        {status === 'NEW' && (
+                          <TableCell>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setDuplicateAlert(alert)}
+                            >
+                              Kiểm tra trùng
+                            </Button>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -172,6 +190,9 @@ export function AlertQueueScreen() {
           </>
         )}
       </div>
+      {duplicateAlert && (
+        <AlertDuplicatesDialog alert={duplicateAlert} close={() => setDuplicateAlert(null)} />
+      )}
     </AppShell>
   );
 }

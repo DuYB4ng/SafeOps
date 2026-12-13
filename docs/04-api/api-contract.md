@@ -341,6 +341,13 @@ Hàng đợi dành cho `OPERATOR` và `COMMANDER` dùng Bearer JWT. Thiếu phi�
 - Kết quả `200` dùng envelope phân trang §2.2. Mỗi phần tử gồm `id`, `source`, `description`, `status`, `priority`, `incidentType` (`{ id, code, name }`), `locationDescription`, `receivedAt`, `handledAt`. Phân loại, ưu tiên, mô tả vị trí và thời điểm xử lý có thể là `null`. Thời điểm dùng ISO 8601. Danh sách bỏ qua cảnh báo đã xóa mềm và không trả thông tin liên hệ.
 - Thứ tự là `CRITICAL`, `HIGH`, `MEDIUM`, `LOW` rồi chưa phân mức. Trong cùng mức, cảnh báo nhận trước đứng trước. Khi trùng thời điểm, sắp theo `id` tăng dần để phân trang ổn định. FE tính thời gian chờ từ `receivedAt` đến thời điểm hiện tại hoặc `handledAt` nếu đã xử lý.
 
+#### `GET /api/v1/alerts/:id/check-duplicate`
+
+JWT bắt buộc cho `OPERATOR` và `COMMANDER`. Kết quả chỉ gợi ý các bản ghi cùng loại trong bán kính tối đa 100 m và lệch tối đa 10 phút so với thời điểm nhận Alert đang kiểm tra. Với Incident, dùng thời điểm tạo. Alert ứng viên phải là `NEW`; Incident ứng viên phải ở `NEW`, `CONFIRMED`, `DISPATCHED` hoặc `IN_PROGRESS`.
+
+- `200 OK` trả `data.alerts` gồm `id`, `description`, `receivedAt`, `distanceMeters`; `data.incidents` gồm `id`, `code`, `title`, `status`, `createdAt`, `distanceMeters`. Mỗi mảng sắp theo khoảng cách rồi ID. Cảnh báo chưa có loại trả hai mảng rỗng.
+- UUID sai trả `400`, thiếu phiên trả `401`, sai vai trò trả `403`. Alert không tồn tại hoặc đã xóa mềm trả `404`. Bản ghi đã xóa mềm và Alert đang kiểm tra bị loại khỏi kết quả.
+
 #### `POST /api/v1/alerts`
 
 - **Request Body:**

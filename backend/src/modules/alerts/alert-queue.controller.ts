@@ -1,7 +1,9 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user';
 import { AlertQueueService } from './alert-queue.service';
 import { AlertQueueQueryDto } from './dto/alert-queue-query.dto';
 
@@ -15,5 +17,10 @@ export class AlertQueueController {
   @Get()
   list(@Query() query: AlertQueueQueryDto) {
     return this.queue.list(query);
+  }
+
+  @Get(':id/check-duplicate')
+  checkDuplicate(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+    return this.queue.checkDuplicate(id, actor);
   }
 }

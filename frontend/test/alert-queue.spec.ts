@@ -13,6 +13,40 @@ const first = {
   handledAt: null,
 };
 
+test('shows similar alerts and incidents without modifying them', async ({ page }) => {
+  await mockSession(page, 'OPERATOR');
+  await page.route('**/alerts?*', (route) =>
+    route.fulfill({
+      json: { data: [first], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } },
+    }),
+  );
+  await page.route('**/alerts/alert-first/check-duplicate', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          alerts: [{ id: 'nearby', description: 'Khói phía cổng', distanceMeters: 40 }],
+          incidents: [
+            {
+              id: 'incident-1',
+              code: 'INC-20261213-0001',
+              title: 'Cháy nhà kho',
+              distanceMeters: 12,
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.goto('/alerts');
+  await page.getByRole('button', { name: 'Kiểm tra trùng' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Khói phía cổng')).toBeVisible();
+  await expect(dialog.getByRole('link', { name: /Cháy nhà kho/ })).toHaveAttribute(
+    'href',
+    '/incidents/incident-1',
+  );
+});
+
 test('operator opens the queue, pages results, and filters by status', async ({ page }) => {
   await mockSession(page, 'OPERATOR');
   await page.route('**/alerts?*', (route) => {

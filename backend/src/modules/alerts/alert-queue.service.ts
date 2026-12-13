@@ -1,12 +1,70 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Between, Not, Repository } from 'typeorm';
+import { AlertStatus } from '../../common/enums';
+import { boundingBox, haversineDistanceMeters } from '../../common/utils/geo.util';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user';
+import { IncidentsReadService } from '../incidents/incidents-read.service';
+import {
+  findNearbyAlertDuplicates,
+  MAX_DUPLICATE_DISTANCE_METERS,
+  MAX_DUPLICATE_TIME_DIFFERENCE_MS,
+} from './alert-duplicates';
 import type { AlertQueueQueryDto } from './dto/alert-queue-query.dto';
 import { Alert } from './entities/alert.entity';
 
 @Injectable()
 export class AlertQueueService {
-  constructor(@InjectRepository(Alert) private readonly alerts: Repository<Alert>) {}
+  constructor(
+    @InjectRepository(Alert) private readonly alerts: Repository<Alert>,
+    private readonly incidents: IncidentsReadService,
+  ) {}
+
+  async checkDuplicate(id: string, actor: AuthenticatedUser) {
+    const reference = await this.alerts.findOneBy({ id });
+    if (!reference) throw new NotFoundException('Alert not found.');
+    if (!reference.incidentTypeId) return { alerts: [], incidents: [] };
+
+    const time = reference.receivedAt.getTime();
+    const from = new Date(time - MAX_DUPLICATE_TIME_DIFFERENCE_MS);
+    const through = new Date(time + MAX_DUPLICATE_TIME_DIFFERENCE_MS);
+    const [alertCandidates, incidentCandidates] = await Promise.all([
+      this.alerts.findBy({
+        id: Not(id),
+        status: AlertStatus.NEW,
+        incidentTypeId: reference.incidentTypeId,
+        receivedAt: Between(from, through),
+      }),
+      this.incidents.findAlertDuplicateCandidates(
+        actor,
+        reference.incidentTypeId,
+        from,
+        through,
+        boundingBox(reference, MAX_DUPLICATE_DISTANCE_METERS),
+      ),
+    ]);
+    const alertDistances = new Map(
+      findNearbyAlertDuplicates(reference, alertCandidates).map(
+        ({ id: alertId, distanceMeters }) => [alertId, distanceMeters],
+      ),
+    );
+    const alerts = alertCandidates.flatMap(({ id: alertId, description, receivedAt }) => {
+      const distanceMeters = alertDistances.get(alertId);
+      return distanceMeters === undefined
+        ? []
+        : [{ id: alertId, description, receivedAt, distanceMeters }];
+    });
+    const incidents = incidentCandidates.flatMap((candidate) => {
+      const distanceMeters = haversineDistanceMeters(reference, candidate);
+      const { id: incidentId, code, title, status, createdAt } = candidate;
+      return distanceMeters <= MAX_DUPLICATE_DISTANCE_METERS
+        ? [{ id: incidentId, code, title, status, createdAt, distanceMeters }]
+        : [];
+    });
+    const compare = (a: { id: string; distanceMeters: number }, b: typeof a) =>
+      a.distanceMeters - b.distanceMeters || a.id.localeCompare(b.id);
+    return { alerts: alerts.sort(compare), incidents: incidents.sort(compare) };
+  }
 
   async list({ status, page, limit }: AlertQueueQueryDto) {
     const [alerts, total] = await this.alerts

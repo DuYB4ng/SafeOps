@@ -461,22 +461,22 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** `feature/be-s3.4-alert-queue` · Chưa mở PR. Lint, build, typecheck và 2 test Playwright trên Chrome với API giả lập PASS.
+**Branch thực tế / PR / Evidence:** `feature/be-s3.4-alert-queue` · Chưa mở PR. Lint, build, typecheck và 3 test Playwright trên Chrome với API giả lập PASS.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S3.2-BE/S3.3-BE (nguồn dữ liệu thật), A4.
 
-**Blocker / owner / handoff:** Màn hàng đợi dùng REST theo API Contract §4.2. Modal kiểm tra trùng chờ contract và endpoint, còn nghiệm thu bằng dữ liệu thật sau handoff.
+**Blocker / owner / handoff:** Hàng đợi và modal dùng REST theo API Contract §4.2; còn nghiệm thu trên môi trường chung sau handoff.
 
-**UI Status:** PARTIAL · **Integration Status:** IN_PROGRESS
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
 **BE handoff cần kiểm tra:** S3.4 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [x] Tạo `/alerts`, hiển thị thời gian chờ và nối API danh sách, lọc trạng thái, phân trang. Kiểm thử UI với API giả lập.
-- [ ] Modal kiểm tra cảnh báo trùng (`GET /api/v1/alerts/:id/check-duplicate`).
+- [x] Modal kiểm tra cảnh báo trùng (`GET /api/v1/alerts/:id/check-duplicate`); hiển thị Alert, Incident và khoảng cách. Kiểm thử Playwright với API giả lập.
 
 **Verification / integration (bổ sung):**
 

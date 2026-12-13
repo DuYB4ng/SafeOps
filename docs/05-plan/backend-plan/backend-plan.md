@@ -134,7 +134,7 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 | S3.1     | POST /uploads. GET /uploads/:id trong phạm vi người tải                                             | FE1                      | PENDING        | Đã kiểm thử HTTP với R2 giả lập trên `feature/be-s3.1-uploads`. Còn kiểm thử bucket riêng tư và merge.         |
 | S3.2     | POST /alerts                                                                                        | FE1                      | PENDING        | —                                                                                                              |
 | S3.3     | POST /alerts/manual, /alerts/automated                                                              | FE1                      | PENDING        | —                                                                                                              |
-| S3.4     | GET /alerts; /alerts/:id/check-duplicate                                                            | FE1                      | PENDING        | GET /alerts qua 2 HTTP E2E trên PostgreSQL 16 tạm. Chưa merge; kiểm tra trùng chờ A4 và contract.              |
+| S3.4     | GET /alerts; /alerts/:id/check-duplicate                                                            | FE1                      | PENDING        | Hai endpoint qua 3 HTTP E2E trên PostgreSQL 16 tạm. Chưa merge và chưa bàn giao môi trường chung.              |
 | S3.5     | POST /alerts/:id/confirm, /dismiss, /merge                                                          | FE1                      | PENDING        | —                                                                                                              |
 | S4.1     | POST /incidents; /incidents/:id/confirm                                                             | FE1                      | PARTIAL        | working tree development; 96 test PostgreSQL/HTTP/Socket PASS, chưa merge                                      |
 | S4.2     | GET /incidents, /incidents/:id                                                                      | FE2 (list), FE1 (detail) | PARTIAL        | working tree development; 96 test PostgreSQL/HTTP/Socket PASS, chưa merge                                      |
@@ -483,17 +483,17 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 **Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** `feature/be-s3.4-alert-queue` · Chưa mở PR. Lint, build, 34 test Jest (3 test gợi ý trùng Alert) và 2 HTTP E2E trên PostgreSQL 16 tạm PASS. Kiểm thử backend trên Node.js 22.22.2, cần xác nhận lại trên Node.js 24+ theo `engines`.
+**Branch thực tế / PR / Evidence:** `feature/be-s3.4-alert-queue` đã đồng bộ `development` tại `153377b`. Lint, build, 55 test Jest và 3 E2E S3.4 trên PostgreSQL 16 tạm PASS. Đã chạy lại suite S3.4 sau khi sửa assertion phân trang vốn giả định DB trống. Môi trường Node.js 22.22.2.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S3.2-BE/S3.3-BE (nguồn dữ liệu thật), A4.
 
-**Blocker / owner / handoff:** FE1 dùng hợp đồng hàng đợi tại API Contract §4.2. Còn nghiệm thu bằng dữ liệu intake S3.2/S3.3. `check-duplicate` chờ A4 (BE3, BE1 review) để đối chiếu Incident và thống nhất response với FE1.
+**Blocker / owner / handoff:** Hai endpoint và modal dùng API Contract §4.2. Đã nối A4 để đối chiếu Incident. Còn nghiệm thu luồng intake S3.2/S3.3 trên môi trường chung và bàn giao FE1.
 
 - [x] `GET /api/v1/alerts`: Phân quyền OPERATOR/COMMANDER, phân trang, sắp xếp theo ưu tiên và `receivedAt`, lọc theo `status`.
 - [x] Kiểm thử quy tắc gợi ý trùng Alert cùng loại trên dữ liệu kiểm thử, gồm biên thời gian và ứng viên nằm trong bounding box nhưng ngoài 100 m.
-- [ ] `GET /api/v1/alerts/:id/check-duplicate`: Bounding box + Haversine ≤ 100m, lệch ≤ 10 phút (`FR-ALERT-07`, `BR-11`).
+- [x] `GET /api/v1/alerts/:id/check-duplicate`: Gợi ý Alert/Incident mở cùng loại, bounding box + Haversine ≤ 100m, lệch ≤ 10 phút (`FR-ALERT-07`, `BR-11`).
 
 **Verification / integration (bổ sung):**
 
