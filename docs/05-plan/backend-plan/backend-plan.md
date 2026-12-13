@@ -133,7 +133,7 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 | S2.3     | GET/POST /incident-types; PATCH/DELETE /incident-types/:id                                          | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin)                                                       |
 | S3.1     | POST /uploads. GET /uploads/:id trong phạm vi người tải                                             | FE1                      | PENDING        | Đã kiểm thử HTTP với R2 giả lập trên `feature/be-s3.1-uploads`. Còn kiểm thử bucket riêng tư và merge.         |
 | S3.2     | POST /alerts. GET /alerts/my-reports và /alerts/:id theo tài khoản Reporter                         | FE1                      | PENDING        | Đã đồng bộ development, 3 HTTP E2E trên PostgreSQL 16 với R2 giả lập. Chờ R2 thật và S7.2.                     |
-| S3.3     | POST /alerts/manual, /alerts/automated                                                              | FE1                      | PENDING        | Webhook, lưu NEW và xác nhận ngay qua 10 E2E trên PostgreSQL 16 tạm. Chưa bàn giao môi trường chung.           |
+| S3.3     | POST /alerts/manual, /alerts/automated                                                              | FE1                      | PENDING        | API Contract §4.2. 10 HTTP E2E và 2 luồng nhập tay trên Chrome với API thật PASS, chờ review và bàn giao.      |
 | S3.4     | GET /alerts; /alerts/:id/check-duplicate                                                            | FE1                      | PENDING        | —                                                                                                              |
 | S3.5     | POST /alerts/:id/confirm, /dismiss, /merge                                                          | FE1                      | PENDING        | —                                                                                                              |
 | S4.1     | POST /incidents; /incidents/:id/confirm                                                             | FE1                      | PARTIAL        | working tree development; 96 test PostgreSQL/HTTP/Socket PASS, chưa merge                                      |
@@ -466,13 +466,13 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 **Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** `feature/be-s3.3-manual-webhook` đồng bộ `development` tại `a3b95a7`. Backend lint, build, 52 test Jest và 10 HTTP E2E S3.3 trên PostgreSQL 16 tạm PASS. Môi trường Node.js 22.22.2. Chưa mở PR.
+**Branch thực tế / PR / Evidence:** `feature/be-s3.3-manual-webhook`, kiểm thử mã tại `dc14745` trên nền commit merge S3.2 `1954b74`. Backend lint, build, 52 test Jest và 51 HTTP E2E S3.2/S3.3/E4 trên PostgreSQL 16 cô lập PASS. 10 ca của S3.3 bao gồm xác thực webhook, phân quyền nhập tay, rollback và sự kiện nội bộ sau commit. Kiểm thử trên Node.js 22.22.2, chưa xác minh lại trên Node.js 24. Chưa mở PR.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4; S7.2-BE nếu phát event.
 
-**Blocker / owner / handoff:** Đã tích hợp A3/A4 vào xác nhận ngay cho OPERATOR/COMMANDER. FE1 dùng API Contract §4.2; còn nghiệm thu trên môi trường chung. Phân phối `alert.created` và `alert.resolved` qua Socket.IO chờ S7.2 (BE4).
+**Blocker / owner / handoff:** Đã tích hợp A3/A4 vào xác nhận ngay cho OPERATOR/COMMANDER. FE1 dùng API Contract §4.2. Còn review và nghiệm thu trên môi trường chung. Phân phối `alert.created` và `alert.resolved` qua Socket.IO chờ S7.2 (BE4).
 
 - [x] `POST /api/v1/alerts/manual` (`OPERATOR`, `COMMANDER`): lưu `NEW`, lấy `operatorId` từ phiên và phát event nội bộ sau khi lưu.
 - [x] Manual xác nhận ngay cho OPERATOR/COMMANDER. Alert, Incident và audit dùng một transaction; E2E xác minh rollback nếu audit lỗi.
@@ -482,9 +482,11 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
-- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+- [x] Đối chiếu AC và lỗi theo API Contract §4.2. Kiểm thử luồng webhook và nhập tay với JWT, danh mục, audit và Incident từ A1/A3/A4 trên PostgreSQL 16.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; HTTP E2E xác minh RBAC, rollback và sự kiện nội bộ sau commit.
+- [x] Chrome với Next.js, NestJS và PostgreSQL 16 cô lập. OPERATOR lưu cảnh báo `NEW` qua `/alerts/new`. COMMANDER xác nhận ngay, nhận mã Incident và mở được trang chi tiết.
+- [x] Người dùng xác nhận thử trên frontend: OPERATOR lưu chờ xử lý, COMMANDER kiểm tra dữ liệu bắt buộc và xác nhận ngay, REPORTER không truy cập được form nhập tay.
+- [ ] Review và merge PR, nghiệm thu trên môi trường chung, xác minh phân phối Socket.IO khi S7.2 sẵn sàng và bàn giao FE1.
 
 ### S3.4 — Hàng đợi `NEW` & Kiểm tra trùng lặp (`P0`)
 
