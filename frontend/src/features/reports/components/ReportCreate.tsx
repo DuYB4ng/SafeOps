@@ -37,12 +37,13 @@ import {
 } from '@/components/ui/dialog';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
 import { EvidenceUploader } from '@/components/common/EvidenceUploader';
+import { LocationPickerMap } from '@/components/common/LocationPickerMap';
+import { UTH_MAIN_CAMPUS } from '@/lib/locations';
 import { useImageAttachments } from '@/hooks/useImageAttachments';
 import type { IncidentPriority } from '@/types/enums';
 import type { ReportCategory } from '@/types/reports';
-import { campusBuildings, reportCategories } from '../fixtures';
+import { reportCategories } from '../fixtures';
 import { useReportForm } from '../hooks/useReportForm';
-import { CampusMap } from './CampusMap';
 import { ReporterContact } from './ReporterContact';
 
 const priorities: readonly { value: IncidentPriority; label: string }[] = [
@@ -56,7 +57,7 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
   const form = useReportForm(initialUrgency);
   const attachments = useImageAttachments();
   const critical = form.values.priority === 'CRITICAL';
-  const building = campusBuildings.find((item) => item.id === form.values.building)!;
+  const buildingName = form.values.building === 'uth' ? UTH_MAIN_CAMPUS.name : 'Vị trí khác';
   return (
     <div className="reporter-create">
       <div className="reporter-friendly-guide">
@@ -83,7 +84,7 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
         <div className="reporter-page-context">
           <span>
             <Building2 size={13} />
-            {building.name}
+            {buildingName}
           </span>
           <Button type="button" variant="outline" onClick={form.restoreDraft}>
             <Save size={13} />
@@ -240,7 +241,7 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
                 Chi tiết vị trí trong tòa nhà
               </h3>
               <div className="reporter-field">
-                <Label htmlFor="report-building">Chọn tòa nhà / phân khu</Label>
+                <Label htmlFor="report-building">Chọn địa điểm</Label>
                 <Select
                   value={form.values.building}
                   onValueChange={(value) => form.selectBuilding(value)}
@@ -249,11 +250,8 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {campusBuildings.map((item) => (
-                      <SelectItem key={item.id} value={item.id}>
-                        {item.name}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value="uth">{UTH_MAIN_CAMPUS.name}</SelectItem>
+                    <SelectItem value="custom">Vị trí khác</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -282,15 +280,26 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
                 )}
               </div>
             </div>
-            <CampusMap
-              point={form.values}
-              building={form.values.building}
-              onSelect={form.selectBuilding}
-            />
+            <div className="reporter-location-map">
+              <LocationPickerMap
+                value={form.values}
+                zoom={17}
+                height={320}
+                onChange={(point) => form.selectBuilding('custom', point)}
+              />
+              <p className="reporter-map-coordinates" aria-live="polite">
+                <LocateFixed size={12} />
+                {form.values.latitude.toFixed(5)}, {form.values.longitude.toFixed(5)}
+              </p>
+            </div>
+            <Button type="button" variant="outline" onClick={() => form.selectBuilding('uth')}>
+              <MapPin size={15} />
+              Về vị trí UTH
+            </Button>
             <div className="reporter-reassurance">
               <ShieldCheck size={28} />
               <div>
-                <strong>Đội phản ứng & kỹ thuật {building.name}</strong>
+                <strong>Xác nhận đúng vị trí sự cố</strong>
                 <p>
                   Vị trí chi tiết giúp đội phụ trách tiếp cận nhanh hơn. Thời gian hỗ trợ sẽ được
                   Ban Quản lý cập nhật sau khi tiếp nhận.
@@ -334,7 +343,7 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
             <dl>
               <dt>Vị trí</dt>
               <dd>
-                {building.name} · {form.values.location}
+                {buildingName} · {form.values.location}
               </dd>
               <dt>Tọa độ</dt>
               <dd>

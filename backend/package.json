@@ -14,6 +14,9 @@
     "lint": "eslint \"{src,test}/**/*.ts\"",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"*.json\" \"*.mjs\" \"*.yml\"",
     "test": "jest --runInBand",
+    "test:e2e": "jest --config test/jest-e2e.json --runInBand",
+    "test:e4:isolated": "node scripts/test-e4-isolated.mjs",
+    "test:e5:isolated": "node scripts/test-e4-isolated.mjs",
     "socket:watch": "node scripts/watch-socket.mjs",
     "typeorm": "typeorm-ts-node-commonjs",
     "migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/database/data-source.ts",
@@ -22,6 +25,7 @@
     "seed": "ts-node src/database/seeds/seed.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1188.0",
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^4.0.0",
     "@nestjs/core": "^11.0.0",

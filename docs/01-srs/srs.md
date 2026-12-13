@@ -4,19 +4,22 @@
 **Mã đề tài:** G1.1  
 **Phiên bản:** 1.0  
 **Ngày lập:** 2026-11-24  
-**Trạng thái:** Bản hoàn chỉnh theo thiết kế hệ thống  
+**Trạng thái:** Bản hoàn chỉnh theo thiết kế hệ thống
 
 ---
 
 ## 1. Giới thiệu (Introduction)
 
 ### 1.1 Mục đích tài liệu (Purpose)
+
 Tài liệu Đặc tả Yêu cầu Phần mềm (SRS) này xác định đầy đủ, chi tiết và có hệ thống toàn bộ các yêu cầu chức năng (Functional Requirements - FR), yêu cầu phi chức năng (Non-Functional Requirements - NFR), quy tắc nghiệp vụ (Business Rules - BR), giao diện bên ngoài và kiến trúc công nghệ cho hệ thống **SafeOps**.  
 Tài liệu đóng vai trò làm chuẩn mực nghiệm thu, làm cơ sở hợp đồng giao tiếp giữa các thành viên phát triển frontend, backend, kiểm thử viên (QA/QC) và người hướng dẫn dự án.
 
 ### 1.2 Phạm vi sản phẩm (Scope)
+
 **SafeOps** là giải pháp nền tảng web tích hợp thời gian thực phục vụ Trung tâm Điều hành An ninh (Security Operations Center - SOC) cho các khu công nghiệp, khu đô thị hoặc khuôn viên quy mô lớn.  
 Hệ thống cung cấp:
+
 - Tiếp nhận cảnh báo đa nguồn (người báo cáo, nhập trực tiếp từ cuộc gọi tổng đài, cảm biến/camera mô phỏng).
 - Xác minh, phân loại, đánh giá mức độ khẩn cấp (SLA) và phát hiện trùng lặp sự cố.
 - Giám sát vị trí trực quan trên nền bản đồ số.
@@ -24,21 +27,22 @@ Hệ thống cung cấp:
 - Giám sát tiến độ xử lý đa điểm theo thời gian thực (Realtime via WebSockets).
 - Ghi nhật ký bất biến phục vụ truy vết, hậu kiểm và dashboard thống kê điều hành.
 
-*Ngoài phạm vi (Out of Scope):* Không xử lý AI/nhận diện khuôn mặt từ camera, không theo dõi định vị GPS liên tục ngoài trời, không tích hợp phần cứng cảm biến vật lý thực tế (chỉ mô phỏng bằng REST Webhook).
+_Ngoài phạm vi (Out of Scope):_ Không xử lý AI/nhận diện khuôn mặt từ camera, không theo dõi định vị GPS liên tục ngoài trời, không tích hợp phần cứng cảm biến vật lý thực tế (chỉ mô phỏng bằng REST Webhook).
 
 ### 1.3 Định nghĩa và thuật ngữ (Definitions & Acronyms)
 
-| Thuật ngữ | Diễn giải |
-|---|---|
-| **Alert** (Cảnh báo) | Dữ liệu cảnh báo thô, chưa xác minh, phát sinh từ người báo cáo hoặc nguồn tự động. |
-| **Incident** (Sự cố) | Cảnh báo đã được Operator xác minh, gán mức ưu tiên, loại sự cố và đưa vào quy trình chỉ huy. |
-| **Unit** (Lực lượng) | Đơn vị/đội ngũ phản ứng tại chỗ (Tổ bảo vệ, Xe PCCC, Tổ sơ cấp cứu, Kỹ thuật). |
-| **Dispatch** (Lệnh điều phối) | Lệnh phân công một Lực lượng cụ thể tham gia giải quyết một Sự cố xác định. |
-| **SLA** | Service Level Agreement — Cam kết thời gian xử lý tối đa cho từng mốc trạng thái. |
-| **SOC** | Security Operations Center — Trung tâm chỉ huy và điều hành an ninh. |
-| **Haversine** | Công thức tính khoảng cách đường chim bay giữa 2 cặp tọa độ địa lý (kinh độ, vĩ độ). |
+| Thuật ngữ                     | Diễn giải                                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------------------------- |
+| **Alert** (Cảnh báo)          | Dữ liệu cảnh báo thô, chưa xác minh, phát sinh từ người báo cáo hoặc nguồn tự động.           |
+| **Incident** (Sự cố)          | Cảnh báo đã được Operator xác minh, gán mức ưu tiên, loại sự cố và đưa vào quy trình chỉ huy. |
+| **Unit** (Lực lượng)          | Đơn vị/đội ngũ phản ứng tại chỗ (Tổ bảo vệ, Xe PCCC, Tổ sơ cấp cứu, Kỹ thuật).                |
+| **Dispatch** (Lệnh điều phối) | Lệnh phân công một Lực lượng cụ thể tham gia giải quyết một Sự cố xác định.                   |
+| **SLA**                       | Service Level Agreement — Cam kết thời gian xử lý tối đa cho từng mốc trạng thái.             |
+| **SOC**                       | Security Operations Center — Trung tâm chỉ huy và điều hành an ninh.                          |
+| **Haversine**                 | Công thức tính khoảng cách đường chim bay giữa 2 cặp tọa độ địa lý (kinh độ, vĩ độ).          |
 
 ### 1.4 Tài liệu tham chiếu (References)
+
 - [`docs/00-requirements/overview.md`](../00-requirements/overview.md): Tổng quan bài toán, phân loại và SLA.
 - [`docs/00-requirements/roles-permissions.md`](../00-requirements/roles-permissions.md): Ma trận phân quyền theo vai trò.
 - [`docs/00-requirements/user-stories.md`](../00-requirements/user-stories.md): Danh mục User Story chi tiết.
@@ -81,7 +85,7 @@ flowchart TB
 
     subgraph Storage["Tầng Lưu trữ"]
         PG[("PostgreSQL 16")]
-        FS["File Storage (/uploads)"]
+        FS["Cloudflare R2 (ảnh minh chứng)"]
     end
 
     REP -->|HTTPS / REST| FE_APP
@@ -100,18 +104,18 @@ flowchart TB
 
 ### 2.2 Công nghệ nền tảng (Technology Stack)
 
-| Tầng (Layer) | Công nghệ lựa chọn | Vai trò & Mục đích |
-|---|---|---|
-| **Frontend Framework** | **Next.js (App Router, TypeScript)** | Xây dựng giao diện Web SPA/SSR hiện đại, hỗ trợ layout theo vai trò. |
-| **Frontend Styling** | **Tailwind CSS + shadcn/ui** | Thiết kế giao diện nhất quán, tối ưu hiệu năng render, tương thích thiết bị di động. |
-| **State & Data Fetching** | **TanStack Query (React Query) + Zustand** | Quản lý cache dữ liệu REST, đồng bộ hóa tự động khi có tín hiệu WebSocket; quản lý filter state. |
-| **Bản đồ số** | **Leaflet (react-leaflet) + OpenStreetMap** | Hiển thị tọa độ sự cố, vị trí lực lượng, vẽ bán kính tìm kiếm (không cần API key trả phí). |
-| **Backend Framework** | **NestJS (TypeScript)** | Kiến trúc module hóa chặt chẽ (Clean Architecture), Dependency Injection, validation tự động. |
-| **ORM / Database** | **PostgreSQL 16 + TypeORM** | Lưu trữ quan hệ ACID, sử dụng Migration (tắt synchronize), hỗ trợ UUID, Jsonb và Locking. |
-| **Thời gian thực (Realtime)** | **Socket.IO (`@nestjs/websockets`)** | Đẩy sự kiện theo kênh phòng (Room-based), tự động kết nối lại khi mất mạng. |
-| **Quản lý gói (Package Mgr)** | **pnpm** | Tối ưu dung lượng ổ đĩa, cài đặt phụ thuộc nhanh và đồng bộ lockfile. |
-| **Đóng gói & Vận hành** | **Docker & Docker Compose** | Tự chứa môi trường (Containerized), độc lập cho cả Backend và Frontend. |
-| **Mở rộng tương lai** | *Redis (cache/pubsub), MinIO (S3 storage), PostGIS* | Sẵn sàng tích hợp khi mở rộng quy mô đa cụm máy chủ. |
+| Tầng (Layer)                  | Công nghệ lựa chọn                                  | Vai trò & Mục đích                                                                               |
+| ----------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Frontend Framework**        | **Next.js (App Router, TypeScript)**                | Xây dựng giao diện Web SPA/SSR hiện đại, hỗ trợ layout theo vai trò.                             |
+| **Frontend Styling**          | **Tailwind CSS + shadcn/ui**                        | Thiết kế giao diện nhất quán, tối ưu hiệu năng render, tương thích thiết bị di động.             |
+| **State & Data Fetching**     | **TanStack Query (React Query) + Zustand**          | Quản lý cache dữ liệu REST, đồng bộ hóa tự động khi có tín hiệu WebSocket; quản lý filter state. |
+| **Bản đồ số**                 | **Leaflet (react-leaflet) + OpenStreetMap**         | Hiển thị tọa độ sự cố, vị trí lực lượng, vẽ bán kính tìm kiếm (không cần API key trả phí).       |
+| **Backend Framework**         | **NestJS (TypeScript)**                             | Kiến trúc module hóa chặt chẽ (Clean Architecture), Dependency Injection, validation tự động.    |
+| **ORM / Database**            | **PostgreSQL 16 + TypeORM**                         | Lưu trữ quan hệ ACID, sử dụng Migration (tắt synchronize), hỗ trợ UUID, Jsonb và Locking.        |
+| **Thời gian thực (Realtime)** | **Socket.IO (`@nestjs/websockets`)**                | Đẩy sự kiện theo kênh phòng (Room-based), tự động kết nối lại khi mất mạng.                      |
+| **Quản lý gói (Package Mgr)** | **pnpm**                                            | Tối ưu dung lượng ổ đĩa, cài đặt phụ thuộc nhanh và đồng bộ lockfile.                            |
+| **Đóng gói & Vận hành**       | **Docker & Docker Compose**                         | Tự chứa môi trường (Containerized), độc lập cho cả Backend và Frontend.                          |
+| **Mở rộng tương lai**         | _Redis (cache/pubsub), MinIO (S3 storage), PostGIS_ | Sẵn sàng tích hợp khi mở rộng quy mô đa cụm máy chủ.                                             |
 
 ### 2.3 Phân nhóm người dùng & Ma trận vai trò (User Classes & Characteristics)
 
@@ -151,6 +155,7 @@ Hệ thống định nghĩa 5 vai trò (Role) độc quyền (FR-AUTH-03):
 ## 4. Yêu cầu tính năng hệ thống (Functional Requirements)
 
 ### 4.1 Phân hệ Xác thực & Quản trị Tài khoản (AUTH & USERS)
+
 - **FR-AUTH-01:** Đăng nhập an toàn qua tài khoản/mật khẩu, mật khẩu mã hóa bcrypt độ an toàn cao.
 - **FR-AUTH-02:** Cơ chế cấp phát cặp JWT Access Token (ngắn hạn, 15 phút) và Refresh Token (7 ngày, lưu hash bảo mật trong DB), hỗ trợ thu hồi token khi đăng xuất.
 - **FR-AUTH-03:** Mỗi tài khoản gán cố định 1 trong 5 vai trò hệ thống.
@@ -160,6 +165,7 @@ Hệ thống định nghĩa 5 vai trò (Role) độc quyền (FR-AUTH-03):
 - **FR-ADMIN-02:** `ADMIN` quản lý danh mục loại sự cố (thêm, sửa, vô hiệu hóa, cấu hình danh sách lực lượng gợi ý tương ứng).
 
 ### 4.2 Phân hệ Tiếp nhận & Xử lý Cảnh báo (ALERT)
+
 - **FR-ALERT-01:** Form gửi báo cáo cho `REPORTER` trên nền web/di động: nhập mô tả, chọn vị trí trực quan trên bản đồ Leaflet hoặc định vị GPS trình duyệt, đính kèm tối đa 5 ảnh.
 - **FR-ALERT-02:** Giao diện tiếp nhận nhanh cho `OPERATOR` nhập thông tin cảnh báo khi tiếp nhận điện thoại nóng.
 - **FR-ALERT-03:** Cung cấp REST Webhook `POST /api/v1/alerts/automated` bảo vệ bằng `x-api-key` để tích hợp thiết bị IoT mô phỏng.
@@ -170,6 +176,7 @@ Hệ thống định nghĩa 5 vai trò (Role) độc quyền (FR-AUTH-03):
 - **FR-ALERT-08:** Cơ chế Rate Limiting (giới hạn tần suất) chống tấn công spam gửi cảnh báo rác.
 
 ### 4.3 Phân hệ Quản lý Sự cố (INCIDENT)
+
 - **FR-INC-01:** Quản lý hồ sơ sự cố toàn diện: Mã code, tiêu đề, mô tả, phân loại, mức độ khẩn cấp, tọa độ, các mốc thời gian xử lý và lịch sử thao tác.
 - **FR-INC-02:** Khởi tạo sự cố trực tiếp từ cảnh báo được duyệt hoặc tạo trực tiếp bởi `OPERATOR`/`COMMANDER`.
 - **FR-INC-03:** Cho phép chỉnh sửa thông tin sự cố khi đang trong các giai đoạn xử lý, tự động ghi nhật ký biến động.
@@ -181,6 +188,7 @@ Hệ thống định nghĩa 5 vai trò (Role) độc quyền (FR-AUTH-03):
 - **FR-INC-09:** `REPORTER` có thể xem danh sách và diễn tiến giải quyết các báo cáo do chính mình khởi tạo.
 
 ### 4.4 Phân hệ Quản lý Lực lượng & Điều phối (UNIT & DISPATCH)
+
 - **FR-UNIT-01:** Quản lý danh bạ các đội phản ứng: Tên đơn vị, chủng loại chuyên môn, khu vực ứng trực, thông tin liên lạc và danh sách nhân sự thành viên.
 - **FR-UNIT-02:** Theo dõi 3 trạng thái khả dụng của lực lượng: `AVAILABLE`, `BUSY`, `OFFLINE`.
 - **FR-UNIT-03:** Cập nhật vị trí ứng trực của lực lượng thủ công hoặc theo vị trí báo cáo gần nhất.
@@ -193,6 +201,7 @@ Hệ thống định nghĩa 5 vai trò (Role) độc quyền (FR-AUTH-03):
 - **FR-DISP-06:** `OPERATOR`/`COMMANDER` có quyền thu hồi lệnh điều phối (`CANCELLED`) kèm lý do rõ ràng.
 
 ### 4.5 Phân hệ Bản đồ Số Giám sát (MAP)
+
 - **FR-MAP-01:** Bản đồ số trực quan thể hiện toàn bộ các sự cố đang mở với marker phân màu/biểu tượng theo loại và mức độ ưu tiên.
 - **FR-MAP-02:** Thể hiện vị trí và trạng thái của các lực lượng phản ứng trên cùng giao diện bản đồ.
 - **FR-MAP-03:** Tương tác trực tiếp: Bấm vào điểm sự cố để xem tóm tắt thông tin và điều hướng nhanh sang chi tiết điều phối.
@@ -200,12 +209,14 @@ Hệ thống định nghĩa 5 vai trò (Role) độc quyền (FR-AUTH-03):
 - **FR-MAP-05:** Bản đồ cập nhật vị trí điểm mới và biến động trạng thái tức thì không cần tải lại trang nhờ Socket.IO.
 
 ### 4.6 Phân hệ Thời gian thực & Thông báo (REALTIME & NOTIFICATIONS)
+
 - **FR-RT-01:** Thiết lập kết nối hai chiều bảo mật qua Socket.IO với cơ chế phân phòng logic (`role:{ROLE}`, `user:{USER_ID}`, `unit:{UNIT_ID}`).
 - **FR-RT-02:** Tự động phát hiện đứt kết nối, hiển thị huy hiệu trạng thái mạng và tự động đồng bộ lại dữ liệu khi có mạng.
 - **FR-NOTI-01:** Lưu vết thông báo vào cơ sở dữ liệu trước khi đẩy qua Socket (đảm bảo không thất thoát thông báo kể cả khi người dùng offline).
 - **FR-NOTI-02:** Trung tâm thông báo cá nhân: xem danh sách, đếm số chưa đọc, đánh dấu đã đọc.
 
 ### 4.7 Phân hệ Báo cáo Thống kê & Giám sát SLA (DASHBOARD & SLA)
+
 - **FR-DASH-01:** Thẻ chỉ số tổng quan (KPI Cards): Số sự cố đang mở, số cảnh báo chờ xác nhận, số lực lượng sẵn sàng, số ca khẩn cấp.
 - **FR-DASH-02:** Biểu đồ cơ cấu sự cố theo loại hình và phân bổ mức độ nghiêm trọng theo thời gian.
 - **FR-DASH-03:** Thống kê thời gian đáp ứng trung bình (Nhận tin → Xác nhận → Điều phối → Tiếp cận hiện trường → Hoàn tất).
@@ -217,12 +228,14 @@ Hệ thống định nghĩa 5 vai trò (Role) độc quyền (FR-AUTH-03):
 ## 5. Yêu cầu phi chức năng (Non-Functional Requirements)
 
 ### 5.1 Hiệu năng (Performance - NFR-P)
+
 - **NFR-P01:** Tốc độ phản hồi của các REST API truy vấn dữ liệu thông thường đạt dưới 300ms trong điều kiện mạng tiêu chuẩn.
 - **NFR-P02:** Độ trễ truyền phát sự kiện Socket.IO từ khi server phát sinh giao dịch thành công đến màn hình Client không quá 1.0 giây.
 - **NFR-P03:** Hỗ trợ xử lý tải đồng thời tối thiểu 50 kết nối Socket.IO hoạt động liên tục trong môi trường kiểm thử và demo.
 - **NFR-P04:** Các danh sách dữ liệu lớn (Sự cố, Nhật ký, Thông báo) bắt buộc phân trang (Pagination) tối đa 100 bản ghi/lần gọi.
 
 ### 5.2 Bảo mật & An toàn Dữ liệu (Security - NFR-S)
+
 - **NFR-S01:** Mật khẩu người dùng được băm bằng thuật toán Bcrypt với Salt Round thích hợp, không bao giờ lưu văn bản rõ (plaintext).
 - **NFR-S02:** Kiểm soát chặt chẽ xác thực và phân quyền RBAC ở tầng Backend thông qua NestJS Guards.
 - **NFR-S03:** Lọc và kiểm định nghiêm ngặt dữ liệu đầu vào (Input Sanitization & Validation) qua class-validator / DTO để ngăn chặn SQL Injection, XSS.
@@ -230,17 +243,20 @@ Hệ thống định nghĩa 5 vai trò (Role) độc quyền (FR-AUTH-03):
 - **NFR-S05:** Cơ chế giới hạn tốc độ gọi (Rate Limiting) trên các endpoint mở nhằm ngăn ngừa tấn công DoS/DDoS.
 
 ### 5.3 Độ tin cậy & Khả năng chịu lỗi (Reliability - NFR-R)
+
 - **NFR-R01:** Sử dụng Database Transaction (ACID) cho toàn bộ các thao tác nghiệp vụ phức tạp liên quan đến máy trạng thái (Sự cố, Lệnh, Lực lượng).
 - **NFR-R02:** Tính toàn vẹn khi mất kết nối mạng: Frontend tự động cache truy vấn qua TanStack Query và tự động làm mới khi kết nối lại (Socket reconnect).
 - **NFR-R03:** Tránh xung đột cập nhật đồng thời (Concurrency Control) bằng trường `version` kết hợp Optimistic Locking trên các bảng trung tâm.
 
 ### 5.4 Khả năng bảo trì & Tiêu chuẩn phát triển (Maintainability - NFR-M)
+
 - **NFR-M01:** Tổ chức mã nguồn chuẩn Clean Architecture / Feature-driven rõ ràng theo tài liệu kiến trúc.
 - **NFR-M02:** Không dùng phụ thuộc vòng (Circular Dependency) giữa các module NestJS.
 - **NFR-M03:** Quản lý cơ sở dữ liệu 100% bằng Migration có kiểm soát phiên bản (TypeORM Migration), không bật chế độ `synchronize: true` trong môi trường chạy thật.
 - **NFR-M04:** Cung cấp tài liệu API tương tác tự động thông qua Swagger OpenAPI tại `/api`.
 
 ### 5.5 Tính tương thích & Khả năng mở rộng (Extensibility - NFR-E)
+
 - **NFR-E01:** Hệ thống triển khai nhanh chóng thông qua Docker và Docker Compose trên môi trường Windows / Linux / macOS.
 - **NFR-E02:** Thiết kế mở để trong tương lai có thể bổ sung các adapter dịch vụ: Redis Pub/Sub khi chạy nhiều cụm backend, tích hợp hệ thống bản đồ vệ tinh hoặc thông báo đẩy Push Notification.
 
@@ -276,14 +292,14 @@ sequenceDiagram
 
 ## 7. Phụ lục: Ma trận truy vết yêu cầu (Traceability Matrix)
 
-| Mã yêu cầu (FR/NFR) | Quy tắc nghiệp vụ (BR) | Bảng dữ liệu liên quan | Endpoint API tương ứng | Module Frontend |
-|---|---|---|---|---|
-| FR-AUTH-01 → 05 | BR-09 | `users`, `refresh_tokens` | `/api/v1/auth/*` | `features/auth` |
-| FR-ALERT-01 → 08 | BR-02, BR-10, BR-13, 14 | `alerts`, `alert_attachments` | `/api/v1/alerts/*` | `features/reports`, `features/alerts` |
-| FR-INC-01 → 09 | BR-01, 03, 04, 05, 12 | `incidents`, `incident_attachments`, `incident_logs` | `/api/v1/incidents/*` | `features/incidents` |
-| FR-UNIT-01 → 04 | BR-06, BR-07 | `units` | `/api/v1/units/*` | `features/units` |
-| FR-DISP-01 → 06 | BR-05, BR-07, BR-08, 11, 15 | `dispatches`, `dispatch_attachments` | `/api/v1/dispatches/*` | `features/dispatch`, `features/my-tasks` |
-| FR-MAP-01 → 05 | BR-11 | `incidents`, `units` | `/api/v1/incidents`, `/api/v1/units` | `features/map` |
-| FR-RT-01, 02 | BR-09 | — (In-memory WebSocket) | Gateway Socket.IO | `providers/SocketProvider` |
-| FR-DASH-01 → 03 | — | Đọc thống kê tổng hợp | `/api/v1/statistics/*` | `features/statistics` |
-| FR-SLA-01, 02 | — | `alerts`, `incidents` | Cron Service / `statistics` | `features/alerts`, `features/incidents` |
+| Mã yêu cầu (FR/NFR) | Quy tắc nghiệp vụ (BR)      | Bảng dữ liệu liên quan                               | Endpoint API tương ứng               | Module Frontend                          |
+| ------------------- | --------------------------- | ---------------------------------------------------- | ------------------------------------ | ---------------------------------------- |
+| FR-AUTH-01 → 05     | BR-09                       | `users`, `refresh_tokens`                            | `/api/v1/auth/*`                     | `features/auth`                          |
+| FR-ALERT-01 → 08    | BR-02, BR-10, BR-13, 14     | `alerts`, `alert_attachments`                        | `/api/v1/alerts/*`                   | `features/reports`, `features/alerts`    |
+| FR-INC-01 → 09      | BR-01, 03, 04, 05, 12       | `incidents`, `incident_attachments`, `incident_logs` | `/api/v1/incidents/*`                | `features/incidents`                     |
+| FR-UNIT-01 → 04     | BR-06, BR-07                | `units`                                              | `/api/v1/units/*`                    | `features/units`                         |
+| FR-DISP-01 → 06     | BR-05, BR-07, BR-08, 11, 15 | `dispatches`, `dispatch_attachments`                 | `/api/v1/dispatches/*`               | `features/dispatch`, `features/my-tasks` |
+| FR-MAP-01 → 05      | BR-11                       | `incidents`, `units`                                 | `/api/v1/incidents`, `/api/v1/units` | `features/map`                           |
+| FR-RT-01, 02        | BR-09                       | — (In-memory WebSocket)                              | Gateway Socket.IO                    | `providers/SocketProvider`               |
+| FR-DASH-01 → 03     | —                           | Đọc thống kê tổng hợp                                | `/api/v1/statistics/*`               | `features/statistics`                    |
+| FR-SLA-01, 02       | —                           | `alerts`, `incidents`                                | Cron Service / `statistics`          | `features/alerts`, `features/incidents`  |

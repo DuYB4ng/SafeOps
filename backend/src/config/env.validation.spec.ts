@@ -25,6 +25,21 @@ describe('Environment configuration', () => {
   it('fails fast with missing keys', () => {
     expect(() => validate({})).toThrow('POSTGRES_HOST');
   });
+  it('allows R2 to be disabled and rejects incomplete configuration', () => {
+    expect(validate({ ...valid, R2_ACCOUNT_ID: '' }).R2_ACCOUNT_ID).toBeUndefined();
+    expect(() => validate({ ...valid, R2_ACCOUNT_ID: 'a'.repeat(32) })).toThrow(
+      'R2_SECRET_ACCESS_KEY',
+    );
+    expect(
+      validate({
+        ...valid,
+        R2_ACCOUNT_ID: 'a'.repeat(32),
+        R2_ACCESS_KEY_ID: 'test-key',
+        R2_SECRET_ACCESS_KEY: 'test-secret',
+        R2_BUCKET_NAME: 'evidence-dev',
+      }).R2_BUCKET_NAME,
+    ).toBe('evidence-dev');
+  });
   it('rejects invalid ports, synchronize=true and duplicate secrets', () => {
     expect(() => validate({ ...valid, PORT: '65536' })).toThrow('PORT');
     expect(() => validate({ ...valid, POSTGRES_SYNCHRONIZE: 'true' })).toThrow(

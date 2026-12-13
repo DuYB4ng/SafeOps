@@ -516,16 +516,17 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 
 **AC:**
 
-- Given tối đa 5 ảnh thuộc định dạng `image/jpeg`, `image/png`, `image/webp` và mỗi file ≤ 5 MB, When `POST /api/v1/uploads` (`multipart/form-data`), Then kiểm tra cả MIME header lẫn magic numbers, đổi tên file bằng UUIDv7, lưu vào `UPLOAD_DIR` và trả danh sách URL/metadata.
+- Given một ảnh JPEG, PNG hoặc WebP không quá 5 MiB, When gọi `POST /api/v1/uploads` bằng multipart, Then backend đối chiếu MIME và magic bytes, lưu ảnh dưới khóa UUIDv7 trong Cloudflare R2 riêng tư và trả metadata. Mỗi báo cáo hoặc cập nhật nhận tối đa 5 ID ảnh.
+- Backend trả ảnh qua endpoint xác thực. Trong S3.1, ảnh mới tải chỉ người tải được đọc. Quyền xem ảnh gắn với báo cáo, sự cố hoặc lệnh điều phối được kiểm tra qua tài nguyên nghiệp vụ tương ứng.
 
 **Error paths:**
 
-| Tình huống                                     | Hành vi mong đợi                          |
-| ---------------------------------------------- | ----------------------------------------- |
-| File > 5 MB hoặc > 5 file                      | Từ chối `400 VALIDATION_FAILED` (`BR-10`) |
-| File giả mạo đuôi (magic bytes không phải ảnh) | Từ chối `400`                             |
+| Tình huống                                                        | Hành vi mong đợi                          |
+| ----------------------------------------------------------------- | ----------------------------------------- |
+| File > 5 MiB, nhiều hơn một file/request hoặc báo cáo gắn > 5 ảnh | Từ chối `400 VALIDATION_FAILED` (`BR-10`) |
+| File giả mạo đuôi (magic bytes không phải ảnh)                    | Từ chối `400`                             |
 
-**Tech note:** `POST /api/v1/uploads`, phục vụ ảnh tĩnh an toàn · `NFR-02`, `50-security-rbac.md`.
+**Tech note:** `POST /api/v1/uploads` và `GET /api/v1/uploads/:id` qua backend · `NFR-02`, `50-security-rbac.md`.
 
 ---
 
@@ -617,7 +618,7 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 
 **AC:**
 
-- `POST /api/v1/incidents` tạo sự cố ở `NEW` (hoặc `CONFIRMED` nếu đủ thông tin theo quy định) với mã duy nhất `INC-YYYYMMDD-NNNN` (`BR-01`) và ghi log khởi tạo.
+- `POST /api/v1/incidents` luôn tạo sự cố trực tiếp ở `NEW`, kể cả khi đủ thông tin. Xác nhận qua endpoint riêng theo TR-IN-01; tạo từ Alert đã duyệt ở `CONFIRMED` thuộc E3. Mã duy nhất `INC-YYYYMMDD-NNNN` (`BR-01`) và log khởi tạo là bắt buộc.
 - `POST /api/v1/incidents/:id/confirm` (`TR-IN-01`) kiểm tra đủ loại, mức ưu tiên, vị trí → chuyển `NEW → CONFIRMED`, ghi `confirmedAt` và `incident_logs`.
 
 **Tech note:** `code-generator.util.ts` · `incident-transitions.ts`.
@@ -651,7 +652,7 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 
 **AC:**
 
-- `PATCH /api/v1/incidents/:id` cho phép sửa loại, mô tả, vị trí khi sự cố chưa kết thúc (`CLOSED`/`CANCELLED`), kiểm tra `@VersionColumn` chống ghi đè, ghi giá trị cũ/mới vào `incident_logs`.
+- `PATCH /api/v1/incidents/:id` cho phép sửa tiêu đề, loại, mô tả, vị trí chỉ ở `NEW`/`CONFIRMED`/`DISPATCHED`/`IN_PROGRESS` theo state machine §4.4; chặn core fields ở `RESOLVED`/`CLOSED`/`CANCELLED`. Client gửi `version`, server kiểm tra nguyên tử chống ghi đè và ghi `fromValue`/`toValue` vào `incident_logs`. Đổi priority qua endpoint riêng để không bỏ qua lý do BR-12.
 - `PATCH /api/v1/incidents/:id/priority` bắt buộc có `reason` (`BR-12`), ghi log thay đổi mức ưu tiên và phát `incident.updated`.
 
 **Error paths:**
@@ -724,8 +725,8 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 
 **AC:**
 
-- `PATCH /api/v1/units/:id/status`: cho phép `AVAILABLE ↔ OFFLINE` (`RESPONDER` đúng `unitId` của mình, hoặc `OPERATOR`/`COMMANDER`/`ADMIN`). Nếu đơn vị đang `BUSY` (còn lệnh hoạt động), chặn ngay với `409 UNIT_HAS_ACTIVE_DISPATCH`.
-- `PATCH /api/v1/units/:id/location`: cập nhật tọa độ thủ công (`latitude`, `longitude`) độc lập với trạng thái ca trực (`FR-UNIT-03`).
+- `PATCH /api/v1/units/:id/status`: cho phép `AVAILABLE ↔ OFFLINE` (`RESPONDER` đúng `unitId` của mình, hoặc `OPERATOR`/`COMMANDER`; ADMIN không đổi ca trực). Nếu đơn vị đang `BUSY` hoặc còn lệnh hoạt động, chặn ngay với `409 UNIT_HAS_ACTIVE_DISPATCH`.
+- `PATCH /api/v1/units/:id/location`: cập nhật tọa độ thủ công (`latitude`, `longitude`) độc lập với trạng thái ca trực (`FR-UNIT-03`); chỉ OPERATOR hoặc RESPONDER đúng đơn vị. GET `/units/:id` bổ sung RESPONDER đúng đơn vị để hiển thị ca trực. Quyền đã được người dùng chốt ngày 13/12/2026 theo API Contract.
 - Sau commit, phát `unit.updated` tới `role:OPERATOR`, `role:COMMANDER`.
 
 **Tech note:** `units/unit-transitions.ts` · kiểm tra scope `unitId` với `RESPONDER`.

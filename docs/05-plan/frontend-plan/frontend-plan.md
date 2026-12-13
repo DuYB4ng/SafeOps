@@ -113,18 +113,18 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ## Progress Tracker (tổng hợp sau merge)
 
-| Epic | Status      | UI / hạ tầng                                 | Tích hợp thật / việc còn lại                                                                                               |
-| ---- | ----------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| E0   | DONE        | Hạ tầng FE đã merge                          | Next.js, API client, Query/Auth providers, Zustand và types.                                                               |
-| E1   | MERGED      | Auth, RouteGuard và AppShell đã merge        | Đăng ký/đăng nhập đã kiểm tra qua API thật; còn kiểm tra ngắt Socket khi logout và menu theo phiên thật trên bản đã merge. |
-| E2   | MERGED      | UI Admin users và incident types đã merge    | Đã nối API tại PR #17; còn nghiệm thu trình duyệt với BE thật.                                                             |
-| E3   | IN_PROGRESS | Reports DONE_FIXTURE; Alerts TODO            | Reporter dùng `/`, `/new`, `/[id]`; upload/alerts/report read chưa nối.                                                    |
-| E4   | TODO        | TODO                                         | Incidents list/detail/timeline chưa có                                                                                     |
-| E5   | IN_PROGRESS | DispatchDialog DONE_FIXTURE; Units TODO      | Suggestions/units chưa nối                                                                                                 |
-| E6   | IN_PROGRESS | Landing `/my-tasks` đã merge                 | Còn danh sách/chi tiết nhiệm vụ và các thao tác điều phối.                                                                 |
-| E7   | IN_PROGRESS | Map DONE_FIXTURE; provider/handlers đã merge | Đã kiểm tra riêng socket backend và lifecycle FE; còn kiểm tra sự kiện nghiệp vụ và dữ liệu map thật.                      |
-| E8   | TODO        | TODO                                         | Notifications/SLA chưa nối                                                                                                 |
-| E9   | IN_PROGRESS | Dashboard DONE_FIXTURE; Statistics TODO      | KPI/charts thật chưa nối                                                                                                   |
+| Epic | Status      | UI / hạ tầng                                 | Tích hợp thật / việc còn lại                                                                                                                  |
+| ---- | ----------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| E0   | DONE        | Hạ tầng FE đã merge                          | Next.js, API client, Query/Auth providers, Zustand và types.                                                                                  |
+| E1   | MERGED      | Auth, RouteGuard và AppShell đã merge        | Đăng ký/đăng nhập đã kiểm tra qua API thật; còn kiểm tra ngắt Socket khi logout và menu theo phiên thật trên bản đã merge.                    |
+| E2   | MERGED      | UI Admin users và incident types đã merge    | Đã nối API tại PR #17; còn nghiệm thu trình duyệt với BE thật.                                                                                |
+| E3   | IN_PROGRESS | Reports DONE_FIXTURE; Alerts TODO            | Reporter dùng `/`, `/new`, `/[id]`; upload/alerts/report read chưa nối.                                                                       |
+| E4   | IN_PROGRESS | UI danh sách, chi tiết, dialogs & timeline   | Đã nối đầy đủ API E4 (`/incidents`, workflows theo `allowedActions`, khóa `version`, che SĐT `BR-09`, timeline `/logs`); chờ review/merge PR. |
+| E5   | IN_PROGRESS | Units/gợi ý nối API thật; F1/F3 đã sửa       | 119 Playwright PASS; chờ người dùng kiểm tra/commit và review/merge.                                                                          |
+| E6   | IN_PROGRESS | Landing `/my-tasks` đã merge                 | Còn danh sách/chi tiết nhiệm vụ và các thao tác điều phối.                                                                                    |
+| E7   | IN_PROGRESS | Map DONE_FIXTURE; provider/handlers đã merge | Đã kiểm tra riêng socket backend và lifecycle FE; còn kiểm tra sự kiện nghiệp vụ và dữ liệu map thật.                                         |
+| E8   | TODO        | TODO                                         | Notifications/SLA chưa nối                                                                                                                    |
+| E9   | IN_PROGRESS | Dashboard DONE_FIXTURE; Statistics TODO      | KPI/charts thật chưa nối                                                                                                                      |
 
 **Đối chiếu v2 (09/12/2026, `f1d5556`):** Node.js 24, `pnpm lint`, `pnpm typecheck` và `pnpm build` đều PASS. Chạy 36 test Playwright chọn lọc cho Admin schemas, Auth client/proxy, permissions, realtime handlers và socket session. Cả 36 test PASS với cấu hình tạm dùng cho test không mở trình duyệt. Bộ Playwright trình duyệt và nghiệm thu UI Admin với API thật chưa chạy lại trong lượt này.
 
@@ -517,24 +517,24 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S4.1 — Tạo và xác nhận sự cố
 
-**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** DuYB4ng · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s4.1-incident-create`
+**Branch thực tế / PR / Evidence:** `feature/fe-e4-incidents` (13/12/2026); `lint`, `typecheck` và unit/schema tests PASS. · **Branch gợi ý:** `feature/fe-s4.1-incident-create`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã nối `POST /incidents` và `POST /incidents/:id/confirm` với Backend E4 (`7668af9`).
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
 **BE handoff cần kiểm tra:** S4.1, S2.3 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] UI tạo trực tiếp và xác nhận Incident theo AC Master Plan; xác nhận màn hình/route với owner.
-- [ ] Nối API create/confirm, kiểm tra loại, priority, tọa độ.
+- [x] UI tạo trực tiếp và xác nhận Incident theo AC Master Plan; xác nhận màn hình/route với owner.
+- [x] Nối API create/confirm, kiểm tra loại, priority, tọa độ.
 
 **Verification / integration (bổ sung):**
 
@@ -544,26 +544,26 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S4.2 — Danh sách & chi tiết sự cố
 
-**Owner tham chiếu:** FE2 (list), FE1 (detail) · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE2 (list), FE1 (detail) · **Assignee thực tế:** DuYB4ng · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s4.2-incident-read`
+**Branch thực tế / PR / Evidence:** `feature/fe-e4-incidents` (13/12/2026); `IncidentsListScreen` & `IncidentDetailScreen`. · **Branch gợi ý:** `feature/fe-s4.2-incident-read`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A4; A5/S6.1-BE (scope RESPONDER thật).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã nối `GET /incidents` (phân trang, lọc đa tiêu chí, xuất CSV; `ADMIN` chỉ đọc) và `GET /incidents/:id` (kèm `UnitSuggestionsDialog` E5, che SĐT `BR-09`, xem ảnh minh chứng có Bearer auth).
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
 **BE handoff cần kiểm tra:** S4.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] Trang `/incidents`: Bảng danh sách phân trang, tìm kiếm theo mã/tiêu đề, bộ lọc trạng thái/loại/ưu tiên.
-- [ ] Trang `/incidents/[id]`:
-  - [ ] Chi tiết sự cố, bản đồ mini, danh sách ảnh, danh sách `Dispatches`.
-- [ ] Nối list/detail theo scope; render `allowedActions`, che SĐT theo response BE. FE2 list, FE1 detail.
+- [x] Trang `/incidents`: Bảng danh sách phân trang, tìm kiếm theo mã/tiêu đề, bộ lọc trạng thái/loại/ưu tiên.
+- [x] Trang `/incidents/[id]`:
+  - [x] Chi tiết sự cố, bản đồ mini, danh sách ảnh, danh sách `Dispatches`.
+- [x] Nối list/detail theo scope; render `allowedActions`, che SĐT theo response BE. FE2 list, FE1 detail.
 
 **Verification / integration (bổ sung):**
 
@@ -573,24 +573,24 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S4.3 — Cập nhật thông tin & priority
 
-**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** DuYB4ng · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s4.3-incident-update`
+**Branch thực tế / PR / Evidence:** `feature/fe-e4-incidents` (13/12/2026); `IncidentFormDialog` (edit) & `ChangePriorityDialog`. · **Branch gợi ý:** `feature/fe-s4.3-incident-update`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, S7.2-BE.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã nối `PATCH /incidents/:id` và `PATCH /incidents/:id/priority` kèm khóa lạc quan `version` và bắt lỗi `409 CONCURRENT_MODIFICATION`.
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
 **BE handoff cần kiểm tra:** S4.3, S2.3 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] UI cập nhật thông tin và đổi ưu tiên theo `allowedActions`, `ReasonDialog` khi đổi priority.
-- [ ] Nối PATCH tương ứng; xử lý 409 concurrent modification theo contract.
+- [x] UI cập nhật thông tin và đổi ưu tiên theo `allowedActions`, `ReasonDialog` / `ChangePriorityDialog` khi đổi priority.
+- [x] Nối PATCH tương ứng; xử lý 409 concurrent modification theo contract.
 
 **Verification / integration (bổ sung):**
 
@@ -600,24 +600,24 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S4.4 — Đóng, hủy, mở lại
 
-**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** DuYB4ng · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s4.4-incident-lifecycle`
+**Branch thực tế / PR / Evidence:** `feature/fe-e4-incidents` (13/12/2026); `CloseIncidentDialog` + `ReasonDialog`. · **Branch gợi ý:** `feature/fe-s4.4-incident-lifecycle`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, A5, S6.1-BE, S6.2-BE, S7.2-BE; S8.1-BE (thông báo đóng).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã nối `POST /incidents/:id/close`, `/cancel`, `/reopen` (`COMMANDER`) kèm invalidate cache `incidents`, `units`, `map`, `dashboard`, `my-tasks`.
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
 **BE handoff cần kiểm tra:** S4.4 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] Render nút theo `incident.allowedActions`: đóng kèm `resolutionNote`, hủy kèm `ReasonDialog`, mở lại COMMANDER; xác nhận cũng theo allowedActions (S4.1).
-- [ ] Nối mutations và kiểm tra lỗi nghiệp vụ; refetch trạng thái Incident/Dispatch/Unit.
+- [x] Render nút theo `incident.allowedActions`: đóng kèm `resolutionNote`, hủy kèm `ReasonDialog`, mở lại COMMANDER; xác nhận cũng theo allowedActions (S4.1).
+- [x] Nối mutations và kiểm tra lỗi nghiệp vụ; refetch trạng thái Incident/Dispatch/Unit.
 
 **Verification / integration (bổ sung):**
 
@@ -627,24 +627,24 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S4.5 — Timeline
 
-**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** DuYB4ng · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s4.5-incident-logs`
+**Branch thực tế / PR / Evidence:** `feature/fe-e4-incidents` (13/12/2026); `IncidentTimeline.tsx`. · **Branch gợi ý:** `feature/fe-s4.5-incident-logs`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4; S6.1-BE (scope RESPONDER thật).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã nối `GET /api/v1/incidents/:id/logs` vào `IncidentTimeline`, tự động ẩn khi `role === 'REPORTER'`.
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
 **BE handoff cần kiểm tra:** S4.5 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] Khối Timeline đọc từ `GET /api/v1/incidents/:id/logs` (ẩn với `REPORTER`).
-- [ ] Xác minh scope thật, không hiển thị timeline nội bộ cho REPORTER.
+- [x] Khối Timeline đọc từ `GET /api/v1/incidents/:id/logs` (ẩn với `REPORTER`).
+- [x] Xác minh scope thật, không hiển thị timeline nội bộ cho REPORTER.
 
 **Verification / integration (bổ sung):**
 
@@ -658,83 +658,83 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S5.1 — Danh bạ lực lượng
 
-**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s5.1-units`
+**Branch thực tế / PR / Evidence:** `development` (gói E5 từ feature/e5-units, chờ người dùng kiểm tra/tự commit); 13/12/2026: lint/typecheck/build, 119 Playwright tests và browser→NestJS→PostgreSQL thật PASS; xem [nghiệm thu E5](../../07-testing/epic5.md) · **Branch gợi ý:** `feature/fe-s5.1-units`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã sửa F1/F3, batch Dispatch F2; nối API thật đã nghiệm thu local; chờ review/merge và bàn giao. Dialog gợi ý chỉ đọc; giao lệnh là E6.
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** VERIFIED (local)
 
 **BE handoff cần kiểm tra:** S5.1 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] Trang `/units`: danh bạ, AVAILABLE/BUSY/OFFLINE, filter và tạo/sửa theo quyền/API contract.
-- [ ] Nối API units, không cho đặt BUSY thủ công.
+- [x] Trang `/units`: danh bạ, AVAILABLE/BUSY/OFFLINE, filter và tạo/sửa theo quyền/API contract.
+- [x] Nối API units, không cho đặt BUSY thủ công.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S5.2 — Ca trực & tọa độ
 
-**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s5.2-unit-status-location`
+**Branch thực tế / PR / Evidence:** `development` (gói E5 từ feature/e5-units, chờ người dùng kiểm tra/tự commit); 13/12/2026: lint/typecheck/build, 119 Playwright tests và browser→NestJS→PostgreSQL thật PASS; xem [nghiệm thu E5](../../07-testing/epic5.md) · **Branch gợi ý:** `feature/fe-s5.2-unit-status-location`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S5.1-BE, A5, S7.2-BE.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã sửa F1/F3, batch Dispatch F2; nối API thật đã nghiệm thu local; chờ review/merge và bàn giao. Dialog gợi ý chỉ đọc; giao lệnh là E6.
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** VERIFIED (local)
 
 **BE handoff cần kiểm tra:** S5.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] Nút bật/tắt ca trực, cập nhật tọa độ thủ công trên `/units`.
-- [ ] Nối status/location, xử lý UNIT_HAS_ACTIVE_DISPATCH và scope.
+- [x] Nút bật/tắt ca trực, cập nhật tọa độ thủ công trên `/units`.
+- [x] Nối status/location, xử lý UNIT_HAS_ACTIVE_DISPATCH và scope.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S5.3 — Gợi ý điều phối
 
-**Owner tham chiếu:** FE1 (modal), FE2 (map) · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+**Owner tham chiếu:** FE1 (modal), FE2 (map) · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s5.3-unit-suggestions`
+**Branch thực tế / PR / Evidence:** `development` (gói E5 từ feature/e5-units, chờ người dùng kiểm tra/tự commit); 13/12/2026: lint/typecheck/build, 119 Playwright tests và browser→NestJS→PostgreSQL thật PASS; xem [nghiệm thu E5](../../07-testing/epic5.md) · **Branch gợi ý:** `feature/fe-s5.3-unit-suggestions`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S5.1-BE, A4; S2.3-BE (danh mục cập nhật thật).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã sửa F1/F3, batch Dispatch F2; nối API thật đã nghiệm thu local; chờ review/merge và bàn giao. Dialog gợi ý chỉ đọc; giao lệnh là E6.
 
-**UI Status:** DONE_FIXTURE · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** VERIFIED (local)
 
 **BE handoff cần kiểm tra:** S5.3, S4.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [x] UI `DispatchDialog` dùng chung (`components/common/DispatchDialog.tsx`).
-- [ ] Nối `DispatchDialog` trên `/incidents/[id]` và `/map` với `GET /api/v1/units/suggestions?incidentId=...` (nhóm Phù hợp nhất / Đơn vị sẵn sàng khác).
+- [x] Nối `DispatchDialog` trên `/incidents/[id]` và `/map` với `GET /api/v1/units/suggestions?incidentId=...` (nhóm Phù hợp nhất / Đơn vị sẵn sàng khác).
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---

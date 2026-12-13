@@ -1,0 +1,377 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
+import { DataSource, EntityManager } from 'typeorm';
+import { IncidentStatus, LogAction, UserRole } from '../../common/enums';
+import {
+  ConcurrentModificationError,
+  InvalidTransitionError,
+  MissingClassificationError,
+  ReasonRequiredError,
+  ResolutionRequiredError,
+} from '../../common/errors/business.errors';
+import {
+  DomainEvents,
+  IncidentCreatedEvent,
+  IncidentUpdatedEvent,
+} from '../../common/events/domain-events';
+import { AuthenticatedUser } from '../auth/types/authenticated-user';
+import { IncidentLogsService } from '../incident-logs/incident-logs.service';
+import { IncidentTypesService } from '../incident-types/incident-types.service';
+import {
+  ChangeIncidentPriorityDto,
+  CloseIncidentDto,
+  CreateIncidentDto,
+  IncidentReasonDto,
+  IncidentVersionDto,
+  UpdateIncidentDto,
+} from './dto/incident.dto';
+import { Incident } from './entities/incident.entity';
+import { IncidentAccessService } from './incident-access.service';
+import { IncidentCodeService } from './incident-code.service';
+import { eventIdentity, IncidentEffectsService } from './incident-effects.service';
+import { assertIncidentTransition, EDITABLE_INCIDENT_STATUSES } from './incident-transitions';
+import { IncidentsReadService } from './incidents-read.service';
+
+type IncidentChanges = Partial<
+  Pick<
+    Incident,
+    | 'title'
+    | 'description'
+    | 'incidentTypeId'
+    | 'latitude'
+    | 'longitude'
+    | 'locationDescription'
+    | 'priority'
+    | 'status'
+    | 'confirmedAt'
+    | 'confirmedById'
+    | 'resolutionNote'
+    | 'cancelReason'
+    | 'resolvedAt'
+    | 'closedAt'
+    | 'cancelledAt'
+  >
+>;
+
+@Injectable()
+export class IncidentsService {
+  constructor(
+    private readonly db: DataSource,
+    private readonly types: IncidentTypesService,
+    private readonly logs: IncidentLogsService,
+    private readonly codes: IncidentCodeService,
+    private readonly access: IncidentAccessService,
+    private readonly read: IncidentsReadService,
+    private readonly effects: IncidentEffectsService,
+  ) {}
+
+  async create(input: CreateIncidentDto, actor: AuthenticatedUser) {
+    this.assertOperator(actor);
+    return this.safe(async () => {
+      const result = await this.db.transaction(async (manager) => {
+        const { item, event } = await this.createRecord(manager, input, actor);
+        return { data: await this.read.detail(item.id, actor, manager), event };
+      });
+      await this.effects.publish(DomainEvents.INCIDENT_CREATED, result.event);
+      return result.data;
+    });
+  }
+
+  // E3 integration port: caller validates/locks NEW Alert, passes its own manager,
+  // updates Alert/attachments and publishes the returned event ONLY after outer COMMIT.
+  async createFromAlert(
+    manager: EntityManager,
+    input: CreateIncidentDto,
+    actor: AuthenticatedUser,
+    source: { alertId: string; reporterId: string | null },
+  ) {
+    if (actor.role !== UserRole.OPERATOR)
+      throw new ForbiddenException({
+        code: 'FORBIDDEN_ROLE',
+        message: 'Only OPERATOR confirms alerts',
+      });
+    return this.createRecord(manager, input, actor, source);
+  }
+
+  private async createRecord(
+    manager: EntityManager,
+    input: CreateIncidentDto,
+    actor: AuthenticatedUser,
+    source?: { alertId: string; reporterId: string | null },
+  ): Promise<{ item: Incident; event: IncidentCreatedEvent }> {
+    if (!manager.queryRunner?.isTransactionActive)
+      throw new Error('Incident creation requires the caller transaction');
+    const type = await this.types.requireActive(input.incidentTypeId, manager);
+    const now = new Date();
+    const repository = manager.getRepository(Incident);
+    const item = await repository.save(
+      repository.create({
+        title: input.title,
+        description: input.description ?? null,
+        incidentTypeId: type.id,
+        priority: input.priority,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        locationDescription: input.locationDescription ?? null,
+        status: source ? IncidentStatus.CONFIRMED : IncidentStatus.NEW,
+        reporterId: source?.reporterId ?? null,
+        createdById: actor.id,
+        confirmedAt: source ? now : null,
+        confirmedById: source ? actor.id : null,
+        code: await this.codes.next(manager, now),
+      }),
+    );
+    await this.logs.record(manager, {
+      incidentId: item.id,
+      actorId: actor.id,
+      action: LogAction.STATUS_CHANGED,
+      fromValue: null,
+      toValue: item.status,
+      metadata: source ? { source: 'ALERT', alertId: source.alertId } : { source: 'DIRECT' },
+    });
+    return {
+      item,
+      event: {
+        ...eventIdentity(),
+        incidentId: item.id,
+        code: item.code,
+        type: type.code,
+        priority: item.priority,
+        status: item.status,
+        location: { lat: item.latitude, lng: item.longitude },
+      },
+    };
+  }
+
+  async update(id: string, input: UpdateIncidentDto, actor: AuthenticatedUser) {
+    return this.mutate(id, input.version, actor, async (manager, item) => {
+      this.assertEditable(item);
+      const changes: IncidentChanges = {};
+      for (const field of [
+        'title',
+        'description',
+        'incidentTypeId',
+        'latitude',
+        'longitude',
+        'locationDescription',
+      ] as const) {
+        const value = input[field];
+        if (value !== undefined && value !== item[field])
+          Object.assign(changes, { [field]: value });
+      }
+      if (!Object.keys(changes).length) {
+        if (
+          ![
+            'title',
+            'description',
+            'incidentTypeId',
+            'latitude',
+            'longitude',
+            'locationDescription',
+          ].some((field) => input[field as keyof UpdateIncidentDto] !== undefined)
+        )
+          throw new BadRequestException('At least one core field is required');
+        return changes;
+      }
+      if (changes.incidentTypeId) await this.types.requireActive(changes.incidentTypeId, manager);
+      for (const field of Object.keys(changes) as (keyof IncidentChanges)[]) {
+        await this.logs.record(manager, {
+          incidentId: id,
+          actorId: actor.id,
+          action: LogAction.FIELD_UPDATED,
+          fromValue: this.value(item[field]),
+          toValue: this.value(changes[field]),
+          metadata: { field },
+        });
+      }
+      return changes;
+    });
+  }
+
+  async changePriority(id: string, input: ChangeIncidentPriorityDto, actor: AuthenticatedUser) {
+    const reason = this.requireReason(input.reason);
+    return this.mutate(id, input.version, actor, async (manager, item) => {
+      this.assertEditable(item);
+      if (item.priority === input.priority) return {};
+      await this.logs.record(manager, {
+        incidentId: id,
+        actorId: actor.id,
+        action: LogAction.PRIORITY_CHANGED,
+        fromValue: item.priority,
+        toValue: input.priority,
+        reason,
+      });
+      return { priority: input.priority };
+    });
+  }
+
+  async confirm(id: string, input: IncidentVersionDto, actor: AuthenticatedUser) {
+    return this.mutate(id, input.version, actor, async (manager, item) => {
+      // Only TR-IN-01 is allowed here, not REOPEN through the confirm endpoint.
+      if (item.status !== IncidentStatus.NEW)
+        throw new InvalidTransitionError(item.status, IncidentStatus.CONFIRMED);
+      assertIncidentTransition(item.status, IncidentStatus.CONFIRMED, actor.role);
+      if (
+        !item.incidentTypeId ||
+        !item.priority ||
+        !Number.isFinite(item.latitude) ||
+        !Number.isFinite(item.longitude) ||
+        Math.abs(item.latitude) > 90 ||
+        Math.abs(item.longitude) > 180
+      )
+        throw new MissingClassificationError();
+      await this.types.requireActive(item.incidentTypeId, manager);
+      await this.statusLog(manager, item, actor, IncidentStatus.CONFIRMED);
+      return { status: IncidentStatus.CONFIRMED, confirmedAt: new Date(), confirmedById: actor.id };
+    });
+  }
+
+  async close(id: string, input: CloseIncidentDto, actor: AuthenticatedUser) {
+    const note = input.resolutionNote?.trim();
+    if (!note) throw new ResolutionRequiredError();
+    return this.mutate(id, input.version, actor, async (manager, item) => {
+      assertIncidentTransition(item.status, IncidentStatus.CLOSED, actor.role);
+      await this.statusLog(manager, item, actor, IncidentStatus.CLOSED, note);
+      return { status: IncidentStatus.CLOSED, resolutionNote: note, closedAt: new Date() };
+    });
+  }
+
+  async reopen(id: string, input: IncidentReasonDto, actor: AuthenticatedUser) {
+    if (actor.role !== UserRole.COMMANDER)
+      throw new ForbiddenException({
+        code: 'FORBIDDEN_ROLE',
+        message: 'Only COMMANDER may reopen',
+      });
+    const reason = this.requireReason(input.reason);
+    return this.mutate(id, input.version, actor, async (manager, item) => {
+      if (![IncidentStatus.RESOLVED, IncidentStatus.CLOSED].includes(item.status))
+        throw new InvalidTransitionError(item.status, IncidentStatus.CONFIRMED);
+      assertIncidentTransition(item.status, IncidentStatus.CONFIRMED, actor.role);
+      await this.logs.record(manager, {
+        incidentId: id,
+        actorId: actor.id,
+        action: LogAction.REOPENED,
+        fromValue: item.status,
+        toValue: IncidentStatus.CONFIRMED,
+        reason,
+      });
+      // Keep original SLA/first timestamps and historical dispatches. Never derive on REOPEN.
+      return { status: IncidentStatus.CONFIRMED, resolvedAt: null, closedAt: null };
+    });
+  }
+
+  assertOperator(actor: AuthenticatedUser): void {
+    if (actor.role !== UserRole.OPERATOR && actor.role !== UserRole.COMMANDER) {
+      throw new ForbiddenException({
+        code: 'FORBIDDEN_ROLE',
+        message: 'Incident mutation requires OPERATOR or COMMANDER',
+      });
+    }
+  }
+
+  requireReason(reason: string | null | undefined): string {
+    if (!reason?.trim()) throw new ReasonRequiredError();
+    return reason.trim();
+  }
+
+  async lock(manager: EntityManager, id: string, version?: number): Promise<Incident> {
+    const item = await manager
+      .getRepository(Incident)
+      .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+    if (!item) throw new NotFoundException('Incident not found');
+    if (version !== undefined && version !== item.version) throw new ConcurrentModificationError();
+    return item;
+  }
+
+  async apply(manager: EntityManager, item: Incident, changes: IncidentChanges): Promise<Incident> {
+    const result = await manager
+      .getRepository(Incident)
+      .update({ id: item.id, version: item.version }, changes);
+    if (result.affected !== 1) throw new ConcurrentModificationError();
+    return manager.getRepository(Incident).findOneByOrFail({ id: item.id });
+  }
+
+  async updatedEvent(
+    manager: EntityManager,
+    item: Incident,
+    previous: IncidentStatus,
+    changedFields: string[],
+  ): Promise<IncidentUpdatedEvent> {
+    return {
+      ...eventIdentity(),
+      incidentId: item.id,
+      code: item.code,
+      status: item.status,
+      previousStatus: previous,
+      changedFields,
+      ...(await this.access.audience(manager, item)),
+    };
+  }
+
+  async statusLog(
+    manager: EntityManager,
+    item: Incident,
+    actor: AuthenticatedUser,
+    to: IncidentStatus,
+    reason?: string,
+  ): Promise<void> {
+    await this.logs.record(manager, {
+      incidentId: item.id,
+      actorId: actor.id,
+      action: LogAction.STATUS_CHANGED,
+      fromValue: item.status,
+      toValue: to,
+      reason,
+    });
+  }
+
+  async safe<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      return await operation();
+    } catch (error: unknown) {
+      if (error instanceof HttpException) throw error;
+      // Do not expose PostgreSQL values (e.g. descriptions/contact text) through the shared filter.
+      throw new InternalServerErrorException('Incident operation failed');
+    }
+  }
+
+  private async mutate(
+    id: string,
+    version: number | undefined,
+    actor: AuthenticatedUser,
+    work: (manager: EntityManager, item: Incident) => Promise<IncidentChanges>,
+  ) {
+    this.assertOperator(actor);
+    return this.safe(async () => {
+      const result = await this.db.transaction(async (manager) => {
+        const before = await this.lock(manager, id, version);
+        const changes = await work(manager, before);
+        const fields = Object.keys(changes);
+        const item = fields.length ? await this.apply(manager, before, changes) : before;
+        return {
+          data: await this.read.detail(id, actor, manager),
+          event: fields.length
+            ? await this.updatedEvent(manager, item, before.status, fields)
+            : null,
+        };
+      });
+      if (result.event) await this.effects.publish(DomainEvents.INCIDENT_UPDATED, result.event);
+      return result.data;
+    });
+  }
+
+  private assertEditable(item: Incident): void {
+    if (!EDITABLE_INCIDENT_STATUSES.some((status) => status === item.status))
+      throw new InvalidTransitionError(item.status, 'UPDATE');
+  }
+
+  private value(value: string | number | Date | null | undefined): string | null {
+    return value == null ? null : value instanceof Date ? value.toISOString() : String(value);
+  }
+}
