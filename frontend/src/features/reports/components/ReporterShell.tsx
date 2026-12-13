@@ -183,7 +183,7 @@ export function ReporterShell({ children }: { children: ReactNode }) {
             <CircleHelp size={15} />
             <span>Trợ giúp & hướng dẫn</span>
           </button>
-          <small>SafeOps v0.1.0 · Dữ liệu minh họa</small>
+          <small>SafeOps v0.1.0</small>
         </div>
       }
     />
@@ -277,7 +277,6 @@ export function ReporterShell({ children }: { children: ReactNode }) {
             <Shield size={12} />
             SafeOps · Cổng phản ánh cư dân
           </span>
-          <span>Dữ liệu minh họa · Chưa kết nối hệ thống</span>
           <button type="button" onClick={() => setTopic('help')}>
             Hướng dẫn sử dụng
           </button>
