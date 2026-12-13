@@ -404,30 +404,30 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** routes Reporter trong `origin/development`; fixture tại `features/reports`. · **Branch gợi ý:** `feature/fe-s3.2-reporter-alert`
+**Branch thực tế / PR / Evidence:** `feature/be-s3.2-reporter-alert` đồng bộ `development` tại `d75c5c0`. Lint, typecheck, build và 20 test Playwright Reporter/RouteGuard trên Chrome với API giả lập PASS.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S3.1-BE (ảnh), S2.3-BE (FE chọn loại), S7.2-BE (realtime).
 
-**Blocker / owner / handoff:** Chờ handoff uploads/alerts và xác nhận API đọc report theo scope REPORTER.
+**Blocker / owner / handoff:** Còn kiểm thử trình duyệt với Nest/PostgreSQL và R2 thật trên cùng môi trường. Chưa merge.
 
-**UI Status:** DONE_FIXTURE · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
-**BE handoff cần kiểm tra:** S3.2, S3.1, S2.3; endpoint đọc report cần xác nhận (Backend Plan §0.8).
+**BE handoff cần kiểm tra:** S3.2, S3.1, S2.3 (Backend Plan §0.8). Đọc dữ liệu qua `/alerts/my-reports` và `/alerts/:id` theo API Contract §4.2.
 
 **Technical / UI / API Checklist:**
 
-- [x] Giao diện `/`, `/new`, `/[id]` với dữ liệu fixture.
-- [ ] Nối `/new` với `POST /api/v1/alerts` (xử lý lỗi `429 RATE_LIMIT_EXCEEDED`).
-- [ ] Nối `/` và `/[id]` với API thật (bỏ fixture).
-- [ ] Xác nhận endpoint đọc report và scope REPORTER từ API contract; không tự suy diễn endpoint.
-- [ ] Đối chiếu form và loại sự cố; invalidate query sau mutation.
+- [x] Giao diện `/`, `/new`, `/[id]` dùng dữ liệu REST.
+- [x] Nối `/new` với `POST /api/v1/alerts` (xử lý lỗi `429 RATE_LIMIT_EXCEEDED`).
+- [x] Nối `/` và `/[id]` với API thật (bỏ fixture).
+- [x] Xác nhận endpoint đọc report và scope REPORTER từ API contract; không tự suy diễn endpoint.
+- [x] Đối chiếu form và loại sự cố; invalidate query sau mutation.
 
 **Verification / integration (bổ sung):**
 
 - [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Lint, typecheck, build và Playwright chọn lọc (Reporter/Auth client) với API giả lập.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S3.3 — Nhập cảnh báo thủ công

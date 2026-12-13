@@ -132,7 +132,7 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 | S2.2     | PATCH /users/:id/role, /status                                                                      | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin)                                                       |
 | S2.3     | GET/POST /incident-types; PATCH/DELETE /incident-types/:id                                          | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin)                                                       |
 | S3.1     | POST /uploads. GET /uploads/:id trong phạm vi người tải                                             | FE1                      | PENDING        | Đã kiểm thử HTTP với R2 giả lập trên `feature/be-s3.1-uploads`. Còn kiểm thử bucket riêng tư và merge.         |
-| S3.2     | POST /alerts                                                                                        | FE1                      | PENDING        | —                                                                                                              |
+| S3.2     | POST /alerts. GET /alerts/my-reports và /alerts/:id theo tài khoản Reporter                         | FE1                      | PENDING        | Đã đồng bộ development, 3 HTTP E2E trên PostgreSQL 16 với R2 giả lập. Chờ R2 thật và S7.2.                     |
 | S3.3     | POST /alerts/manual, /alerts/automated                                                              | FE1                      | PENDING        | —                                                                                                              |
 | S3.4     | GET /alerts; /alerts/:id/check-duplicate                                                            | FE1                      | PENDING        | —                                                                                                              |
 | S3.5     | POST /alerts/:id/confirm, /dismiss, /merge                                                          | FE1                      | PENDING        | —                                                                                                              |
@@ -156,7 +156,7 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 | S9.1     | GET /statistics/overview, /sla-breached                                                             | FE2                      | PENDING        | —                                                                                                              |
 | S9.2     | GET /statistics/incidents-by-type, /incidents-timeline, /response-times                             | FE2                      | PENDING        | —                                                                                                              |
 
-Endpoint đọc `/reports/*` chưa được xác định rõ trong Master Plan; xác nhận API contract trước handoff, không tự tạo endpoint.
+Reporter dùng `GET /alerts/my-reports` và `GET /alerts/:id` theo API Contract §3.4 và §4.2.
 
 ## Progress Tracker (tổng hợp sau merge)
 
@@ -438,24 +438,28 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 ### S3.2 — Gửi báo cáo `REPORTER` (`POST /api/v1/alerts`) (`P0`)
 
-**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s3.2-reporter-alert`
+**Branch thực tế / PR / Evidence:** `feature/be-s3.2-reporter-alert` đồng bộ `development` tại `d75c5c0`. Lint, build, 52 test Jest và 3 HTTP E2E S3.2 trên PostgreSQL 16 tạm với R2 giả lập PASS. Môi trường Node.js 22.22.2. Chưa mở PR.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S3.1-BE (ảnh), S2.3-BE (FE chọn loại), S7.2-BE (realtime).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Người dùng đã thử gửi báo cáo có và không có ảnh bằng Reporter 2 trên frontend và xác nhận danh sách của Reporter 1 không hiển thị các báo cáo đó. Còn xác minh mở lại ảnh từ bucket riêng tư và phân phối `alert.created` qua Socket.IO với S7.2. Chưa merge.
 
-- [ ] Tạo Alert `source = REPORTER`, `status = NEW`, gắn tối đa 5 ảnh vào `alert_attachments`.
-- [ ] Áp dụng rate limit chống spam cho Reporter (`429 RATE_LIMIT_EXCEEDED`, `FR-ALERT-08`).
-- [ ] Emit `alert.created` sau commit.
+- [x] Tạo Alert `source = REPORTER`, `status = NEW`, gắn tối đa 5 ảnh vào `alert_attachments`.
+- [x] Áp dụng rate limit chống spam cho Reporter (`429 RATE_LIMIT_EXCEEDED`, `FR-ALERT-08`).
+- [x] Emit domain event `alert.created` sau commit.
+- [x] Đọc danh sách/chi tiết báo cáo theo tài khoản qua `GET /alerts/my-reports` và `GET /alerts/:id`.
+- [x] Trả `409 ATTACHMENT_ALREADY_LINKED` khi dùng lại ảnh đã gắn; E2E xác minh không tạo thêm Alert hoặc phát thêm event.
+- [x] Smoke test frontend do người dùng thực hiện: gửi báo cáo có và không có ảnh, xác minh danh sách theo tài khoản Reporter.
+- [ ] Xác nhận phân phối Socket.IO với listener S7.2.
 
 **Verification / integration (bổ sung):**
 
 - [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build` và kiểm thử HTTP trên PostgreSQL 16 với R2 giả lập.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S3.3 — Nhập cảnh báo thủ công & Webhook tự động (`P0`)

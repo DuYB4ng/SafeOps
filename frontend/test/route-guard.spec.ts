@@ -17,13 +17,18 @@ for (const path of ['/dashboard', '/map', '/', '/new', '/profile', '/area-map', 
 for (const path of ['/dashboard', '/map', '/my-tasks']) {
   test(`REPORTER cannot open ${path}`, async ({ page }) => {
     await mockSession(page, 'REPORTER');
+    await page.route('**/alerts/my-reports?*', (route) =>
+      route.fulfill({
+        json: { data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } },
+      }),
+    );
     await page.goto(path);
     await expect(
       page.getByRole('heading', { name: 'Bạn không có quyền truy cập trang này' }),
     ).toBeVisible();
     await page.getByRole('link', { name: 'Về khu vực của bạn' }).click();
     await expect(page).toHaveURL('/');
-    await expect(page.locator('.reporter-report-card')).toHaveCount(3);
+    await expect(page.getByText('Không tìm thấy báo cáo.')).toBeVisible();
   });
 }
 
