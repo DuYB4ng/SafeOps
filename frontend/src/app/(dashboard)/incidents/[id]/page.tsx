@@ -1,5 +1,6 @@
-import { IncidentOverview } from '@/features/incidents/components/IncidentOverview';
-export default async function IncidentPage({ params }: { params: Promise<{ id: string }> }) {
+import { IncidentDetailScreen } from '@/features/incidents/components/IncidentDetailScreen';
+
+export default async function IncidentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <IncidentOverview id={id} />;
+  return <IncidentDetailScreen id={id} />;
 }
