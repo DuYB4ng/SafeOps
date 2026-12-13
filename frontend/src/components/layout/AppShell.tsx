@@ -26,6 +26,7 @@ import { Sidebar, type SidebarItem } from '@/components/layout/Sidebar';
 import { ConnectionBanner } from '@/components/common/ConnectionBanner';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
+import { useNotificationCount } from '@/hooks/useNotificationCount';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
 import {
   getNavItemsForRole,
@@ -64,17 +65,11 @@ type AppShellProps = {
   title?: string;
   headerActions?: ReactNode;
   headerSearch?: ReactNode;
-  notificationCount?: number;
 };
 
-export function AppShell({
-  children,
-  title,
-  headerActions,
-  headerSearch,
-  notificationCount = 0,
-}: AppShellProps) {
+export function AppShell({ children, title, headerActions, headerSearch }: AppShellProps) {
   const { user, logout } = useAuth();
+  const unread = useNotificationCount(user?.id);
   const pathname = usePathname() ?? '/';
   const router = useRouter();
 
@@ -110,7 +105,7 @@ export function AppShell({
         variant="dashboard"
         title={title}
         connectionStatus={connectionStatus}
-        notificationCount={notificationCount}
+        notificationCount={unread.data ?? null}
         userName={user?.fullName ?? 'Người dùng SafeOps'}
         userSubtitle={user ? ROLE_LABELS[user.role] : undefined}
         onMenuClick={toggleSidebar}

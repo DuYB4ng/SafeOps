@@ -44,7 +44,7 @@ Cảnh báo luôn được tạo ở trạng thái `NEW`, bất kể nguồn (`R
 
 **Lưu ý:**
 
-- Nút "Lưu và xác nhận" khi OPERATOR nhập tay (FR-ALERT-02) là **hai chuyển trạng thái liên tiếp trong cùng một request**: tạo cảnh báo `NEW` rồi TR-AL-01. Cả hai đều được ghi nhật ký.
+- Nút "Lưu và xác nhận" cho `OPERATOR` và `COMMANDER` khi nhập tay (FR-ALERT-02) là **hai chuyển trạng thái liên tiếp trong cùng một request**: tạo cảnh báo `NEW` rồi áp dụng TR-AL-01 cho chính cảnh báo đó. Cả hai đều được ghi nhật ký. Quyền của `COMMANDER` tại đây giới hạn trong request tạo cảnh báo mới.
 - Cảnh báo từ nguồn tự động có thể mang loại và mức ưu tiên đề xuất (BR-14), nhưng vẫn phải đi qua TR-AL-01.
 - Đồng hồ SLA xác nhận chạy từ `receivedAt` đến lúc cảnh báo rời `NEW` (mục 8).
 
@@ -107,7 +107,7 @@ stateDiagram-v2
 | TR-IN-01 | `NEW` → `CONFIRMED`                                              | OPERATOR, COMMANDER | Đã có loại, mức ưu tiên, vị trí          | Ghi `confirmedAt`; phát `incident.updated`                                                                                               |
 | TR-IN-07 | `RESOLVED` → `CLOSED`                                            | OPERATOR, COMMANDER | Đã nhập kết quả xử lý (`resolutionNote`) | Ghi `closedAt`; thông báo cho người báo cáo; phát `incident.updated`                                                                     |
 | TR-IN-08 | `NEW` / `CONFIRMED` / `DISPATCHED` / `IN_PROGRESS` → `CANCELLED` | OPERATOR, COMMANDER | Bắt buộc có lý do                        | Thu hồi mọi lệnh hoạt động (mục 5); giải phóng lực lượng; ghi `cancelledAt`; phát `incident.updated`, `dispatch.updated`, `unit.updated` |
-| TR-IN-09 | `RESOLVED` / `CLOSED` → `CONFIRMED` | COMMANDER | Bắt buộc có lý do | Xóa `resolvedAt`/`closedAt`; không đổi lệnh điều phối cũ; ghi nhật ký; phát `incident.updated` |
+| TR-IN-09 | `RESOLVED` / `CLOSED` → `CONFIRMED`                              | COMMANDER           | Bắt buộc có lý do                        | Xóa `resolvedAt`/`closedAt`; không đổi lệnh điều phối cũ; ghi nhật ký; phát `incident.updated`                                           |
 
 **Chuyển tự động** (hệ thống suy ra sau mỗi thay đổi của lệnh điều phối, xem mục 4.3):
 
@@ -128,23 +128,15 @@ Gọi **lệnh hoạt động** là lệnh có trạng thái `ASSIGNED`, `ACCEPT
 Sau mỗi thay đổi của một lệnh (tạo, đổi trạng thái, thu hồi), nếu sự cố đang ở `CONFIRMED`, `DISPATCHED` hoặc `IN_PROGRESS`, tính lại trạng thái bằng hàm thuần sau (đặt trong `backend/src/modules/incidents/derive-incident-status.ts`, có kiểm thử riêng):
 
 ```ts
-export function deriveIncidentStatus(
-  dispatches: { status: DispatchStatus }[],
-): IncidentStatus {
-  const active = dispatches.filter((d) =>
-    ACTIVE_DISPATCH_STATUSES.includes(d.status),
-  );
+export function deriveIncidentStatus(dispatches: { status: DispatchStatus }[]): IncidentStatus {
+  const active = dispatches.filter((d) => ACTIVE_DISPATCH_STATUSES.includes(d.status));
   const hasDone = dispatches.some((d) => d.status === DispatchStatus.DONE);
-  const hasOnScene = dispatches.some(
-    (d) => d.status === DispatchStatus.ON_SCENE,
-  );
+  const hasOnScene = dispatches.some((d) => d.status === DispatchStatus.ON_SCENE);
 
   if (active.length === 0) {
     return hasDone ? IncidentStatus.RESOLVED : IncidentStatus.CONFIRMED;
   }
-  return hasOnScene || hasDone
-    ? IncidentStatus.IN_PROGRESS
-    : IncidentStatus.DISPATCHED;
+  return hasOnScene || hasDone ? IncidentStatus.IN_PROGRESS : IncidentStatus.DISPATCHED;
 }
 ```
 
@@ -344,26 +336,23 @@ export interface TransitionRule<S, R> {
   id: string; // 'TR-IN-07'
   from: readonly S[];
   to: S;
-  roles: readonly (R | "SYSTEM")[];
-  requires?: readonly ("reason" | "resolutionNote")[];
+  roles: readonly (R | 'SYSTEM')[];
+  requires?: readonly ('reason' | 'resolutionNote')[];
 }
 
-export const INCIDENT_TRANSITIONS: readonly TransitionRule<
-  IncidentStatus,
-  UserRole
->[] = [
+export const INCIDENT_TRANSITIONS: readonly TransitionRule<IncidentStatus, UserRole>[] = [
   {
-    id: "TR-IN-01",
+    id: 'TR-IN-01',
     from: [IncidentStatus.NEW],
     to: IncidentStatus.CONFIRMED,
     roles: [UserRole.OPERATOR, UserRole.COMMANDER],
   },
   {
-    id: "TR-IN-07",
+    id: 'TR-IN-07',
     from: [IncidentStatus.RESOLVED],
     to: IncidentStatus.CLOSED,
     roles: [UserRole.OPERATOR, UserRole.COMMANDER],
-    requires: ["resolutionNote"],
+    requires: ['resolutionNote'],
   },
   // ...
 ];
@@ -428,11 +417,11 @@ Thao tác giao lệnh (TR-DP-01) và hủy sự cố (TR-IN-08) theo cùng khuô
 
 ## 12. Điểm cần nhóm xác nhận
 
-| #   | Nội dung                                                                                                                            | Mặc định đang dùng                 |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| 1   | Sự cố tạo từ cảnh báo bắt đầu ở `CONFIRMED`; sự cố tạo trực tiếp bắt đầu ở `NEW`                                                    | Như mô tả ở mục 2 và 4             |
-| 2   | Mở lại sự cố quay về trạng thái nào (A-09)                                                          | Đã chốt: Chuyển về `CONFIRMED` để Operator giao lệnh mới |
-| 3   | SLA xác nhận cho cảnh báo chưa có mức ưu tiên                                                                                       | Tính theo `MEDIUM`                 |
-| 4   | COMMANDER cũng được xác nhận sự cố `NEW` (TR-IN-01), do COMMANDER có quyền tạo sự cố trực tiếp                                      | Cho phép                           |
-| 5   | Mỗi lực lượng tối đa một lệnh hoạt động; chưa có tính năng ghi đè                                                                   | Như mục 3                          |
-| 6   | Lệnh chỉ được từ chối ở trạng thái `ASSIGNED`                                                                                       | Như mục 5                          |
+| #   | Nội dung                                                                                       | Mặc định đang dùng                                       |
+| --- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| 1   | Sự cố tạo từ cảnh báo bắt đầu ở `CONFIRMED`; sự cố tạo trực tiếp bắt đầu ở `NEW`               | Như mô tả ở mục 2 và 4                                   |
+| 2   | Mở lại sự cố quay về trạng thái nào (A-09)                                                     | Đã chốt: Chuyển về `CONFIRMED` để Operator giao lệnh mới |
+| 3   | SLA xác nhận cho cảnh báo chưa có mức ưu tiên                                                  | Tính theo `MEDIUM`                                       |
+| 4   | COMMANDER cũng được xác nhận sự cố `NEW` (TR-IN-01), do COMMANDER có quyền tạo sự cố trực tiếp | Cho phép                                                 |
+| 5   | Mỗi lực lượng tối đa một lệnh hoạt động; chưa có tính năng ghi đè                              | Như mục 3                                                |
+| 6   | Lệnh chỉ được từ chối ở trạng thái `ASSIGNED`                                                  | Như mục 5                                                |

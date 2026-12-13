@@ -19,7 +19,9 @@ import { AuthModule } from './modules/auth/auth.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { IncidentTypesModule } from './modules/incident-types/incident-types.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
+import { AlertIntakeModule } from './modules/alerts/alert-intake.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
+import { AlertsModule } from './modules/alerts/alerts.module';
 import { IncidentsModule } from './modules/incidents/incidents.module';
 import { IncidentWorkflowsModule } from './modules/incident-workflows/incident-workflows.module';
 import { IncidentNotificationsModule } from './modules/notifications/incident-notifications.module';
@@ -62,7 +64,9 @@ import { UnitsModule } from './modules/units/units.module';
     AuthModule,
     IncidentTypesModule,
     RealtimeModule,
+    AlertIntakeModule,
     UploadsModule,
+    AlertsModule,
     IncidentsModule,
     IncidentWorkflowsModule,
     IncidentNotificationsModule,

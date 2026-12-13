@@ -45,7 +45,22 @@ test('getInvalidationKeys maps socket events to the documented TanStack Query ke
     ['my-tasks'],
     ['reports'],
     ['dashboard'],
+    ['statistics'],
   ]);
+
+  expect(
+    getInvalidationKeys(SOCKET_EVENTS.DISPATCH_ASSIGNED, {
+      eventId: 'e-assign-1',
+      occurredAt: '2026-12-02T00:00:00.000Z',
+      dispatchId: 'd1',
+      incidentId: 'inc-99',
+      incidentCode: 'INC-20261202-0001',
+      unitId: 'u1',
+      type: 'FIRE',
+      priority: 'HIGH',
+      location: { lat: 10.76, lng: 106.66 },
+    }),
+  ).toEqual([['my-tasks'], ['units']]);
 
   expect(
     getInvalidationKeys(SOCKET_EVENTS.DISPATCH_UPDATED, {
@@ -57,7 +72,7 @@ test('getInvalidationKeys maps socket events to the documented TanStack Query ke
       status: 'ON_SCENE',
       previousStatus: 'EN_ROUTE',
     }),
-  ).toEqual([['incidents', 'inc-99'], ['my-tasks'], ['units'], ['map']]);
+  ).toEqual([['incidents', 'inc-99'], ['my-tasks'], ['units'], ['map'], ['statistics']]);
 });
 
 test('incident.updated refetches active suggestions after E4 changes location or classification', async () => {
