@@ -141,6 +141,7 @@ Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng 
 | Phương thức | Đường dẫn                            | Vai trò                                          | Mô tả                                         |
 | ----------- | ------------------------------------ | ------------------------------------------------ | --------------------------------------------- |
 | `POST`      | `/api/v1/alerts`                     | REPORTER                                         | Gửi báo cáo của chính mình                    |
+| `POST`      | `/api/v1/alerts/manual`              | OPERATOR, COMMANDER                              | Nhập tay, có thể xác nhận ngay                |
 | `POST`      | `/api/v1/alerts/automated`           | API Key (`x-api-key`)                            | Nguồn tự động (cảm biến, camera) gửi cảnh báo |
 | `GET`       | `/api/v1/alerts`                     | OPERATOR, COMMANDER                              | Lấy hàng đợi cảnh báo (chờ xác nhận)          |
 | `GET`       | `/api/v1/alerts/my-reports`          | REPORTER                                         | Lấy danh sách báo cáo do tài khoản tự gửi     |
@@ -373,13 +374,24 @@ Với REPORTER, backend lấy người gửi từ phiên hiện tại và tạo 
 }
 ```
 
+#### `POST /api/v1/alerts/manual`
+
+JWT bắt buộc. Backend lấy `operatorId` từ phiên và lưu `source = OPERATOR` cho cả hai vai trò. Thiếu JWT trả `401`, sai vai trò trả `403 FORBIDDEN_ROLE`.
+
+- Request bắt buộc có `description`, `latitude`, `longitude`. `locationDescription` là tùy chọn. `confirmImmediately` là boolean và mặc định `false`.
+- Khi `confirmImmediately = false`, `incidentTypeId` và `priority` là đề xuất tùy chọn. Backend lưu Alert `NEW`.
+- Khi `confirmImmediately = true`, cần `incidentTypeId`, `priority` và `title`. Tạo Alert, xác nhận, tạo Incident và ghi nhật ký trong cùng transaction. Thiếu loại hoặc mức ưu tiên trả `422 MISSING_CLASSIFICATION`. Thiếu tiêu đề hoặc DTO sai trả `400 VALIDATION_FAILED`. Loại không khả dụng trả `404 NOT_FOUND`.
+- Thành công trả `201` với `data` gồm `alertId`, `status`, `incidentId` và `incidentCode`. Hai trường Incident là `null` khi lưu `NEW`. Khi xác nhận ngay thành công, trả `status = CONFIRMED`, ID và mã Incident.
+
+Xác nhận ngay dùng cổng nội bộ `createFromManualIntake(...)` cho Alert `NEW` do chính actor vừa nhập. Hai bước tạo và xác nhận Alert được ghi trong `metadata.transitions` của nhật ký `ALERT_CONFIRMED`. Sự kiện `alert.resolved` và `incident.created` được phát sau commit.
+
 #### `GET /api/v1/alerts/my-reports` và `GET /api/v1/alerts/:id`
 
 Danh sách của REPORTER hỗ trợ `page` và `limit` theo §2. Bộ lọc tùy chọn gồm `status`, `incidentTypeId`, `q` (tìm theo ID, mô tả hoặc vị trí), `from` (từ thời điểm này) và `before` (trước thời điểm này). Hai mốc thời gian dùng ISO 8601. Chi tiết trả 404 nếu cảnh báo không tồn tại trong phạm vi của tài khoản. Dữ liệu sử dụng các trường trong response tạo cảnh báo và bổ sung `locationDescription`, `incidentType` (gồm `id`, `code`, `name`, hoặc `null`), `priority`, `incidentId`, `dismissReason`, `handledAt` và `attachments`. Các ảnh dùng metadata theo §4.5. Response cho REPORTER chỉ chứa dữ liệu của cảnh báo và không chứa thông tin liên hệ nội bộ.
 
 #### `POST /api/v1/alerts/automated`
 
-- **Headers:** `x-api-key: your-secret-api-key`
+- **Headers:** `x-api-key: <ALERT_API_KEY>`. Thiếu hoặc sai key trả `401 UNAUTHORIZED`.
 - **Request Body:**
 
 ```json
@@ -392,6 +404,10 @@ Danh sách của REPORTER hỗ trợ `page` và `limit` theo §2. Bộ lọc tù
   "locationDescription": "Kho hóa chất tầng trệt"
 }
 ```
+
+`description`, `latitude` và `longitude` là bắt buộc. `incidentTypeCode`, `priority` và `locationDescription` là tùy chọn. Dữ liệu không hợp lệ trả `400 VALIDATION_FAILED`. Nếu gửi mã loại không tồn tại hoặc đã vô hiệu hóa, API trả `404 NOT_FOUND` như khi tra cứu loại không khả dụng.
+
+Thành công trả `201 Created` theo định dạng §2 với `data` gồm `id`, `source`, `status`, `receivedAt`. Cảnh báo có nguồn `AUTOMATED` và trạng thái `NEW`. Loại và mức ưu tiên chỉ là đề xuất. Backend phát sự kiện nội bộ `alert.created` sau khi lưu thành công.
 
 #### `POST /api/v1/alerts/:id/confirm`
 

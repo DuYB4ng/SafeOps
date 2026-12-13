@@ -63,7 +63,7 @@ Ký hiệu độ ưu tiên: **M** = Must (bắt buộc MVP) · **S** = Should (n
 | Mã          | Yêu cầu                                                                                                                          | Ưu tiên |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | FR-ALERT-01 | REPORTER gửi báo cáo gồm: loại (tùy chọn), mô tả, vị trí (chọn trên bản đồ hoặc nhập mô tả), ảnh đính kèm (tùy chọn)             | M       |
-| FR-ALERT-02 | OPERATOR nhập cảnh báo thủ công (ví dụ khi nhận điện thoại) với đầy đủ thông tin                                                 | M       |
+| FR-ALERT-02 | OPERATOR hoặc COMMANDER nhập cảnh báo thủ công khi nhận điện thoại                                                               | M       |
 | FR-ALERT-03 | Cung cấp API để nguồn tự động gửi cảnh báo, xác thực bằng khóa API                                                               | M       |
 | FR-ALERT-04 | Mỗi cảnh báo ghi nguồn (`REPORTER`, `OPERATOR`, `AUTOMATED`), thời điểm nhận, người gửi (nếu có)                                 | M       |
 | FR-ALERT-05 | Hàng đợi cảnh báo mới sắp xếp theo mức ưu tiên (nếu có) rồi theo thời gian nhận; hiển thị thời gian chờ                          | M       |
@@ -99,18 +99,18 @@ Ký hiệu độ ưu tiên: **M** = Must (bắt buộc MVP) · **S** = Should (n
 
 ### 2.5 Điều phối (DISP)
 
-| Mã         | Yêu cầu                                                                                                                                                           | Ưu tiên |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Mã         | Yêu cầu                                                                                                                                                                                                                                                            | Ưu tiên |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | FR-DISP-01 | Với sự cố đã xác nhận, hệ thống gợi ý danh sách lực lượng theo thứ tự ưu tiên chuyên môn trong [`overview.md`](overview.md) mục 5.3 (ví dụ: sự cố `FIRE` ưu tiên `FIRE_FIGHTING` trước các lực lượng hỗ trợ), đang `AVAILABLE`, sắp xếp theo khoảng cách đến sự cố | M       |
-| FR-DISP-02 | OPERATOR/COMMANDER điều phối **thủ công**: tự chọn một hoặc nhiều lực lượng đang `AVAILABLE` (từ danh sách gợi ý hoặc từ danh sách toàn bộ lực lượng sẵn sàng nếu đội chuyên môn bận) và giao lệnh kèm chỉ dẫn; hệ thống không tự động điều phối | M       |
-| FR-DISP-03 | Một sự cố có thể có nhiều lệnh điều phối; mỗi lệnh có trạng thái riêng ([`overview.md`](overview.md) mục 4.3)                                                     | M       |
-| FR-DISP-04 | RESPONDER xem danh sách việc được giao cho lực lượng của mình                                                                                                     | M       |
-| FR-DISP-05 | RESPONDER chấp nhận hoặc từ chối lệnh (từ chối bắt buộc có lý do), rồi cập nhật `EN_ROUTE` → `ON_SCENE` → `DONE`                                                  | M       |
-| FR-DISP-06 | Khi lực lượng từ chối, hệ thống báo OPERATOR và đưa sự cố về trạng thái chờ điều phối thêm                                                                        | M       |
-| FR-DISP-07 | OPERATOR thu hồi lệnh (`CANCELLED`) kèm lý do                                                                                                                     | M       |
-| FR-DISP-08 | Khi lệnh được giao, lực lượng chuyển `BUSY`; khi lệnh `DONE`/`DECLINED`/`CANCELLED` và không còn lệnh khác, trở về `AVAILABLE`                                    | M       |
-| FR-DISP-09 | RESPONDER ghi chú tiến độ và đính kèm ảnh hiện trường ở mỗi lệnh                                                                                                  | M       |
-| FR-DISP-10 | OPERATOR được phép gán lực lượng đang `BUSY` nếu xác nhận ghi đè và nêu lý do                                                                                     | C       |
+| FR-DISP-02 | OPERATOR/COMMANDER điều phối **thủ công**: tự chọn một hoặc nhiều lực lượng đang `AVAILABLE` (từ danh sách gợi ý hoặc từ danh sách toàn bộ lực lượng sẵn sàng nếu đội chuyên môn bận) và giao lệnh kèm chỉ dẫn; hệ thống không tự động điều phối                   | M       |
+| FR-DISP-03 | Một sự cố có thể có nhiều lệnh điều phối; mỗi lệnh có trạng thái riêng ([`overview.md`](overview.md) mục 4.3)                                                                                                                                                      | M       |
+| FR-DISP-04 | RESPONDER xem danh sách việc được giao cho lực lượng của mình                                                                                                                                                                                                      | M       |
+| FR-DISP-05 | RESPONDER chấp nhận hoặc từ chối lệnh (từ chối bắt buộc có lý do), rồi cập nhật `EN_ROUTE` → `ON_SCENE` → `DONE`                                                                                                                                                   | M       |
+| FR-DISP-06 | Khi lực lượng từ chối, hệ thống báo OPERATOR và đưa sự cố về trạng thái chờ điều phối thêm                                                                                                                                                                         | M       |
+| FR-DISP-07 | OPERATOR thu hồi lệnh (`CANCELLED`) kèm lý do                                                                                                                                                                                                                      | M       |
+| FR-DISP-08 | Khi lệnh được giao, lực lượng chuyển `BUSY`; khi lệnh `DONE`/`DECLINED`/`CANCELLED` và không còn lệnh khác, trở về `AVAILABLE`                                                                                                                                     | M       |
+| FR-DISP-09 | RESPONDER ghi chú tiến độ và đính kèm ảnh hiện trường ở mỗi lệnh                                                                                                                                                                                                   | M       |
+| FR-DISP-10 | OPERATOR được phép gán lực lượng đang `BUSY` nếu xác nhận ghi đè và nêu lý do                                                                                                                                                                                      | C       |
 
 ### 2.6 Bản đồ (MAP)
 
