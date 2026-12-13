@@ -20,7 +20,12 @@ export function getInvalidationKeys<E extends SocketEventName>(
     case SOCKET_EVENTS.ALERT_RESOLVED:
       return [queryKeys.alerts.all, queryKeys.reports.all, queryKeys.dashboard.all];
     case SOCKET_EVENTS.INCIDENT_CREATED:
-      return [queryKeys.incidents.all, queryKeys.map.all, queryKeys.dashboard.all];
+      return [
+        queryKeys.incidents.all,
+        queryKeys.map.all,
+        queryKeys.dashboard.all,
+        queryKeys.statistics.all,
+      ];
     case SOCKET_EVENTS.INCIDENT_UPDATED: {
       const data = payload as SocketEventPayloads[typeof SOCKET_EVENTS.INCIDENT_UPDATED];
       return [
@@ -31,10 +36,11 @@ export function getInvalidationKeys<E extends SocketEventName>(
         queryKeys.myTasks.all,
         queryKeys.reports.all,
         queryKeys.dashboard.all,
+        queryKeys.statistics.all,
       ];
     }
     case SOCKET_EVENTS.DISPATCH_ASSIGNED:
-      return [queryKeys.myTasks.all];
+      return [queryKeys.myTasks.all, queryKeys.units.all];
     case SOCKET_EVENTS.DISPATCH_UPDATED: {
       const data = payload as SocketEventPayloads[typeof SOCKET_EVENTS.DISPATCH_UPDATED];
       return [
@@ -42,12 +48,18 @@ export function getInvalidationKeys<E extends SocketEventName>(
         queryKeys.myTasks.all,
         queryKeys.units.all,
         queryKeys.map.all,
+        queryKeys.statistics.all,
       ];
     }
     case SOCKET_EVENTS.UNIT_UPDATED:
       return [queryKeys.units.all, queryKeys.map.all];
     case SOCKET_EVENTS.SLA_BREACHED:
-      return [queryKeys.alerts.all, queryKeys.incidents.all, queryKeys.dashboard.all];
+      return [
+        queryKeys.alerts.all,
+        queryKeys.incidents.all,
+        queryKeys.dashboard.all,
+        queryKeys.statistics.all,
+      ];
     case SOCKET_EVENTS.NOTIFICATION_CREATED:
       return [queryKeys.notifications.all];
     default:
