@@ -352,10 +352,13 @@ Mỗi request cần xác thực gắn với revision của phiên khi gửi. Cli
 
 _(Ghi chú: Đối với REPORTER thì `incidentTypeId` và `priority` là tùy chọn)_.
 
+Với REPORTER, backend lấy người gửi từ phiên hiện tại và tạo cảnh báo `NEW`. Loại và mức ưu tiên có thể để trống cho tới khi SOC phân loại. Mỗi tài khoản gửi tối đa 5 báo cáo trong 60 giây, vượt giới hạn trả `429 RATE_LIMIT_EXCEEDED`. Mỗi báo cáo nhận tối đa 5 ID tải lên khác nhau, thuộc đúng người gửi. ID đã gắn vào cảnh báo khác trả `409 ATTACHMENT_ALREADY_LINKED`.
+
 - **Response `201 Created`:**
 
 ```json
 {
+  "success": true,
   "statusCode": 201,
   "data": {
     "id": "7fae98f0-1c09-41e9-92c2-b5e09f7a77e3",
@@ -365,7 +368,9 @@ _(Ghi chú: Đối với REPORTER thì `incidentTypeId` và `priority` là tùy 
     "latitude": 10.7635,
     "longitude": 106.662,
     "receivedAt": "2026-11-24T08:15:00.000Z"
-  }
+  },
+  "timestamp": "2026-11-24T08:00:00.000Z",
+  "requestId": "c1f3d2a4-5e6f-47a8-9b0c-1d2e3f4a5b6c"
 }
 ```
 
@@ -379,6 +384,10 @@ JWT bắt buộc. Backend lấy `operatorId` từ phiên và lưu `source = OPER
 - Thành công trả `201` với `data` gồm `alertId`, `status`, `incidentId` và `incidentCode`. Hai trường Incident là `null` khi lưu `NEW`. Khi xác nhận ngay thành công, trả `status = CONFIRMED`, ID và mã Incident.
 
 Xác nhận ngay dùng cổng nội bộ `createFromManualIntake(...)` cho Alert `NEW` do chính actor vừa nhập. Hai bước tạo và xác nhận Alert được ghi trong `metadata.transitions` của nhật ký `ALERT_CONFIRMED`. Sự kiện `alert.resolved` và `incident.created` được phát sau commit.
+
+#### `GET /api/v1/alerts/my-reports` và `GET /api/v1/alerts/:id`
+
+Danh sách của REPORTER hỗ trợ `page` và `limit` theo §2. Bộ lọc tùy chọn gồm `status`, `incidentTypeId`, `q` (tìm theo ID, mô tả hoặc vị trí), `from` (từ thời điểm này) và `before` (trước thời điểm này). Hai mốc thời gian dùng ISO 8601. Chi tiết trả 404 nếu cảnh báo không tồn tại trong phạm vi của tài khoản. Dữ liệu sử dụng các trường trong response tạo cảnh báo và bổ sung `locationDescription`, `incidentType` (gồm `id`, `code`, `name`, hoặc `null`), `priority`, `incidentId`, `dismissReason`, `handledAt` và `attachments`. Các ảnh dùng metadata theo §4.5. Response cho REPORTER chỉ chứa dữ liệu của cảnh báo và không chứa thông tin liên hệ nội bộ.
 
 #### `POST /api/v1/alerts/automated`
 

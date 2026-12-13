@@ -1,5 +1,6 @@
 import {
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
   S3ServiceException,
@@ -14,7 +15,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Readable } from 'node:stream';
 import { v7 as uuidv7 } from 'uuid';
-import { isEvidenceMime, validateEvidence, type EvidenceFile } from './evidence-image';
+import {
+  isEvidenceMime,
+  MAX_EVIDENCE_BYTES,
+  validateEvidence,
+  type EvidenceFile,
+} from './evidence-image';
 
 @Injectable()
 export class UploadsService implements OnModuleDestroy {
@@ -93,6 +99,41 @@ export class UploadsService implements OnModuleDestroy {
       });
     } catch (error) {
       if (error instanceof S3ServiceException && error.$metadata.httpStatusCode === 404) {
+        throw new NotFoundException('Image not found.');
+      }
+      throw new ServiceUnavailableException('Image storage is temporarily unavailable.');
+    }
+  }
+
+  async describeOwned(ownerId: string, id: string) {
+    const client = this.getClient();
+    try {
+      const { ContentType, ContentLength, Metadata } = await client.send(
+        new HeadObjectCommand({ Bucket: this.bucket, Key: this.key(ownerId, id) }),
+        { abortSignal: AbortSignal.timeout(15_000) },
+      );
+      if (
+        !isEvidenceMime(ContentType) ||
+        ContentLength === undefined ||
+        ContentLength <= 0 ||
+        ContentLength > MAX_EVIDENCE_BYTES ||
+        !Metadata?.['original-name-base64']
+      )
+        throw new NotFoundException('Image not found.');
+      return {
+        id,
+        filePath: `/api/v1/uploads/${id}`,
+        originalName: Buffer.from(Metadata['original-name-base64'], 'base64')
+          .toString()
+          .slice(0, 255),
+        fileSize: ContentLength,
+        mimeType: ContentType,
+      };
+    } catch (error) {
+      if (
+        error instanceof NotFoundException ||
+        (error instanceof S3ServiceException && error.$metadata.httpStatusCode === 404)
+      ) {
         throw new NotFoundException('Image not found.');
       }
       throw new ServiceUnavailableException('Image storage is temporarily unavailable.');

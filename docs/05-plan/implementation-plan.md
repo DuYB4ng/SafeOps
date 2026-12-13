@@ -207,7 +207,7 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 - [ ] Xác nhận owner FE của Units/Notifications/SLA, owner S9.3 và cách chia tải BE2/BE4.
 - [x] Đối chiếu A2 với API Contract §3.2 và Realtime Events §2.1. `user.sessions-invalidated` là sự kiện nội bộ. `session.invalidated` và `session.expired` là sự kiện điều khiển phiên ngoài danh mục 9 sự kiện nghiệp vụ.
 - [x] Thống nhất quyền nhập Alert với SRS, API và RBAC: OPERATOR/COMMANDER được nhập tay và xác nhận ngay trong cùng request.
-- [ ] Đối chiếu báo cáo FE `/reports/*` và endpoint đọc đúng scope REPORTER; Master Plan chưa nêu rõ endpoint đọc report riêng.
+- [x] Đối chiếu route Reporter `/`, `/new`, `/[id]` với luồng `GET /alerts/my-reports` và `GET /alerts/:id` theo API Contract §4.2. S3.2 đã kiểm thử phạm vi tài khoản.
 - [ ] Xác nhận với team có cần vô hiệu hóa toàn bộ access JWT cũ sau đổi vai trò hay không. Hiện REST/Socket từ chối tài khoản khóa và đọc role/unit hiện tại từ DB; đổi role không thu hồi mọi access JWT còn hạn.
 - [ ] Xác nhận nơi chịu trách nhiệm tạo notification SLA để S8.1/S8.3 không ghi trùng; kiểm tra contract thông báo đóng sự cố/từ chối lệnh ở các Story P0.
 - [ ] Xác nhận cách thực thi optimistic concurrency, unique incident code và transaction context bằng code/test thực tế; không thay đổi AC trong tài liệu này.

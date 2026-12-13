@@ -48,7 +48,6 @@ const navigation: readonly SidebarItem[] = [
     label: 'Thông báo',
     href: '#notifications',
     icon: <Bell size={17} />,
-    badge: '3',
   },
   { id: 'map', label: 'Bản đồ khu vực', href: '/area-map', icon: <Map size={17} /> },
   { id: 'profile', label: 'Cá nhân & tài khoản', href: '/profile', icon: <UserRound size={17} /> },
@@ -94,7 +93,7 @@ export function ReporterShell({ children }: { children: ReactNode }) {
       title: 'Hướng dẫn gửi phản ánh',
       description: 'Gửi thông tin rõ ràng để bộ phận phụ trách hỗ trợ nhanh hơn.',
       content:
-        'Nhập tiêu đề, mô tả, chọn vị trí và đính kèm ảnh nếu có. Theo dõi báo cáo tại mục Báo cáo của tôi. Giao diện hiện dùng dữ liệu minh họa, chưa gửi đến SOC.',
+        'Nhập tiêu đề, mô tả, chọn vị trí và đính kèm ảnh nếu có. Theo dõi báo cáo tại mục Báo cáo của tôi.',
     },
     hotline: {
       title: 'Liên hệ Ban Quản lý',
@@ -110,9 +109,8 @@ export function ReporterShell({ children }: { children: ReactNode }) {
     },
     notifications: {
       title: 'Thông báo của tôi',
-      description: '3 thông báo mẫu gần đây',
-      content:
-        'Báo cáo RPT-20261109-001 cần bổ sung ảnh; tổ An ninh đã được điều phối; báo cáo tủ công tơ đã hoàn tất xử lý.',
+      description: 'Thông báo cá nhân',
+      content: 'Bạn có thể xem trạng thái mới nhất ở mục Báo cáo của tôi.',
     },
   };
   const sidebar = (drawer = false) => (
@@ -185,7 +183,7 @@ export function ReporterShell({ children }: { children: ReactNode }) {
             <CircleHelp size={15} />
             <span>Trợ giúp & hướng dẫn</span>
           </button>
-          <small>SafeOps v0.1.0 · Dữ liệu minh họa</small>
+          <small>SafeOps v0.1.0</small>
         </div>
       }
     />
@@ -279,7 +277,6 @@ export function ReporterShell({ children }: { children: ReactNode }) {
             <Shield size={12} />
             SafeOps · Cổng phản ánh cư dân
           </span>
-          <span>Dữ liệu minh họa · Chưa kết nối hệ thống</span>
           <button type="button" onClick={() => setTopic('help')}>
             Hướng dẫn sử dụng
           </button>
