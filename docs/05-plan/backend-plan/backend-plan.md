@@ -446,13 +446,14 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S3.1-BE (ảnh), S2.3-BE (FE chọn loại), S7.2-BE (realtime).
 
-**Blocker / owner / handoff:** S7.2 vẫn cần nối domain event với Socket.IO. Kiểm thử bằng R2 giả lập, cần nghiệm thu với bucket riêng tư thật. Chưa merge.
+**Blocker / owner / handoff:** Người dùng đã thử gửi báo cáo có và không có ảnh bằng Reporter 2 trên frontend và xác nhận danh sách của Reporter 1 không hiển thị các báo cáo đó. Còn xác minh mở lại ảnh từ bucket riêng tư và phân phối `alert.created` qua Socket.IO với S7.2. Chưa merge.
 
 - [x] Tạo Alert `source = REPORTER`, `status = NEW`, gắn tối đa 5 ảnh vào `alert_attachments`.
 - [x] Áp dụng rate limit chống spam cho Reporter (`429 RATE_LIMIT_EXCEEDED`, `FR-ALERT-08`).
 - [x] Emit domain event `alert.created` sau commit.
 - [x] Đọc danh sách/chi tiết báo cáo theo tài khoản qua `GET /alerts/my-reports` và `GET /alerts/:id`.
 - [x] Trả `409 ATTACHMENT_ALREADY_LINKED` khi dùng lại ảnh đã gắn; E2E xác minh không tạo thêm Alert hoặc phát thêm event.
+- [x] Smoke test frontend do người dùng thực hiện: gửi báo cáo có và không có ảnh, xác minh danh sách theo tài khoản Reporter.
 - [ ] Xác nhận phân phối Socket.IO với listener S7.2.
 
 **Verification / integration (bổ sung):**
