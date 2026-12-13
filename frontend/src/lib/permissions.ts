@@ -145,6 +145,8 @@ export function getNavItemsForRole(role: UserRole): AppNavItem[] {
 }
 
 const IMPLEMENTED_ROUTE_PREFIXES: readonly string[] = [
+  '/units',
+  '/incidents',
   '/dashboard',
   '/map',
   '/admin/users',
