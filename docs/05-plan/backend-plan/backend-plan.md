@@ -133,7 +133,7 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 | S3.2     | POST /alerts                                                                                        | FE1                      | PENDING        | —                                                                                                      |
 | S3.3     | POST /alerts/manual, /alerts/automated                                                              | FE1                      | PENDING        | —                                                                                                      |
 | S3.4     | GET /alerts; /alerts/:id/check-duplicate                                                            | FE1                      | PENDING        | —                                                                                                      |
-| S3.5     | POST /alerts/:id/confirm, /dismiss, /merge                                                          | FE1                      | PENDING        | —                                                                                                      |
+| S3.5     | POST /alerts/:id/confirm, /dismiss, /merge                                                          | FE1                      | PENDING        | Dismiss qua 3 HTTP E2E trên PostgreSQL 16 tạm. Chưa merge; Confirm/Merge chờ A3/A4.                    |
 | S4.1     | POST /incidents; /incidents/:id/confirm                                                             | FE1                      | PENDING        | —                                                                                                      |
 | S4.2     | GET /incidents, /incidents/:id                                                                      | FE2 (list), FE1 (detail) | PENDING        | —                                                                                                      |
 | S4.3     | PATCH /incidents/:id, /priority                                                                     | FE1                      | PENDING        | —                                                                                                      |
@@ -500,19 +500,19 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 ### S3.5 — Xử lý Alert: Confirm, Dismiss, Merge (`P0`)
 
-**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s3.5-alert-actions`
+**Branch thực tế / PR / Evidence:** `feature/be-s3.5-alert-actions` · Chưa mở PR. Lint, build, 31 test Jest và 3 HTTP E2E trên PostgreSQL 16 tạm PASS. E2E kiểm tra quyền, lỗi dữ liệu, xóa mềm, hai request đồng thời và event sau commit. Đã kiểm tra trên Node.js 22.22.2; còn xác nhận trên Node.js 24+ theo `engines`.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, S3.2-BE, S7.2-BE; S2.3-BE (FE danh mục).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Confirm/Merge chờ A3 (BE2) và A4 (BE3, BE1 review). Dismiss chỉ dành cho OPERATOR theo API Contract §4.2; UI chờ bàn giao API và tích hợp hàng đợi S3.4. Phân phối `alert.resolved` qua Socket.IO chờ S7.2 (BE4).
 
-- [ ] Tạo `alerts/alert-transitions.ts`.
+- [ ] Hoàn thiện `alerts/alert-transitions.ts`; hiện có TR-AL-02, còn TR-AL-01 và TR-AL-03.
 - [ ] `POST /api/v1/alerts/:id/confirm` (`TR-AL-01`): Transaction tạo `Incident` (`CONFIRMED`, mã `INC-YYYYMMDD-NNNN`), cập nhật Alert, ghi `incident_logs`, emit `alert.resolved` + `incident.created`.
-- [ ] `POST /api/v1/alerts/:id/dismiss` (`TR-AL-02`): Bắt buộc `reason` (`422 REASON_REQUIRED`), ghi `handledAt`, emit `alert.resolved`.
+- [x] `POST /api/v1/alerts/:id/dismiss` (`TR-AL-02`): Chỉ OPERATOR, bắt buộc `reason` (`422 REASON_REQUIRED`), ghi `handledAt` và phát event nội bộ `alert.resolved` sau commit.
 - [ ] `POST /api/v1/alerts/:id/merge` (`TR-AL-03`): Gắn vào Incident đang mở, ghi log trên Incident đích, emit `alert.resolved` + `incident.updated`.
 
 **Verification / integration (bổ sung):**

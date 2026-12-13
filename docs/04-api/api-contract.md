@@ -146,7 +146,7 @@ Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng 
 | `GET`       | `/api/v1/alerts/my-reports`          | REPORTER                                         | Lấy danh sách báo cáo do tài khoản tự gửi     |
 | `GET`       | `/api/v1/alerts/:id`                 | OPERATOR, COMMANDER, REPORTER (chỉ xem của mình) | Chi tiết cảnh báo                             |
 | `POST`      | `/api/v1/alerts/:id/confirm`         | OPERATOR, COMMANDER                              | Xác nhận cảnh báo -> Tạo sự cố (Incident)     |
-| `POST`      | `/api/v1/alerts/:id/dismiss`         | OPERATOR, COMMANDER                              | Loại bỏ cảnh báo (bắt buộc kèm lý do)         |
+| `POST`      | `/api/v1/alerts/:id/dismiss`         | OPERATOR                                         | Loại bỏ cảnh báo (bắt buộc kèm lý do)         |
 | `POST`      | `/api/v1/alerts/:id/merge`           | OPERATOR, COMMANDER                              | Gộp cảnh báo vào sự cố đang hoạt động         |
 | `GET`       | `/api/v1/alerts/:id/check-duplicate` | OPERATOR, COMMANDER                              | Kiểm tra các sự cố tương đồng lân cận         |
 
@@ -409,6 +409,8 @@ Xác nhận cảnh báo và chuyển thành sự cố:
 
 #### `POST /api/v1/alerts/:id/dismiss`
 
+JWT bắt buộc và chỉ `OPERATOR` được gọi. Chuyển Alert từ `NEW` sang `DISMISSED`, lưu lý do đã bỏ khoảng trắng đầu/cuối và thời điểm xử lý. Backend phát sự kiện nội bộ `alert.resolved` sau commit.
+
 - **Request Body:**
 
 ```json
@@ -416,6 +418,16 @@ Xác nhận cảnh báo và chuyển thành sự cố:
   "reason": "Báo nhầm, khói do công nhân hàn xì có giấy phép."
 }
 ```
+
+Thành công trả `200 OK` với `data` gồm `alertId`, `status: "DISMISSED"`, `dismissReason` và `handledAt` (ISO 8601).
+
+| Tình huống                                    | Phản hồi                                     |
+| --------------------------------------------- | -------------------------------------------- |
+| Thiếu phiên hoặc sai vai trò                  | `401 UNAUTHORIZED` hoặc `403 FORBIDDEN_ROLE` |
+| UUID hoặc DTO không hợp lệ                    | `400 VALIDATION_FAILED`                      |
+| Alert không tồn tại hoặc đã xóa mềm           | `404 NOT_FOUND`                              |
+| Alert đã rời trạng thái `NEW`                 | `409 INVALID_TRANSITION`                     |
+| Thiếu lý do, `null`, hoặc chỉ có khoảng trắng | `422 REASON_REQUIRED`                        |
 
 ---
 
