@@ -1,11 +1,11 @@
 'use client';
 
-import { Clock3, MapPin, ShieldCheck, UserRound, X } from 'lucide-react';
+import { Clock3, MapPin, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
 import type { MapIncident } from '@/types/map';
-import { mapUnits } from '../fixtures';
+
 import { mapStatusLabels } from '../presentation';
 
 export function MapIncidentSummary({
@@ -66,34 +66,15 @@ export function MapIncidentSummary({
             minute: '2-digit',
             hourCycle: 'h23',
           }).format(new Date(incident.receivedAt))}{' '}
-          · Dữ liệu mẫu
+          · Sự cố
         </p>
-        <p>
-          <UserRound size={13} />
-          Người báo cáo: tài khoản minh họa
-        </p>
-        {incident.suggestions.length > 0 && (
-          <div className="operator-map-suggestions">
-            <strong>
-              <ShieldCheck size={14} />
-              Gợi ý lực lượng gần nhất
-            </strong>
-            {incident.suggestions.map((item) => (
-              <span key={item.unitId}>
-                • {mapUnits.find((unit) => unit.id === item.unitId)?.name}{' '}
-                <small>({item.distanceLabel})</small>
-              </span>
-            ))}
-            <em>Khoảng cách/gợi ý mẫu, chưa gọi API.</em>
-          </div>
-        )}
       </div>
       <footer>
         <Button variant="outline" onClick={onDetails}>
           Xem chi tiết
         </Button>
         {incident.allowedActions.includes('DISPATCH') && (
-          <Button onClick={(event) => onDispatch(event.currentTarget)}>Xác minh & điều phối</Button>
+          <Button onClick={(event) => onDispatch(event.currentTarget)}>Gợi ý lực lượng</Button>
         )}
       </footer>
     </section>

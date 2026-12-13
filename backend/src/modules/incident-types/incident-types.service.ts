@@ -7,7 +7,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, Repository } from 'typeorm';
+import { EntityManager, QueryFailedError, Repository } from 'typeorm';
+import { MissingClassificationError } from '../../common/errors/business.errors';
 import { UserRole } from '../../common/enums';
 import {
   CreateIncidentTypeDto,
@@ -19,6 +20,15 @@ import { IncidentType } from './entities/incident-type.entity';
 @Injectable()
 export class IncidentTypesService {
   constructor(@InjectRepository(IncidentType) private readonly types: Repository<IncidentType>) {}
+
+  async requireActive(id: string, manager: EntityManager): Promise<IncidentType> {
+    const item = await manager.getRepository(IncidentType).findOne({
+      where: { id, isActive: true },
+      lock: { mode: 'pessimistic_read' },
+    });
+    if (!item) throw new MissingClassificationError();
+    return item;
+  }
 
   list(query: IncidentTypeQueryDto, role: UserRole) {
     return this.safe(() => {

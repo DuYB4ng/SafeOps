@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -16,7 +15,6 @@ import {
   Info,
   KeyRound,
   LockKeyhole,
-  LogOut,
   Mail,
   MapPin,
   Save,
@@ -33,7 +31,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { useAuth } from '@/hooks/useAuth';
 import type { AuthUser } from '@/types/auth';
 import { RouteGuard } from '@/components/common/RouteGuard';
 import { ErrorState } from '@/components/common/ErrorState';
@@ -92,8 +89,6 @@ function ProfileContent() {
 }
 
 function ProfileForm({ user }: { user: AuthUser }) {
-  const { logout, status } = useAuth();
-  const router = useRouter();
   const initial = {
     fullName: user.fullName,
     email: user.email,
@@ -108,9 +103,7 @@ function ProfileForm({ user }: { user: AuthUser }) {
   });
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
-  const [dialog, setDialog] = useState<'password' | 'logout' | null>(null);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [logoutError, setLogoutError] = useState('');
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const initials =
     values.fullName
       .trim()
@@ -319,7 +312,7 @@ function ProfileForm({ user }: { user: AuthUser }) {
               </div>
             </section>
 
-            <section className="profile-card">
+            <section className="profile-card" id="notifications">
               <div className="profile-card-heading">
                 <span className="profile-section-icon">
                   <Bell size={18} />
@@ -383,7 +376,7 @@ function ProfileForm({ user }: { user: AuthUser }) {
               </Link>
             </section>
 
-            <section className="profile-card">
+            <section className="profile-card" id="security">
               <div className="profile-card-heading">
                 <span className="profile-section-icon">
                   <LockKeyhole size={18} />
@@ -397,7 +390,10 @@ function ProfileForm({ user }: { user: AuthUser }) {
                 <span>Vai trò tài khoản</span>
                 <strong>{user?.role ?? 'REPORTER'}</strong>
               </div>
-              <p className="profile-footnote">Vai trò do quản trị viên quản lý.</p>
+              <p className="profile-footnote">
+                Vai trò do quản trị viên quản lý. Đổi mật khẩu và quản lý các thiết bị đăng nhập
+                chưa khả dụng.
+              </p>
               <div className="profile-account-row">
                 <span>Trạng thái tài khoản</span>
                 <strong>
@@ -411,31 +407,12 @@ function ProfileForm({ user }: { user: AuthUser }) {
               <button
                 type="button"
                 className="profile-security-action"
-                onClick={() => setDialog('password')}
+                onClick={() => setPasswordOpen(true)}
               >
                 <KeyRound size={17} />
                 <span>
                   <strong>Đổi mật khẩu</strong>
                   <small>Bảo vệ tài khoản của bạn</small>
-                </span>
-                <ChevronRight size={15} />
-              </button>
-              <button
-                type="button"
-                className="profile-security-action profile-logout"
-                onClick={() => {
-                  setLogoutError('');
-                  setDialog('logout');
-                }}
-              >
-                <LogOut size={17} />
-                <span>
-                  <strong>{status === 'authenticated' ? 'Đăng xuất' : 'Về trang đăng nhập'}</strong>
-                  <small>
-                    {status === 'authenticated'
-                      ? 'Kết thúc phiên trên thiết bị này'
-                      : 'Sử dụng tài khoản SafeOps của bạn'}
-                  </small>
                 </span>
                 <ChevronRight size={15} />
               </button>
@@ -483,63 +460,16 @@ function ProfileForm({ user }: { user: AuthUser }) {
         )}
       </form>
 
-      <Dialog
-        open={dialog !== null}
-        onOpenChange={(open) => {
-          if (!loggingOut && !open) setDialog(null);
-        }}
-      >
+      <Dialog open={passwordOpen} onOpenChange={setPasswordOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              {dialog === 'password' ? 'Đổi mật khẩu' : 'Tài khoản SafeOps'}
-            </DialogTitle>
-            <DialogDescription>
-              {dialog === 'password'
-                ? 'Chức năng đổi mật khẩu chưa được kết nối.'
-                : status === 'authenticated'
-                  ? 'Bạn muốn đăng xuất khỏi thiết bị này?'
-                  : 'Bạn đang xem hồ sơ minh họa. Đăng nhập để sử dụng tài khoản của bạn.'}
-            </DialogDescription>
+            <DialogTitle>Đổi mật khẩu</DialogTitle>
+            <DialogDescription>Chức năng đổi mật khẩu chưa được kết nối.</DialogDescription>
           </DialogHeader>
-          {dialog === 'password' ? (
-            <>
-              <p className="text-sm text-muted-foreground">
-                Liên hệ quản trị viên nếu bạn cần hỗ trợ thay đổi mật khẩu.
-              </p>
-              <Button onClick={() => setDialog(null)}>Đã hiểu</Button>
-            </>
-          ) : (
-            <>
-              <Button
-                disabled={loggingOut}
-                onClick={async () => {
-                  setLoggingOut(true);
-                  try {
-                    if (status === 'authenticated') await logout();
-                    router.replace('/login');
-                  } catch {
-                    setLogoutError(
-                      'Phiên trên thiết bị đã được xóa. Chưa xác nhận được đăng xuất trên máy chủ.',
-                    );
-                  } finally {
-                    setLoggingOut(false);
-                  }
-                }}
-              >
-                {loggingOut
-                  ? 'Đang đăng xuất...'
-                  : status === 'authenticated'
-                    ? 'Xác nhận đăng xuất'
-                    : 'Đến trang đăng nhập'}
-              </Button>
-              {logoutError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {logoutError}
-                </p>
-              )}
-            </>
-          )}
+          <p className="text-sm text-muted-foreground">
+            Liên hệ quản trị viên nếu bạn cần hỗ trợ thay đổi mật khẩu.
+          </p>
+          <Button onClick={() => setPasswordOpen(false)}>Đã hiểu</Button>
         </DialogContent>
       </Dialog>
     </div>

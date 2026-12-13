@@ -3,7 +3,7 @@
 import type { ConnectionStatus } from '@/types/ui';
 import { cn } from '@/lib/utils';
 import { ConnectionBadge } from './ConnectionBadge';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Bell, ChevronDown, Menu, UserRound } from 'lucide-react';
 
 type HeaderProps = {
@@ -13,6 +13,7 @@ type HeaderProps = {
   userName?: string;
   onNotificationsClick?: () => void;
   onUserClick?: () => void;
+  userMenu?: ReactNode;
   className?: string;
   variant?: 'default' | 'dashboard';
   brand?: ReactNode;
@@ -20,6 +21,8 @@ type HeaderProps = {
   actions?: ReactNode;
   userSubtitle?: string;
   onMenuClick?: () => void;
+  menuButtonRef?: Ref<HTMLButtonElement>;
+  menuExpanded?: boolean;
 };
 
 export function Header({
@@ -29,6 +32,7 @@ export function Header({
   userName = 'Trực ban A',
   onNotificationsClick,
   onUserClick,
+  userMenu,
   className,
   variant = 'default',
   brand,
@@ -36,6 +40,8 @@ export function Header({
   actions,
   userSubtitle,
   onMenuClick,
+  menuButtonRef,
+  menuExpanded,
 }: HeaderProps) {
   return (
     <header
@@ -49,6 +55,8 @@ export function Header({
             type="button"
             className="dashboard-menu-button"
             aria-label="Mở điều hướng"
+            aria-expanded={menuExpanded}
+            ref={menuButtonRef}
             onClick={onMenuClick}
           >
             <Menu size={20} />
@@ -79,24 +87,26 @@ export function Header({
         <span className="header-divider" aria-hidden="true">
           |
         </span>
-        <button type="button" className="header-action" onClick={onUserClick}>
-          {variant === 'dashboard' ? (
-            <>
-              <span className="dashboard-avatar">
-                <UserRound size={18} />
-              </span>
-              <span className="dashboard-user-name">
-                {userName}
-                {userSubtitle && <small>{userSubtitle}</small>}
-              </span>
-              <ChevronDown size={13} />
-            </>
-          ) : (
-            <>
-              <span aria-hidden="true">👤</span> {userName}
-            </>
-          )}
-        </button>
+        {userMenu ?? (
+          <button type="button" className="header-action" onClick={onUserClick}>
+            {variant === 'dashboard' ? (
+              <>
+                <span className="dashboard-avatar">
+                  <UserRound size={18} />
+                </span>
+                <span className="dashboard-user-name">
+                  {userName}
+                  {userSubtitle && <small>{userSubtitle}</small>}
+                </span>
+                <ChevronDown size={13} />
+              </>
+            ) : (
+              <>
+                <span aria-hidden="true">👤</span> {userName}
+              </>
+            )}
+          </button>
+        )}
       </div>
     </header>
   );

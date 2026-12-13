@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mockSession } from './helpers/auth';
 
-for (const path of ['/dashboard', '/map', '/', '/new', '/profile', '/my-tasks']) {
+for (const path of ['/dashboard', '/map', '/', '/new', '/profile', '/area-map', '/my-tasks']) {
   test(`anonymous ${path} redirects to login before protected content renders`, async ({
     page,
   }) => {
