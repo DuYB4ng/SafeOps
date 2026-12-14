@@ -17,13 +17,18 @@ for (const path of ['/dashboard', '/map', '/', '/new', '/profile', '/area-map', 
 for (const path of ['/dashboard', '/map', '/my-tasks']) {
   test(`REPORTER cannot open ${path}`, async ({ page }) => {
     await mockSession(page, 'REPORTER');
+    await page.route('**/alerts/my-reports?*', (route) =>
+      route.fulfill({
+        json: { data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } },
+      }),
+    );
     await page.goto(path);
     await expect(
       page.getByRole('heading', { name: 'Bạn không có quyền truy cập trang này' }),
     ).toBeVisible();
     await page.getByRole('link', { name: 'Về khu vực của bạn' }).click();
     await expect(page).toHaveURL('/');
-    await expect(page.locator('.reporter-report-card')).toHaveCount(3);
+    await expect(page.getByText('Không tìm thấy báo cáo.')).toBeVisible();
   });
 }
 
@@ -41,11 +46,13 @@ test('RESPONDER has a real landing route, mobile layout and logout', async ({ pa
     signedIn = false;
     return route.fulfill({ status: 204 });
   });
+  await page.route('**/dispatches/my-tasks', (route) => route.fulfill({ status: 404, json: {} }));
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto('/my-tasks');
   await expect(page.getByRole('heading', { name: 'Nhiệm vụ của tôi' })).toBeVisible();
   await expect(page.getByText('Chức năng nhiệm vụ chưa sẵn sàng', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Mở điều hướng' }).click();
   await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
   await expect(page).toHaveURL('/login?next=%2Fmy-tasks');
   await page.reload();

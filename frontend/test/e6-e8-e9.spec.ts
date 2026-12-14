@@ -1,0 +1,216 @@
+import { expect, test } from '@playwright/test';
+import { mockSession } from './helpers/auth';
+
+test('responder follows backend actions and submits evidence with the completion', async ({
+  page,
+}) => {
+  await mockSession(page, 'RESPONDER');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const task = {
+    id: 'task-1',
+    incidentId: 'incident-1',
+    unitId: 'ui-unit',
+    assignedAt: '2026-12-13T08:00:00.000Z',
+    instruction: 'Đi vào cổng số 2',
+    incident: { code: 'INC-1', title: 'Khói ở kho hàng', priority: 'HIGH' },
+  };
+  const workflow = [
+    ['ASSIGNED', ['ACCEPT', 'DECLINE']],
+    ['ACCEPTED', ['EN_ROUTE']],
+    ['EN_ROUTE', ['ON_SCENE']],
+    ['ON_SCENE', ['DONE']],
+    ['DONE', []],
+  ] as const;
+  let step = 0;
+  let savedResultNote: string | null = null;
+  const writes: string[] = [];
+  const readTask = () => ({
+    ...task,
+    status: workflow[step][0],
+    resultNote: savedResultNote,
+    allowedActions: workflow[step][1],
+  });
+  await page.route('**/api/v1/units/ui-unit', (route) =>
+    route.fulfill({
+      json: { data: { id: 'ui-unit', name: 'Đội 1', status: 'AVAILABLE', allowedActions: [] } },
+    }),
+  );
+  await page.route('**/api/v1/dispatches/my-tasks', (route) =>
+    route.fulfill({ json: { data: [readTask()] } }),
+  );
+  await page.route('**/api/v1/dispatches/task-1', (route) =>
+    route.fulfill({ json: { data: readTask() } }),
+  );
+  await page.route('**/api/v1/dispatches/task-1/*', (route) => {
+    const action = new URL(route.request().url()).pathname.split('/').at(-1)!;
+    writes.push(action);
+    if (action === 'done') {
+      const payload = route.request().postDataJSON() as {
+        resultNote: string;
+        attachmentIds: string[];
+      };
+      expect(payload).toEqual({
+        resultNote: 'Đã xử lý xong',
+        attachmentIds: ['upload-1'],
+      });
+      savedResultNote = payload.resultNote;
+    }
+    step += 1;
+    return route.fulfill({ json: { data: readTask() } });
+  });
+  await page.route('**/api/v1/uploads', (route) => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().headers()['content-type']).toContain('multipart/form-data');
+    writes.push('upload');
+    return route.fulfill({ status: 201, json: { data: { id: 'upload-1' } } });
+  });
+  await page.route('**/api/v1/incidents/incident-1', (route) => {
+    // Mô phỏng đúng Backend E4: khi lệnh đã kết thúc (DONE), RESPONDER hết quyền đọc /incidents/:id -> 403.
+    if (workflow[step][0] === 'DONE') {
+      return route.fulfill({
+        status: 403,
+        json: {
+          success: false,
+          statusCode: 403,
+          error: 'FORBIDDEN_SCOPE',
+          message: 'Không có quyền truy cập sự cố khi không còn lệnh hoạt động.',
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        data: {
+          ...task.incident,
+          description: 'Phát hiện khói',
+          locationDescription: 'Kho A',
+          latitude: 10.76,
+          longitude: 106.66,
+          reporter: { phone: '0900000001' },
+        },
+      },
+    });
+  });
+
+  await page.goto('/my-tasks');
+  await page.getByLabel('Trạng thái lệnh điều phối').selectOption('DONE');
+  await expect(page.getByText('Không có nhiệm vụ ở trạng thái này.')).toBeVisible();
+  await page.getByLabel('Trạng thái lệnh điều phối').selectOption('ASSIGNED');
+  await page.getByRole('link', { name: /Khói ở kho hàng/ }).click();
+  await expect(page.getByText(task.instruction)).toBeVisible();
+  await expect(page.getByText('0900000001')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'ĐÃ ĐẾN HIỆN TRƯỜNG' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'TỪ CHỐI', exact: true }).click();
+  await expect(page.getByRole('dialog').getByLabel('Lý do thực hiện (bắt buộc)')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Hủy', exact: true }).click();
+  await page.getByRole('button', { name: 'CHẤP NHẬN', exact: true }).click();
+  await page.getByRole('button', { name: 'ĐANG DI CHUYỂN', exact: true }).click();
+  await page.getByRole('button', { name: 'ĐÃ ĐẾN HIỆN TRƯỜNG', exact: true }).click();
+  const onSceneBadge = page.locator('[data-slot="badge"]', { hasText: 'Đã đến hiện trường' });
+  await expect(onSceneBadge).toBeVisible();
+  expect(
+    await onSceneBadge.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+  ).toBe(true);
+  await page.getByLabel('Kết quả xử lý').fill('Đã xử lý xong');
+  await page.getByLabel('Chọn ảnh minh chứng').setInputFiles({
+    name: 'evidence.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j3ioAAAAASUVORK5CYII=',
+      'base64',
+    ),
+  });
+  await page.getByRole('button', { name: 'HOÀN THÀNH', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Cập nhật nhiệm vụ' })).toHaveCount(0);
+  await expect(page.getByText('Đã xử lý xong', { exact: true })).toBeVisible();
+  await expect(page.getByText('Không tải được chi tiết nhiệm vụ')).toHaveCount(0);
+  expect(writes).toEqual(['accept', 'en-route', 'on-scene', 'upload', 'done']);
+});
+
+test('notification inbox updates the bell and refuses navigation outside SafeOps', async ({
+  page,
+}) => {
+  await mockSession(page, 'ADMIN');
+  const items = [
+    { id: 'n1', title: 'Kiểm tra đường dẫn', link: '//external.test', isRead: false },
+    { id: 'n2', title: 'Tổng quan ca trực', link: '/dashboard', isRead: false },
+  ];
+  await page.route('**/api/v1/notifications/unread-count', (route) =>
+    route.fulfill({
+      json: { data: { count: items.filter((item) => !item.isRead).length } },
+    }),
+  );
+  await page.route('**/api/v1/notifications?*', (route) => {
+    const unreadOnly = new URL(route.request().url()).searchParams.get('isRead') === 'false';
+    const data = items
+      .filter((item) => !unreadOnly || !item.isRead)
+      .map((item) => ({ ...item, createdAt: '2026-12-13T08:00:00Z', body: null }));
+    return route.fulfill({
+      json: { data, meta: { page: 1, limit: 20, total: data.length, totalPages: 1 } },
+    });
+  });
+  await page.route('**/api/v1/notifications/*/read', (route) => {
+    expect(route.request().method()).toBe('PATCH');
+    items[0].isRead = true;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/api/v1/notifications/mark-all-read', (route) => {
+    expect(route.request().method()).toBe('POST');
+    items.forEach((item) => {
+      item.isRead = true;
+    });
+    return route.fulfill({ status: 204 });
+  });
+
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Thông báo (2)', exact: true }).click();
+  await expect(page).toHaveURL('/notifications');
+  await page.getByRole('button', { name: 'Chưa đọc', exact: true }).click();
+  await page.getByRole('button', { name: /Kiểm tra đường dẫn/ }).click();
+  await expect(page.getByRole('button', { name: 'Thông báo (1)', exact: true })).toBeVisible();
+  await expect(page).toHaveURL('/notifications');
+  await expect(page.getByRole('button', { name: /Kiểm tra đường dẫn/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' }).click();
+  await expect(page.getByText('Không có thông báo chưa đọc trên trang này.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Thông báo (0)', exact: true })).toBeVisible();
+});
+
+for (const role of ['COMMANDER', 'OPERATOR'] as const) {
+  test(`${role} can filter statistics and only authorized roles request response times`, async ({
+    page,
+  }) => {
+    await mockSession(page, role);
+    const requested: string[] = [];
+    await page.route('**/api/v1/statistics/*', (route) => {
+      const url = new URL(route.request().url());
+      const endpoint = url.pathname.split('/').at(-1);
+      const period = url.searchParams.get('period');
+      requested.push(`${endpoint}:${period}`);
+      const data =
+        endpoint === 'response-times'
+          ? {
+              averageConfirmMinutes: 1,
+              averageDispatchMinutes: 2,
+              averageOnSceneMinutes: 3,
+              averageResolutionMinutes: 4,
+              slaComplianceRatePercent: 90,
+            }
+          : endpoint === 'incidents-by-type'
+            ? [{ typeName: period === 'month' ? 'Sự cố trong tháng' : 'An ninh', count: 2 }]
+            : [];
+      return route.fulfill({ json: { data } });
+    });
+    await page.goto('/statistics');
+    await expect(page.getByText('An ninh', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Tháng', exact: true }).click();
+    await expect(page.getByText('Sự cố trong tháng', { exact: true })).toBeVisible();
+    const responseHeading = page.getByRole('heading', { name: 'Thời gian phản hồi trung bình' });
+    if (role === 'COMMANDER') {
+      await expect(responseHeading).toBeVisible();
+      await expect(page.getByText('4 phút', { exact: true })).toBeVisible();
+      expect(requested).toContain('response-times:month');
+    } else {
+      await expect(responseHeading).toHaveCount(0);
+      expect(requested.filter((request) => request.startsWith('response-times:'))).toEqual([]);
+    }
+  });
+}

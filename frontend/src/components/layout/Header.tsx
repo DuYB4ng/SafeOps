@@ -9,7 +9,7 @@ import { Bell, ChevronDown, Menu, UserRound } from 'lucide-react';
 type HeaderProps = {
   title?: string;
   connectionStatus: ConnectionStatus;
-  notificationCount?: number;
+  notificationCount?: number | null;
   userName?: string;
   onNotificationsClick?: () => void;
   onUserClick?: () => void;
@@ -75,12 +75,19 @@ export function Header({
           {variant === 'dashboard' ? (
             <>
               <Bell size={17} aria-hidden="true" />
-              <span className="dashboard-notification-count">{notificationCount}</span>
-              <span className="sr-only">Thông báo ({notificationCount})</span>
+              {notificationCount !== null && (
+                <span aria-hidden="true" className="dashboard-notification-count">
+                  {notificationCount}
+                </span>
+              )}
+              <span className="sr-only">
+                Thông báo{notificationCount === null ? '' : ` (${notificationCount})`}
+              </span>
             </>
           ) : (
             <>
-              <span aria-hidden="true">🔔</span> Thông báo ({notificationCount})
+              <span aria-hidden="true">🔔</span> Thông báo
+              {notificationCount === null ? '' : ` (${notificationCount})`}
             </>
           )}
         </button>

@@ -167,7 +167,7 @@ Hệ thống định nghĩa 5 vai trò (Role) độc quyền (FR-AUTH-03):
 ### 4.2 Phân hệ Tiếp nhận & Xử lý Cảnh báo (ALERT)
 
 - **FR-ALERT-01:** Form gửi báo cáo cho `REPORTER` trên nền web/di động: nhập mô tả, chọn vị trí trực quan trên bản đồ Leaflet hoặc định vị GPS trình duyệt, đính kèm tối đa 5 ảnh.
-- **FR-ALERT-02:** Giao diện tiếp nhận nhanh cho `OPERATOR` nhập thông tin cảnh báo khi tiếp nhận điện thoại nóng.
+- **FR-ALERT-02:** Giao diện tiếp nhận nhanh cho `OPERATOR` và `COMMANDER` nhập cảnh báo khi tiếp nhận điện thoại nóng. Cả hai có thể lưu cảnh báo mới hoặc xác nhận ngay cảnh báo vừa nhập trong cùng yêu cầu.
 - **FR-ALERT-03:** Cung cấp REST Webhook `POST /api/v1/alerts/automated` bảo vệ bằng `x-api-key` để tích hợp thiết bị IoT mô phỏng.
 - **FR-ALERT-04:** Lưu trữ đầy đủ nguồn gốc cảnh báo (`REPORTER`, `OPERATOR`, `AUTOMATED`), thời điểm nhận và dấu vết người báo.
 - **FR-ALERT-05:** Hàng đợi cảnh báo thời gian thực sắp xếp theo mức độ nghiêm trọng và thời gian chờ xử lý, gắn nhãn đếm lùi SLA.
