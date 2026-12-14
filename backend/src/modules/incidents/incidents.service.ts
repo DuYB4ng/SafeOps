@@ -33,6 +33,7 @@ import {
   UpdateIncidentDto,
 } from './dto/incident.dto';
 import { Incident } from './entities/incident.entity';
+import { IncidentAttachment } from './entities/incident-attachment.entity';
 import { IncidentAccessService } from './incident-access.service';
 import { IncidentCodeService } from './incident-code.service';
 import { eventIdentity, IncidentEffectsService } from './incident-effects.service';
@@ -90,14 +91,34 @@ export class IncidentsService {
     manager: EntityManager,
     input: CreateIncidentDto,
     actor: AuthenticatedUser,
-    source: { alertId: string; reporterId: string | null },
+    source: {
+      alertId: string;
+      reporterId: string | null;
+      attachments?: readonly Pick<
+        IncidentAttachment,
+        'uploadedById' | 'filePath' | 'originalName' | 'fileSize' | 'mimeType'
+      >[];
+    },
   ) {
     if (actor.role !== UserRole.OPERATOR)
       throw new ForbiddenException({
         code: 'FORBIDDEN_ROLE',
         message: 'Only OPERATOR confirms alerts',
       });
-    return this.createRecord(manager, input, actor, source);
+    const result = await this.createRecord(manager, input, actor, source);
+    if (source.attachments?.length) {
+      const attachments = manager.getRepository(IncidentAttachment);
+      await attachments.save(
+        source.attachments.map((attachment) =>
+          attachments.create({
+            ...attachment,
+            incidentId: result.item.id,
+            sourceAlertId: source.alertId,
+          }),
+        ),
+      );
+    }
+    return result;
   }
 
   // E3 manual intake calls this only for the NEW alert it created in the caller transaction.

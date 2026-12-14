@@ -88,3 +88,36 @@ test('commander sees an error and can retry against the server', async ({ page }
   await page.getByRole('button', { name: 'Thử lại' }).click();
   await expect(page.getByText(first.description)).toBeVisible();
 });
+
+test('shows only the actions returned by the API and refreshes the queue after dismissal', async ({
+  page,
+}) => {
+  await mockSession(page, 'OPERATOR');
+  let dismissed = false;
+  await page.route('**/alerts?*', (route) =>
+    route.fulfill({
+      json: {
+        data: dismissed ? [] : [{ ...first, allowedActions: ['DISMISS'] }],
+        meta: { page: 1, limit: 20, total: dismissed ? 0 : 1, totalPages: dismissed ? 0 : 1 },
+      },
+    }),
+  );
+  await page.route('**/alerts/alert-first/dismiss', async (route) => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postDataJSON()).toEqual({ reason: 'Cảnh báo nhầm' });
+    dismissed = true;
+    await route.fulfill({ json: { data: { status: 'DISMISSED' } } });
+  });
+  await page.goto('/alerts');
+  const row = page.getByRole('row', { name: /Khói tại kho B/ });
+  await expect(row.getByRole('button', { name: 'Xác nhận' })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Gộp' })).toHaveCount(0);
+  await row.getByRole('button', { name: 'Loại bỏ' }).click();
+  const dialog = page.getByRole('dialog');
+  const submit = dialog.getByRole('button', { name: 'Loại bỏ' });
+  await expect(submit).toBeDisabled();
+  await dialog.getByLabel('Lý do thực hiện (bắt buộc)').fill('  Cảnh báo nhầm  ');
+  await submit.click();
+  await expect(page.getByText('Đã loại bỏ cảnh báo.')).toBeVisible();
+  await expect(row).toHaveCount(0);
+});

@@ -223,11 +223,12 @@ describe('E4 Incident HTTP, audit, concurrency and Socket.IO on PostgreSQL 16', 
     foreignReporter = await account(R.REPORTER);
     foreignResponder = await account(R.RESPONDER, (await newUnit()).id);
     const types = db.getRepository(IncidentType);
+    const typeCodeSuffix = marker.replaceAll('-', '').toUpperCase();
     type = await types.save(
-      types.create({ code: `E4_${marker}`, name: 'E4 active type', isActive: true }),
+      types.create({ code: `E4_${typeCodeSuffix}`, name: 'E4 active type', isActive: true }),
     );
     inactive = await types.save(
-      types.create({ code: `E4_OFF_${marker}`, name: 'E4 inactive type', isActive: false }),
+      types.create({ code: `E4_OFF_${typeCodeSuffix}`, name: 'E4 inactive type', isActive: false }),
     );
     // eslint-disable-next-line @typescript-eslint/no-misused-promises -- EventEmitter2.emitAsync awaits this test listener.
     emitter.on(DomainEvents.INCIDENT_CREATED, async (event: IncidentCreatedEvent) => {

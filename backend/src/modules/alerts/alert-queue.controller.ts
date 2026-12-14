@@ -15,8 +15,8 @@ export class AlertQueueController {
   constructor(private readonly queue: AlertQueueService) {}
 
   @Get()
-  list(@Query() query: AlertQueueQueryDto) {
-    return this.queue.list(query);
+  list(@Query() query: AlertQueueQueryDto, @CurrentUser() actor: AuthenticatedUser) {
+    return this.queue.list(query, actor);
   }
 
   @Get(':id/check-duplicate')

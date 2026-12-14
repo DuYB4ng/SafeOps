@@ -104,6 +104,7 @@ describe('Alert queue on PostgreSQL', () => {
       meta: { total, page: 1, limit: 2, totalPages: Math.ceil(total / 2) },
     });
     const { data } = first.body as { data: Record<string, unknown>[] };
+    expect(data[0].allowedActions).toEqual(['CONFIRM', 'DISMISS', 'MERGE']);
     expect(data[0]).not.toHaveProperty('reporter');
     expect(data[0]).not.toHaveProperty('reporterId');
     const second = await request(server)
@@ -112,15 +113,15 @@ describe('Alert queue on PostgreSQL', () => {
       .set('Authorization', commander)
       .expect(200);
     expect(second.body).toMatchObject({
-      data: allRows.slice(2, 4),
+      data: allRows.slice(2, 4).map((row) => ({ ...row, allowedActions: [] })),
     });
     const handled = await request(server)
       .get(url)
       .query({ status: 'DISMISSED' })
-      .set('Authorization', commander)
+      .set('Authorization', operator)
       .expect(200);
-    const dismissed = (handled.body as { data: { id: string }[] }).data;
-    expect(dismissed.some(({ id }) => id === rows[4].id)).toBe(true);
+    const dismissed = (handled.body as { data: { id: string; allowedActions: string[] }[] }).data;
+    expect(dismissed.find(({ id }) => id === rows[4].id)?.allowedActions).toEqual([]);
     await request(server)
       .get(url)
       .query({ status: 'OPEN' })

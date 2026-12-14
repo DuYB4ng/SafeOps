@@ -1,10 +1,17 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  AlertActionDialog,
+  alertActionLabels,
+  type AlertAction,
+  type AlertResolution,
+} from './AlertActionDialog';
 import { AlertDuplicatesDialog } from './AlertDuplicatesDialog';
 import {
   Table,
@@ -27,6 +34,7 @@ type QueueAlert = {
   locationDescription: string | null;
   receivedAt: string;
   handledAt: string | null;
+  allowedActions?: AlertAction[];
 };
 
 const statusLabels: Record<AlertStatus, string> = {
@@ -59,6 +67,11 @@ export function AlertQueueScreen() {
   const [status, setStatus] = useState<AlertStatus>('NEW');
   const [page, setPage] = useState(1);
   const [duplicateAlert, setDuplicateAlert] = useState<QueueAlert | null>(null);
+  const [selectedAction, setSelectedAction] = useState<{
+    alert: QueueAlert;
+    action: AlertAction;
+  } | null>(null);
+  const [resolution, setResolution] = useState<AlertResolution | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const queue = useQuery({
     queryKey: queryKeys.alerts.list({ status, page }),
@@ -102,6 +115,23 @@ export function AlertQueueScreen() {
             </select>
           </label>
         </div>
+        {resolution && (
+          <p role="status" className="rounded-md border px-3 py-2 text-sm">
+            {resolution.incidentId
+              ? resolution.status === 'CONFIRMED'
+                ? 'Đã xác nhận cảnh báo.'
+                : 'Đã gộp cảnh báo.'
+              : 'Đã loại bỏ cảnh báo.'}
+            {resolution.incidentId && (
+              <>
+                {' '}
+                <Link className="underline" href={`/incidents/${resolution.incidentId}`}>
+                  {resolution.incidentCode}
+                </Link>
+              </>
+            )}
+          </p>
+        )}
         {queue.isPending ? (
           <p role="status" className="text-muted-foreground">
             Đang tải cảnh báo…
@@ -156,14 +186,29 @@ export function AlertQueueScreen() {
                         </TableCell>
                         <TableCell>{formatWaitingTime(alert, now)}</TableCell>
                         {status === 'NEW' && (
-                          <TableCell>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setDuplicateAlert(alert)}
-                            >
-                              Kiểm tra trùng
-                            </Button>
+                          <TableCell className="w-64">
+                            <div className="flex flex-wrap justify-end gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setDuplicateAlert(alert)}
+                              >
+                                Kiểm tra trùng
+                              </Button>
+                              {(alert.allowedActions ?? []).map((action) => (
+                                <Button
+                                  key={action}
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setResolution(null);
+                                    setSelectedAction({ alert, action });
+                                  }}
+                                >
+                                  {alertActionLabels[action]}
+                                </Button>
+                              ))}
+                            </div>
                           </TableCell>
                         )}
                       </TableRow>
@@ -192,6 +237,17 @@ export function AlertQueueScreen() {
       </div>
       {duplicateAlert && (
         <AlertDuplicatesDialog alert={duplicateAlert} close={() => setDuplicateAlert(null)} />
+      )}
+      {selectedAction && (
+        <AlertActionDialog
+          {...selectedAction}
+          close={() => setSelectedAction(null)}
+          onResolved={(result) => {
+            setResolution(result);
+            setSelectedAction(null);
+            if (alerts.length === 1 && page > 1) setPage(page - 1);
+          }}
+        />
       )}
     </AppShell>
   );

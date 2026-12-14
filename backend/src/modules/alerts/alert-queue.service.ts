@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, LessThanOrEqual, MoreThanOrEqual, Not, Or, Repository } from 'typeorm';
-import { AlertStatus } from '../../common/enums';
+import { AlertStatus, type UserRole } from '../../common/enums';
+import type { TransitionRule } from '../../common/state-machine/transition-rule';
 import { boundingBox, haversineDistanceMeters } from '../../common/utils/geo.util';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user';
 import { IncidentsReadService } from '../incidents/incidents-read.service';
@@ -10,6 +11,7 @@ import {
   MAX_DUPLICATE_DISTANCE_METERS,
   MAX_DUPLICATE_TIME_DIFFERENCE_MS,
 } from './alert-duplicates';
+import { ALERT_TRANSITIONS } from './alert-transitions';
 import type { AlertQueueQueryDto } from './dto/alert-queue-query.dto';
 import { Alert } from './entities/alert.entity';
 
@@ -73,7 +75,10 @@ export class AlertQueueService {
     return { alerts: alerts.sort(compare), incidents: incidents.sort(compare) };
   }
 
-  async list({ status, page, limit }: AlertQueueQueryDto) {
+  async list({ status, page, limit }: AlertQueueQueryDto, actor: AuthenticatedUser) {
+    const allowedActions = Object.entries<TransitionRule<AlertStatus, UserRole>>(ALERT_TRANSITIONS)
+      .filter(([, rule]) => rule.from.includes(status) && rule.roles.includes(actor.role))
+      .map(([action]) => action.toUpperCase());
     const [alerts, total] = await this.alerts
       .createQueryBuilder('alert')
       .leftJoinAndSelect('alert.incidentType', 'incidentType')
@@ -107,6 +112,7 @@ export class AlertQueueService {
         locationDescription: alert.locationDescription,
         receivedAt: alert.receivedAt,
         handledAt: alert.handledAt,
+        allowedActions,
       })),
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
     };

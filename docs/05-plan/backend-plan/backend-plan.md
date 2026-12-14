@@ -135,7 +135,7 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 | S3.2     | POST /alerts. GET /alerts/my-reports và /alerts/:id theo tài khoản Reporter                         | FE1                      | PENDING        | Đã đồng bộ development, 3 HTTP E2E trên PostgreSQL 16 với R2 giả lập. Chờ R2 thật và S7.2.                               |
 | S3.3     | POST /alerts/manual, /alerts/automated                                                              | FE1                      | PENDING        | API Contract §4.2. 10 HTTP E2E và 2 luồng nhập tay trên Chrome với API thật PASS, chờ review và bàn giao.                |
 | S3.4     | GET /alerts; /alerts/:id/check-duplicate                                                            | FE1                      | PENDING        | API Contract §4.2. 4 HTTP E2E S3.4, Chrome với API thật và kiểm thử frontend của người dùng PASS. Chờ merge và bàn giao. |
-| S3.5     | POST /alerts/:id/confirm, /dismiss, /merge                                                          | FE1                      | PENDING        | Dismiss qua 3 HTTP E2E trên PostgreSQL 16 tạm. Chưa merge; Confirm/Merge chờ A3/A4.                                      |
+| S3.5     | POST /alerts/:id/confirm, /dismiss, /merge. GET /alerts có `allowedActions`                         | FE1                      | PENDING        | API Contract §4.2. 7 ca E2E S3.5 và 4 luồng Chrome với API thật PASS. Chờ review, merge và bàn giao.                     |
 | S4.1     | POST /incidents; /incidents/:id/confirm                                                             | FE1                      | PARTIAL        | working tree development; 96 test PostgreSQL/HTTP/Socket PASS, chưa merge                                                |
 | S4.2     | GET /incidents, /incidents/:id                                                                      | FE2 (list), FE1 (detail) | PARTIAL        | working tree development; 96 test PostgreSQL/HTTP/Socket PASS, chưa merge                                                |
 | S4.3     | PATCH /incidents/:id, /priority                                                                     | FE1                      | PARTIAL        | working tree development; 96 test PostgreSQL/HTTP/Socket PASS, chưa merge                                                |
@@ -516,24 +516,25 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 **Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** `feature/be-s3.5-alert-actions` · Chưa mở PR. Lint, build, 31 test Jest và 3 HTTP E2E trên PostgreSQL 16 tạm PASS. E2E kiểm tra quyền, lỗi dữ liệu, xóa mềm, hai request đồng thời và event sau commit. Đã kiểm tra trên Node.js 22.22.2; còn xác nhận trên Node.js 24+ theo `engines`.
+**Branch thực tế / PR / Evidence:** `feature/be-s3.5-alert-actions` đã đồng bộ `origin/development` tại `f1640a4` (PR #28, merge local `b55484c`). `pnpm lint`, `pnpm build`, 55 ca Jest và `pnpm test:e4:isolated` (145 ca E2E gồm 7 ca S3.5) PASS trên PostgreSQL 16 cô lập và Node.js 22.22.2. Chưa mở PR.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, S3.2-BE, S7.2-BE; S2.3-BE (FE danh mục).
 
-**Blocker / owner / handoff:** Confirm/Merge chờ A3 (BE2) và A4 (BE3, BE1 review). Dismiss chỉ dành cho OPERATOR theo API Contract §4.2; UI chờ bàn giao API và tích hợp hàng đợi S3.4. Phân phối `alert.resolved` qua Socket.IO chờ S7.2 (BE4).
+**Blocker / owner / handoff:** Đã chốt OPERATOR xử lý Alert `NEW` qua ba action và hàng đợi trả `allowedActions` cho FE1. Chờ người dùng review, PR/merge và nghiệm thu môi trường chung. Phân phối `alert.resolved` qua Socket.IO chờ S7.2 (BE4). Confirm đã xác minh sao chép metadata ảnh bằng E2E, chưa nghiệm thu tải ảnh R2 bằng tài khoản xử lý sự cố.
 
-- [ ] Hoàn thiện `alerts/alert-transitions.ts`; hiện có TR-AL-02, còn TR-AL-01 và TR-AL-03.
-- [ ] `POST /api/v1/alerts/:id/confirm` (`TR-AL-01`): Transaction tạo `Incident` (`CONFIRMED`, mã `INC-YYYYMMDD-NNNN`), cập nhật Alert, ghi `incident_logs`, emit `alert.resolved` + `incident.created`.
+- [x] `alerts/alert-transitions.ts` khai báo TR-AL-01, TR-AL-02 và TR-AL-03. Đã kiểm thử với vai trò OPERATOR theo bảng chuyển trạng thái.
+- [x] `POST /api/v1/alerts/:id/confirm` (`TR-AL-01`): Transaction tạo `Incident` (`CONFIRMED`, mã `INC-YYYYMMDD-NNNN`), cập nhật Alert, sao chép metadata ảnh và ghi `incident_logs`; phát `alert.resolved` + `incident.created` sau commit.
 - [x] `POST /api/v1/alerts/:id/dismiss` (`TR-AL-02`): Chỉ OPERATOR, bắt buộc `reason` (`422 REASON_REQUIRED`), ghi `handledAt` và phát event nội bộ `alert.resolved` sau commit.
-- [ ] `POST /api/v1/alerts/:id/merge` (`TR-AL-03`): Gắn vào Incident đang mở, ghi log trên Incident đích, emit `alert.resolved` + `incident.updated`.
+- [x] `POST /api/v1/alerts/:id/merge` (`TR-AL-03`): Gắn vào Incident đang mở, ghi log trên Incident đích, phát `alert.resolved` + `incident.updated` sau commit.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
-- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+- [x] Đối chiếu AC và API Contract §4.2. Kiểm thử guard, `allowedActions` theo role/trạng thái, lý do bắt buộc, phân loại, trạng thái Incident đích, rollback, request đồng thời và sự kiện nội bộ sau commit.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build` và `pnpm test:e4:isolated` pass.
+- [x] Chrome với API thật. OPERATOR xác nhận, loại bỏ và gộp thành công. Nhật ký Incident hiện mục gộp. COMMANDER chỉ thấy thao tác kiểm tra trùng.
+- [ ] Review và merge PR, nghiệm thu trên môi trường chung, kiểm tra phân phối Socket.IO khi S7.2 sẵn sàng và bàn giao FE1.
 
 ---
 
