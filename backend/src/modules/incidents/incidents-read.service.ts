@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { UserRole } from '../../common/enums';
 import type { BoundingBox } from '../../common/utils/geo.util';
 import { AuthenticatedUser } from '../auth/types/authenticated-user';
@@ -157,6 +157,38 @@ export class IncidentsReadService {
       })
       .andWhere(longitude, { minLongitude: box.minLongitude, maxLongitude: box.maxLongitude })
       .getMany();
+  }
+
+  // Internal E6 projection: caller authorizes Dispatch unit scope, including completed tasks.
+  async dispatchSummaries(manager: EntityManager, ids: string[]) {
+    const items = ids.length
+      ? await manager.getRepository(Incident).find({
+          where: { id: In([...new Set(ids)]) },
+          relations: { incidentType: true },
+        })
+      : [];
+    return new Map(
+      items.map((item) => [
+        item.id,
+        {
+          id: item.id,
+          code: item.code,
+          title: item.title,
+          priority: item.priority,
+          status: item.status,
+          latitude: item.latitude,
+          longitude: item.longitude,
+          locationDescription: item.locationDescription,
+          incidentType: item.incidentType
+            ? {
+                id: item.incidentType.id,
+                code: item.incidentType.code,
+                name: item.incidentType.name,
+              }
+            : null,
+        },
+      ]),
+    );
   }
 
   private summary(item: Incident) {

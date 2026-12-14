@@ -112,10 +112,10 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 
 #### A5 — S6.1–S6.4 + S4.4 / BE1, BE4
 
-**Status:** TODO · **Branch/PR/Evidence:** — · **Unlocks:** E6, S4.4, S5.2
+**Status:** IN_PROGRESS · **Branch/PR/Evidence:** `development` trên nền `d957879`, sửa trực tiếp theo yêu cầu người dùng; chưa commit/PR. E6 tái sử dụng deriveIncidentStatus/audit writer, bổ sung transaction ports tại IncidentsService/UnitIncidentService; 74 unit và 160 HTTP/PostgreSQL/Socket.IO tests PASS trên Node.js 24.24.0, pnpm 10.34.9. Chưa xác minh review/merge/consumer handoff. · **Unlocks:** E6, S4.4, S5.2
 
 - [ ] Thống nhất contract với consumer, kiểm tra E0 và rule liên quan.
-- [ ] Lock INCIDENT → DISPATCH → UNIT, deriveIncidentStatus, transition, giải phóng Unit; test hàm thuần và transaction.
+- [x] Lock INCIDENT → DISPATCH → UNIT, deriveIncidentStatus, transition, giải phóng Unit; test hàm thuần và transaction.
 - [ ] Review, merge lát cắt an toàn và handoff; đối chiếu checklist Story cha, không tự đánh dấu Story cha DONE.
 
 ### 0.8. API Handoff Tracker — nguồn trạng thái API chính
@@ -144,10 +144,10 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 | S5.1     | GET/POST /units; PATCH /units/:id                                                                   | FE2 (đề xuất)            | PARTIAL        | `development`, gói E5 chờ người dùng kiểm tra/tự commit; 13/12: 121 E2E + browser/API/DB thật PASS; chưa merge           |
 | S5.2     | PATCH /units/:id/status, /location                                                                  | FE2 (đề xuất)            | PARTIAL        | `development`, gói E5 chờ người dùng kiểm tra/tự commit; 13/12: 121 E2E + browser/API/DB thật PASS; chưa merge           |
 | S5.3     | GET /units/suggestions                                                                              | FE1 (modal), FE2 (map)   | PARTIAL        | `development`, gói E5 chờ người dùng kiểm tra/tự commit; 13/12: 121 E2E + browser/API/DB thật PASS; chưa merge           |
-| S6.1     | POST /dispatches                                                                                    | FE1                      | PENDING        | —                                                                                                                        |
-| S6.2     | POST /dispatches/:id/cancel                                                                         | FE1                      | PENDING        | —                                                                                                                        |
-| S6.3     | GET /dispatches/my-tasks; POST /dispatches/:id/accept, /decline                                     | FE2                      | PENDING        | —                                                                                                                        |
-| S6.4     | POST /dispatches/:id/en-route, /on-scene, /done                                                     | FE2                      | PENDING        | —                                                                                                                        |
+| S6.1     | POST /dispatches                                                                                    | FE1                      | PARTIAL        | development; bàn giao Git 14/12: 77 unit / 184 E2E local PASS; version tùy chọn theo API §3.7                            |
+| S6.2     | POST /dispatches/:id/cancel                                                                         | FE1                      | PARTIAL        | development; bàn giao Git 14/12; thu hồi 4 trạng thái active, audit/rollback/giải phóng Unit đã test                     |
+| S6.3     | GET /dispatches/my-tasks; POST /dispatches/:id/accept, /decline                                     | FE2                      | PARTIAL        | development; bàn giao Git 14/12; scope Unit, lịch sử, nhận/từ chối và notification đã test                               |
+| S6.4     | POST /dispatches/:id/en-route, /on-scene, /done                                                     | FE2                      | PARTIAL        | development; bàn giao Git 14/12; tiến độ/derive, ảnh R2 giả lập, quyền đọc/rollback đã test; chờ bucket thật/FE          |
 | S7.1     | Socket handshake, rooms, expiry và ngắt phiên                                                       | BE/FE liên quan          | AVAILABLE      | `b0b5de1`, `a9fde83`; Socket.IO/PostgreSQL 16 (10 test)                                                                  |
 | S7.2     | 9 realtime events                                                                                   | BE/FE liên quan          | PENDING        | —                                                                                                                        |
 | S8.1     | Notification producer / notification.created                                                        | BE/FE liên quan          | PENDING        | —                                                                                                                        |
@@ -724,92 +724,100 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 ## E6 — Động cơ Điều phối Hiện trường (`dispatch`)
 
+**Phạm vi bàn giao Git 14/12/2026:** người dùng yêu cầu commit/push trực tiếp lên `development`; đã đồng bộ nền `a50c05e` và xử lý giao nhau với E3 trong các service dùng chung. Commit gồm mã nguồn và tài liệu E6, kèm bản sửa mock cho test uploads hiện hữu theo xác nhận của người dùng. Ba tệp test mới và script `test:e6:isolated` chỉ giữ cục bộ. Không tạo PR; review, bucket R2 thật và nghiệm thu FE/consumer chưa xác minh, nên các Story giữ IN_PROGRESS.
+
+**Evidence 13/12/2026:** thực hiện backend S6.1–S6.4 theo yêu cầu người dùng, trực tiếp trên `development` nền `d957879`; không commit/push/PR. Người dùng chọn version tùy chọn, contract ghi tại API §3.7 trước code. Có 9 endpoint Dispatch; tích hợp tối thiểu E4/E5, dispatch.assigned và notifications phục vụ E6. Không sửa frontend, schema hoặc migration, không đánh DONE E7/E8/S9.3.
+
+**Kiểm thử local 13/12/2026:** Node.js 24.24.0, pnpm 10.34.9; lint/build PASS, 13 suites / 74 unit tests PASS; `pnpm test:e6:isolated` PASS 8 suites / 160 tests (39 E6 + 121 hồi quy). Cũng đạt cùng bộ kiểm tra trên Node.js 26.13.0 của máy; Node 24 dùng runtime tạm đã kiểm tra SHA-256, không đổi Node toàn máy. PostgreSQL 16 tạm, HTTP/JWT/Socket.IO thật; R2 dùng SDK transport giả lập. Đã test cạnh tranh cùng Unit/cùng Incident, E5 đổi ca vs giao lệnh, E4 cancel vs accept, optional version, lock order, FK/audit rollback toàn bộ, notification sau persist, privacy và quyền ảnh. Container của lượt chạy đã dọn. Bucket R2 thật, frontend, review/merge và handoff consumer chưa xác minh. Flow đã test bắt đầu từ Incident tạo trực tiếp, không coi Alert-origin Golden Flow đã hoàn tất.
+
+**Kiểm tra trước push 14/12/2026:** sau đồng bộ `a50c05e`, Node.js 26.13.0; `pnpm lint`, `pnpm build` PASS; `pnpm test` PASS 14 suites / 77 tests; `pnpm test:e6:isolated` PASS 12 suites / 184 tests, gồm E6 và hồi quy E3 vừa tích hợp. PostgreSQL 16 tạm, HTTP/JWT/Socket.IO thật, R2 giả lập; container đã dọn. Kết quả bao gồm các test E6 giữ cục bộ theo phạm vi bàn giao nêu trên. Chưa nghiệm thu frontend hoặc bucket R2 thật.
+
 ### S6.1 — Giao lệnh điều phối thủ công (`POST /api/v1/dispatches`) (`P0`)
 
-**Owner tham chiếu:** BE4 + BE1 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE4 + BE1 · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s6.1-dispatch-create`
+**Branch thực tế / PR / Evidence:** development; bàn giao Git theo yêu cầu 14/12/2026, không có PR; xem evidence E6. · **Branch gợi ý:** `feature/be-s6.1-dispatch-create`
 
 **Development dependency:** A5 contract (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, A5, S5.1-BE, S7.2-BE.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Code/test E6 local đã có; cần review BE1/E4/E5 cho A5, consumer FE tích hợp và review/merge. Không tự xác nhận handoff AVAILABLE.
 
-- [ ] Lock bi quan theo đúng thứ tự **`INCIDENT → DISPATCH → UNIT`** trong 1 transaction.
-- [ ] Kiểm tra Incident dispatchable, kiểm tra Unit `AVAILABLE` (`409 UNIT_NOT_AVAILABLE`), kiểm tra `@VersionColumn`.
-- [ ] Tạo Dispatch `ASSIGNED`, Unit → `BUSY`, recompute `deriveIncidentStatus`, ghi `incident_logs`.
-- [ ] Emit `dispatch.assigned`, `dispatch.updated`, `unit.updated`, `incident.updated` sau commit.
+- [x] Lock bi quan theo đúng thứ tự **`INCIDENT → DISPATCH → UNIT`** trong 1 transaction.
+- [x] Kiểm tra Incident dispatchable, kiểm tra Unit `AVAILABLE` (`409 UNIT_NOT_AVAILABLE`), kiểm tra `@VersionColumn`.
+- [x] Tạo Dispatch `ASSIGNED`, Unit → `BUSY`, recompute `deriveIncidentStatus`, ghi `incident_logs`.
+- [x] Emit `dispatch.assigned`, `dispatch.updated`, `unit.updated`, `incident.updated` sau commit.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S6.2 — Thu hồi lệnh điều phối (`POST /api/v1/dispatches/:id/cancel`) (`P0`)
 
-**Owner tham chiếu:** BE4 + BE1 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE4 + BE1 · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s6.2-dispatch-cancel`
+**Branch thực tế / PR / Evidence:** development; bàn giao Git theo yêu cầu 14/12/2026, không có PR; xem evidence E6. · **Branch gợi ý:** `feature/be-s6.2-dispatch-cancel`
 
 **Development dependency:** A5 contract (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A5, S6.1-BE, S7.2-BE.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Còn review/merge, FE consumer và bàn giao A5; chưa nghiệm thu frontend.
 
-- [ ] Bắt buộc `reason`; transaction đặt Dispatch `CANCELLED`, giải phóng Unit nếu hết lệnh active, recompute `deriveIncidentStatus`, ghi log.
+- [x] Bắt buộc `reason`; transaction đặt Dispatch `CANCELLED`, giải phóng Unit nếu hết lệnh active, recompute `deriveIncidentStatus`, ghi log.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S6.3 — Việc của tôi & Chấp nhận/Từ chối (`RESPONDER`) (`P0`)
 
-**Owner tham chiếu:** BE4 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE4 · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s6.3-my-tasks`
+**Branch thực tế / PR / Evidence:** development; bàn giao Git theo yêu cầu 14/12/2026, không có PR; xem evidence E6. · **Branch gợi ý:** `feature/be-s6.3-my-tasks`
 
 **Development dependency:** A5 contract (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A5, S6.1-BE, S7.2-BE; S8.1-BE (thông báo từ chối).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Notification giao/từ chối tối thiểu đã nối và test trong E6; E8 đầy đủ/FE consumer/review/merge còn riêng.
 
-- [ ] `GET /api/v1/dispatches/my-tasks` (lọc `unitId === user.unitId`).
-- [ ] `POST /api/v1/dispatches/:id/accept`: Kiểm tra scope `unitId`, `ASSIGNED → ACCEPTED`.
-- [ ] `POST /api/v1/dispatches/:id/decline`: Bắt buộc `reason`; `ASSIGNED → DECLINED`, Unit → `AVAILABLE`, `deriveIncidentStatus` về `CONFIRMED` nếu hết lệnh active (`BR-08`), không tự giao lại.
+- [x] `GET /api/v1/dispatches/my-tasks` (lọc `unitId === user.unitId`).
+- [x] `POST /api/v1/dispatches/:id/accept`: Kiểm tra scope `unitId`, `ASSIGNED → ACCEPTED`.
+- [x] `POST /api/v1/dispatches/:id/decline`: Bắt buộc `reason`; `ASSIGNED → DECLINED`, Unit → `AVAILABLE`, `deriveIncidentStatus` về `CONFIRMED` nếu hết lệnh active (`BR-08`), không tự giao lại.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S6.4 — Cập nhật tiến độ & Hàm suy diễn trạng thái (`P0`)
 
-**Owner tham chiếu:** BE4 + BE1 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE4 + BE1 · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s6.4-dispatch-progress`
+**Branch thực tế / PR / Evidence:** development; bàn giao Git theo yêu cầu 14/12/2026, không có PR; xem evidence E6. · **Branch gợi ý:** `feature/be-s6.4-dispatch-progress`
 
 **Development dependency:** A5 contract (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A5, S6.1-BE, S6.3-BE, S3.1-BE, S7.2-BE.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** DONE ảnh/ownership/quyền đọc đã test với R2 giả lập; cần bucket riêng tư thật, FE consumer và review/merge. Chưa coi full Golden Flow S9.3 DONE.
 
-- [ ] `POST /api/v1/dispatches/:id/en-route` (`ACCEPTED → EN_ROUTE`).
-- [ ] `POST /api/v1/dispatches/:id/on-scene` (`EN_ROUTE → ON_SCENE` → Incident `IN_PROGRESS`, ghi `firstOnSceneAt`).
-- [ ] `POST /api/v1/dispatches/:id/done` (`ON_SCENE → DONE` + `resultNote` + ≤ 5 ảnh `dispatch_attachments` → Unit `AVAILABLE` → Incident `RESOLVED` nếu hết lệnh active và có ≥ 1 `DONE`).
-- [ ] Unit test bắt buộc 100% cho `deriveIncidentStatus`, `dispatch-transitions`, và transaction rollback/locking.
+- [x] `POST /api/v1/dispatches/:id/en-route` (`ACCEPTED → EN_ROUTE`).
+- [x] `POST /api/v1/dispatches/:id/on-scene` (`EN_ROUTE → ON_SCENE` → Incident `IN_PROGRESS`, ghi `firstOnSceneAt`).
+- [x] `POST /api/v1/dispatches/:id/done` (`ON_SCENE → DONE` + `resultNote` + ≤ 5 ảnh `dispatch_attachments` → Unit `AVAILABLE` → Incident `RESOLVED` nếu hết lệnh active và có ≥ 1 `DONE`).
+- [x] Unit test bắt buộc 100% cho `deriveIncidentStatus`, `dispatch-transitions`, và transaction rollback/locking.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---

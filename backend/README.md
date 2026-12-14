@@ -1,5 +1,57 @@
 # SafeOps Base Backend
 
+## E6 — Dispatch engine (13/12/2026)
+
+S6.1–S6.4 adds the authenticated Dispatch API on the existing E4/E5 schema:
+
+| Method | Route (prefix `/api/v1`)                               | Role                                        |
+| ------ | ------------------------------------------------------ | ------------------------------------------- |
+| POST   | `/dispatches`                                          | OPERATOR, COMMANDER                         |
+| GET    | `/dispatches/my-tasks?page=1&limit=20&status=ASSIGNED` | RESPONDER, current Unit only                |
+| GET    | `/dispatches/:id`                                      | OPERATOR, COMMANDER, RESPONDER of that Unit |
+| POST   | `/dispatches/:id/accept`, `/decline`                   | RESPONDER of that Unit                      |
+| POST   | `/dispatches/:id/en-route`, `/on-scene`, `/done`       | RESPONDER of that Unit                      |
+| POST   | `/dispatches/:id/cancel`                               | OPERATOR, COMMANDER                         |
+
+Create accepts `{incidentId,unitId,instruction?,incidentVersion?,unitVersion?}`.
+Actions accept optional Dispatch `version`; decline/cancel require `reason`.
+DONE accepts optional `resultNote` and at most five distinct uploader-owned
+UUIDv7 `attachmentIds`. The optional version policy was selected by the user.
+Without supplied versions, row locks and conditional version updates still
+serialize mutations. Wrong supplied versions return 409 CONCURRENT_MODIFICATION.
+
+Dispatch views return `allowedActions`, safe Incident/Unit summaries, progress
+timestamps and evidence. Completed tasks remain readable to the current Unit;
+the separate E4 Incident read scope still requires an active command. No Reporter
+phone, password/hash or raw account entities are returned. Assignment rechecks
+AVAILABLE under the Unit lock; E5 suggestions are only a snapshot.
+
+The producer locks INCIDENT → existing DISPATCH → UNIT (there is no Dispatch row
+to lock before creation), writes audit using the caller manager, and recomputes
+Incident with the existing pure state helper. Unit BUSY/release, first timestamps,
+status/version and evidence all commit or roll back together. Decline does not
+redispatch; DONE does not close the Incident. Reopen keeps historical commands
+and first timestamps/SLA; recomputation occurs only on a later Dispatch mutation.
+
+Only after commit, E6 publishes assignment/update/Unit/Incident signals and the
+existing notification listener persists assignment, decline, resolved and recall
+notifications before notification.created. This supplies E6 routing/notifications;
+Alert/SLA producers and E8 notification read APIs remain separate. Post-commit
+listener errors are logged without reporting a false rollback; there is no outbox.
+
+DONE resolves image metadata from the uploader's private R2 object; client paths
+or metadata are never accepted. The existing GET /uploads/:id additionally serves
+linked Dispatch evidence to OPERATOR/COMMANDER or a current member of the owning
+Unit. Original uploader access is retained. Soft-deleted Dispatches grant no extra
+access. R2 errors abort DONE before business writes. No new table/migration is needed.
+
+Run `pnpm lint`, `pnpm test` and `pnpm build` from backend.
+The new E6 test files and test script remain local and are excluded from this
+delivery at the user's request. The existing upload HTTP test includes only the
+mock setup needed for its new dependency. Local integration verification uses the
+shared disposable PostgreSQL 16 runner with real REST/JWT/Socket.IO and simulated
+R2 storage. Full Alert-origin Golden Flow and frontend acceptance remain separate.
+
 ## E5 — Units and suggestions (13/12/2026)
 
 S5.1–S5.3 are implemented on `feature/e5-units`: paginated/filterable Unit

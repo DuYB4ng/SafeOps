@@ -71,6 +71,7 @@ export interface IncidentUpdatedEvent extends BaseEventPayload {
   changedFields: readonly string[];
   reporterIds: readonly string[];
   activeUnitIds: readonly string[];
+  operatorIds?: readonly string[]; // E6 notification recipients captured before commit.
 }
 
 export interface DispatchAssignedEvent extends BaseEventPayload {

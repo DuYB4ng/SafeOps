@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import {
   DispatchUpdatedEvent,
+  DispatchAssignedEvent,
   DomainEvents,
   IncidentCreatedEvent,
   IncidentUpdatedEvent,
@@ -77,6 +78,34 @@ export class RealtimeListener {
         status,
         previousStatus,
       });
+  }
+
+  @OnEvent(DomainEvents.DISPATCH_ASSIGNED, { suppressErrors: false })
+  dispatchAssigned(event: DispatchAssignedEvent): void {
+    const {
+      eventId,
+      occurredAt,
+      dispatchId,
+      incidentId,
+      incidentCode,
+      unitId,
+      type,
+      priority,
+      location,
+      instruction,
+    } = event;
+    this.gateway.server.to(Rooms.unit(unitId)).emit('dispatch.assigned', {
+      eventId,
+      occurredAt,
+      dispatchId,
+      incidentId,
+      incidentCode,
+      unitId,
+      type,
+      priority,
+      location,
+      ...(instruction ? { instruction } : {}),
+    });
   }
 
   @OnEvent(DomainEvents.UNIT_UPDATED, { suppressErrors: false })

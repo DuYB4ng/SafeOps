@@ -5,6 +5,7 @@ import { DispatchStatus, IncidentStatus, NotificationType } from '../../common/e
 import {
   BaseEventPayload,
   DispatchUpdatedEvent,
+  DispatchAssignedEvent,
   DomainEvents,
   IncidentUpdatedEvent,
 } from '../../common/events/domain-events';
@@ -25,7 +26,7 @@ export interface NotificationCreatedEvent extends NotificationCreatedPayload {
   userId: string;
 }
 
-// Minimal durable notifications required by E4. Other E8 producers and read APIs remain separate.
+// Durable notifications required by E4/E6. Alert/SLA producers and E8 read APIs remain separate.
 @Injectable()
 export class IncidentNotificationsListener {
   constructor(
@@ -57,6 +58,46 @@ export class IncidentNotificationsListener {
       NotificationType.DISPATCH_CANCELLED,
       'Lệnh điều phối đã được thu hồi',
       '/my-tasks',
+    );
+  }
+
+  @OnEvent(DomainEvents.DISPATCH_ASSIGNED, { suppressErrors: false })
+  async assigned(event: DispatchAssignedEvent): Promise<void> {
+    await this.persist(
+      event.recipientUserIds,
+      NotificationType.DISPATCH_ASSIGNED,
+      'Bạn có lệnh điều phối mới',
+      `/my-tasks/${event.dispatchId}`,
+    );
+  }
+
+  @OnEvent(DomainEvents.DISPATCH_UPDATED, { suppressErrors: false })
+  async declined(event: DispatchUpdatedEvent): Promise<void> {
+    if (
+      event.status !== DispatchStatus.DECLINED ||
+      event.previousStatus === DispatchStatus.DECLINED
+    )
+      return;
+    await this.persist(
+      event.recipientUserIds,
+      NotificationType.DISPATCH_DECLINED,
+      'Lực lượng đã từ chối lệnh điều phối',
+      `/incidents/${event.incidentId}`,
+    );
+  }
+
+  @OnEvent(DomainEvents.INCIDENT_UPDATED, { suppressErrors: false })
+  async resolved(event: IncidentUpdatedEvent): Promise<void> {
+    if (
+      event.status !== IncidentStatus.RESOLVED ||
+      event.previousStatus === IncidentStatus.RESOLVED
+    )
+      return;
+    await this.persist(
+      event.operatorIds ?? [],
+      NotificationType.INCIDENT_RESOLVED,
+      'Sự cố đã xử lý xong, chờ đóng',
+      `/incidents/${event.incidentId}`,
     );
   }
 
