@@ -94,18 +94,20 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 
 #### A3 — S4.5 / BE2
 
-**Status:** TODO · **Branch/PR/Evidence:** — · **Unlocks:** S3.3, S3.5, E4, E6
+**Status:** IN_PROGRESS · **Branch/PR/Evidence:** working tree `development` trên nền `5217440` (12/12/2026), chưa commit/PR. `pnpm lint`, `pnpm build`, `pnpm test` PASS (49 test); `pnpm test:e4:isolated` PASS (96 test trên PostgreSQL 16, gồm 5 audit + 38 test Incident mới). · **Unlocks:** S3.3, S3.5, E4, E6
 
 - [ ] Thống nhất contract với consumer, kiểm tra E0 và rule liên quan.
-- [ ] Export IncidentLogsService.record nhận transaction context; test INSERT/rollback.
+- [x] Export IncidentLogsService.record nhận transaction context; test INSERT/rollback.
 - [ ] Review, merge lát cắt an toàn và handoff; đối chiếu checklist Story cha, không tự đánh dấu Story cha DONE.
+
+**Contract writer hiện thực:** `IncidentLogsModule` export `IncidentLogsService.record(manager, input)`; bắt buộc `manager.queryRunner.isTransactionActive`. Input dùng `incidentId`, `actorId` (null = SYSTEM), `action`, `fromValue`, `toValue`, `reason`, `metadata` theo entity/ERD. Writer chỉ INSERT với UUIDv7 mới, không mở API sửa/xóa. E4 dùng chung manager và đã test rollback thật; producer E3/E6 đầy đủ, consumer review và merge vẫn là bước bàn giao tiếp theo.
 
 #### A4 — S4.1 + S4.2 / BE3, BE1 review
 
-**Status:** TODO · **Branch/PR/Evidence:** — · **Unlocks:** S3.5, S5.3, E6
+**Status:** IN_PROGRESS · **Branch/PR/Evidence:** working tree `development` (12/12/2026); HTTP Incident/read scope/atomic version, allocator cạnh tranh và E3 creator transaction port đã kiểm chứng trong 96 E2E/integration test PASS. Chưa commit/PR/consumer review. · **Unlocks:** S3.5, S5.3, E6
 
 - [ ] Thống nhất contract với consumer, kiểm tra E0 và rule liên quan.
-- [ ] Contract tạo/đọc Incident, transition/allowedActions, mã duy nhất, transaction context.
+- [x] Contract tạo/đọc Incident, transition/allowedActions, mã duy nhất, transaction context.
 - [ ] Review, merge lát cắt an toàn và handoff; đối chiếu checklist Story cha, không tự đánh dấu Story cha DONE.
 
 #### A5 — S6.1–S6.4 + S4.4 / BE1, BE4
@@ -120,56 +122,56 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 
 `PENDING`: chưa có bằng chứng API chạy thật; `PARTIAL`: chỉ một phần endpoint đã bàn giao; `AVAILABLE`: endpoint cụ thể đã merge và kiểm thử trên môi trường được ghi; `CHANGED`: cần consumer xác nhận lại contract. Đây là trạng thái bàn giao, không phải DONE của Story. FE đọc bảng này, không duy trì bản sao API status.
 
-| Story BE | API / capability (prefix `/api/v1`)                                                                 | Consumer                 | Handoff status | PR / môi trường / evidence                                                                             |
-| -------- | --------------------------------------------------------------------------------------------------- | ------------------------ | -------------- | ------------------------------------------------------------------------------------------------------ |
-| S1.1     | POST /auth/register                                                                                 | FE1                      | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)                                                          |
-| S1.2     | POST /auth/login                                                                                    | FE1                      | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)                                                          |
-| S1.3     | POST /auth/refresh, /auth/logout                                                                    | FE1                      | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)                                                          |
-| S1.4     | GET /auth/me; guards                                                                                | BE/FE liên quan          | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)                                                          |
-| S2.1     | GET/POST /users; GET/PATCH /users/:id; GET /users/unit-options                                      | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin)                                               |
-| S2.2     | PATCH /users/:id/role, /status                                                                      | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin)                                               |
-| S2.3     | GET/POST /incident-types; PATCH/DELETE /incident-types/:id                                          | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin)                                               |
-| S3.1     | POST /uploads. GET /uploads/:id trong phạm vi người tải                                             | FE1                      | PENDING        | Đã kiểm thử HTTP với R2 giả lập trên `feature/be-s3.1-uploads`. Còn kiểm thử bucket riêng tư và merge. |
-| S3.2     | POST /alerts                                                                                        | FE1                      | PENDING        | —                                                                                                      |
-| S3.3     | POST /alerts/manual, /alerts/automated                                                              | FE1                      | PENDING        | —                                                                                                      |
-| S3.4     | GET /alerts; /alerts/:id/check-duplicate                                                            | FE1                      | PENDING        | —                                                                                                      |
-| S3.5     | POST /alerts/:id/confirm, /dismiss, /merge                                                          | FE1                      | PENDING        | —                                                                                                      |
-| S4.1     | POST /incidents; /incidents/:id/confirm                                                             | FE1                      | PENDING        | —                                                                                                      |
-| S4.2     | GET /incidents, /incidents/:id                                                                      | FE2 (list), FE1 (detail) | PENDING        | —                                                                                                      |
-| S4.3     | PATCH /incidents/:id, /priority                                                                     | FE1                      | PENDING        | —                                                                                                      |
-| S4.4     | POST /incidents/:id/close, /cancel, /reopen                                                         | FE1                      | PENDING        | —                                                                                                      |
-| S4.5     | GET /incidents/:id/logs; audit writer                                                               | FE1                      | PENDING        | —                                                                                                      |
-| S5.1     | GET/POST /units; PATCH /units/:id                                                                   | FE2 (đề xuất)            | PENDING        | —                                                                                                      |
-| S5.2     | PATCH /units/:id/status, /location                                                                  | FE2 (đề xuất)            | PENDING        | —                                                                                                      |
-| S5.3     | GET /units/suggestions                                                                              | FE1 (modal), FE2 (map)   | PENDING        | —                                                                                                      |
-| S6.1     | POST /dispatches                                                                                    | FE1                      | PENDING        | —                                                                                                      |
-| S6.2     | POST /dispatches/:id/cancel                                                                         | FE1                      | PENDING        | —                                                                                                      |
-| S6.3     | GET /dispatches/my-tasks; POST /dispatches/:id/accept, /decline                                     | FE2                      | PENDING        | —                                                                                                      |
-| S6.4     | POST /dispatches/:id/en-route, /on-scene, /done                                                     | FE2                      | PENDING        | —                                                                                                      |
-| S7.1     | Socket handshake, rooms, expiry và ngắt phiên                                                       | BE/FE liên quan          | AVAILABLE      | `b0b5de1`, `a9fde83`; Socket.IO/PostgreSQL 16 (10 test)                                                |
-| S7.2     | 9 realtime events                                                                                   | BE/FE liên quan          | PENDING        | —                                                                                                      |
-| S8.1     | Notification producer / notification.created                                                        | BE/FE liên quan          | PENDING        | —                                                                                                      |
-| S8.2     | GET /notifications, /unread-count; PATCH /notifications/:id/read; POST /notifications/mark-all-read | FE2 (đề xuất)            | PENDING        | —                                                                                                      |
-| S8.3     | SLA cron / sla.breached                                                                             | FE2 (đề xuất)            | PENDING        | —                                                                                                      |
-| S9.1     | GET /statistics/overview, /sla-breached                                                             | FE2                      | PENDING        | —                                                                                                      |
-| S9.2     | GET /statistics/incidents-by-type, /incidents-timeline, /response-times                             | FE2                      | PENDING        | —                                                                                                      |
+| Story BE | API / capability (prefix `/api/v1`)                                                                 | Consumer                 | Handoff status | PR / môi trường / evidence                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------------- | ------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| S1.1     | POST /auth/register                                                                                 | FE1                      | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)                                                                            |
+| S1.2     | POST /auth/login                                                                                    | FE1                      | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)                                                                            |
+| S1.3     | POST /auth/refresh, /auth/logout                                                                    | FE1                      | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)                                                                            |
+| S1.4     | GET /auth/me; guards                                                                                | BE/FE liên quan          | AVAILABLE      | `0fc66c4`; HTTP/PostgreSQL 16 (20 test E0/E1)                                                                            |
+| S2.1     | GET/POST /users; GET/PATCH /users/:id; GET /users/unit-options                                      | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin)                                                                 |
+| S2.2     | PATCH /users/:id/role, /status                                                                      | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin)                                                                 |
+| S2.3     | GET/POST /incident-types; PATCH/DELETE /incident-types/:id                                          | FE1                      | AVAILABLE      | `b0b5de1`, `a9fde83`; HTTP/PostgreSQL 16 (23 test Admin)                                                                 |
+| S3.1     | POST /uploads. GET /uploads/:id trong phạm vi người tải                                             | FE1                      | PENDING        | Đã kiểm thử HTTP với R2 giả lập trên `feature/be-s3.1-uploads`. Còn kiểm thử bucket riêng tư và merge.                   |
+| S3.2     | POST /alerts. GET /alerts/my-reports và /alerts/:id theo tài khoản Reporter                         | FE1                      | PENDING        | Đã đồng bộ development, 3 HTTP E2E trên PostgreSQL 16 với R2 giả lập. Chờ R2 thật và S7.2.                               |
+| S3.3     | POST /alerts/manual, /alerts/automated                                                              | FE1                      | PENDING        | API Contract §4.2. 10 HTTP E2E và 2 luồng nhập tay trên Chrome với API thật PASS, chờ review và bàn giao.                |
+| S3.4     | GET /alerts; /alerts/:id/check-duplicate                                                            | FE1                      | PENDING        | API Contract §4.2. 4 HTTP E2E S3.4, Chrome với API thật và kiểm thử frontend của người dùng PASS. Chờ merge và bàn giao. |
+| S3.5     | POST /alerts/:id/confirm, /dismiss, /merge. GET /alerts có `allowedActions`                         | FE1                      | PENDING        | API Contract §4.2. 7 ca E2E S3.5 và 4 luồng Chrome với API thật PASS. Chờ review, merge và bàn giao.                     |
+| S4.1     | POST /incidents; /incidents/:id/confirm                                                             | FE1                      | PARTIAL        | working tree development; 96 test PostgreSQL/HTTP/Socket PASS, chưa merge                                                |
+| S4.2     | GET /incidents, /incidents/:id                                                                      | FE2 (list), FE1 (detail) | PARTIAL        | working tree development; 96 test PostgreSQL/HTTP/Socket PASS, chưa merge                                                |
+| S4.3     | PATCH /incidents/:id, /priority                                                                     | FE1                      | PARTIAL        | working tree development; 96 test PostgreSQL/HTTP/Socket PASS, chưa merge                                                |
+| S4.4     | POST /incidents/:id/close, /cancel, /reopen                                                         | FE1                      | PARTIAL        | working tree development; 96 test PostgreSQL/HTTP/Socket PASS, chưa merge                                                |
+| S4.5     | GET /incidents/:id/logs; audit writer                                                               | FE1                      | PARTIAL        | working tree development; 96 test PostgreSQL/HTTP/Socket PASS, chưa merge                                                |
+| S5.1     | GET/POST /units; PATCH /units/:id                                                                   | FE2 (đề xuất)            | PARTIAL        | `development`, gói E5 chờ người dùng kiểm tra/tự commit; 13/12: 121 E2E + browser/API/DB thật PASS; chưa merge           |
+| S5.2     | PATCH /units/:id/status, /location                                                                  | FE2 (đề xuất)            | PARTIAL        | `development`, gói E5 chờ người dùng kiểm tra/tự commit; 13/12: 121 E2E + browser/API/DB thật PASS; chưa merge           |
+| S5.3     | GET /units/suggestions                                                                              | FE1 (modal), FE2 (map)   | PARTIAL        | `development`, gói E5 chờ người dùng kiểm tra/tự commit; 13/12: 121 E2E + browser/API/DB thật PASS; chưa merge           |
+| S6.1     | POST /dispatches                                                                                    | FE1                      | PENDING        | —                                                                                                                        |
+| S6.2     | POST /dispatches/:id/cancel                                                                         | FE1                      | PENDING        | —                                                                                                                        |
+| S6.3     | GET /dispatches/my-tasks; POST /dispatches/:id/accept, /decline                                     | FE2                      | PENDING        | —                                                                                                                        |
+| S6.4     | POST /dispatches/:id/en-route, /on-scene, /done                                                     | FE2                      | PENDING        | —                                                                                                                        |
+| S7.1     | Socket handshake, rooms, expiry và ngắt phiên                                                       | BE/FE liên quan          | AVAILABLE      | `b0b5de1`, `a9fde83`; Socket.IO/PostgreSQL 16 (10 test)                                                                  |
+| S7.2     | 9 realtime events                                                                                   | BE/FE liên quan          | PENDING        | —                                                                                                                        |
+| S8.1     | Notification producer / notification.created                                                        | BE/FE liên quan          | PENDING        | —                                                                                                                        |
+| S8.2     | GET /notifications, /unread-count; PATCH /notifications/:id/read; POST /notifications/mark-all-read | FE2 (đề xuất)            | PENDING        | —                                                                                                                        |
+| S8.3     | SLA cron / sla.breached                                                                             | FE2 (đề xuất)            | PENDING        | —                                                                                                                        |
+| S9.1     | GET /statistics/overview, /sla-breached                                                             | FE2                      | PENDING        | —                                                                                                                        |
+| S9.2     | GET /statistics/incidents-by-type, /incidents-timeline, /response-times                             | FE2                      | PENDING        | —                                                                                                                        |
 
-Endpoint đọc `/reports/*` chưa được xác định rõ trong Master Plan; xác nhận API contract trước handoff, không tự tạo endpoint.
+Reporter dùng `GET /alerts/my-reports` và `GET /alerts/:id` theo API Contract §3.4 và §4.2.
 
 ## Progress Tracker (tổng hợp sau merge)
 
-| Epic | Owner tham chiếu | Status      | Việc có thể bắt đầu / ưu tiên                                 |
-| ---- | ---------------- | ----------- | ------------------------------------------------------------- |
-| E0   | BE1              | DONE        | PR #15; schema 12 bảng, migrate/revert và seed đã kiểm chứng. |
-| E1   | BE2              | DONE        | S1.1–S1.4; Auth và RBAC có bằng chứng HTTP/PostgreSQL.        |
-| E2   | BE2              | DONE        | S2.1–S2.3; Admin APIs đã bàn giao tại §0.8.                   |
-| E3   | BE3              | TODO        | Upload, Alert CRUD, duplicate                                 |
-| E4   | BE3 + BE2        | TODO        | A3/A4, query/service độc lập                                  |
-| E5   | BE4              | TODO        | Unit CRUD, Haversine                                          |
-| E6   | BE4 + BE1        | TODO        | A5, pure logic/test                                           |
-| E7   | BE4              | IN_PROGRESS | S7.1 DONE; S7.2 còn routing sự kiện nghiệp vụ.                |
-| E8   | BE2 + BE4        | TODO        | Query, listener, cron trên fixture                            |
-| E9   | BE4 + BE1        | TODO        | Query, simulator/test chuẩn bị sớm                            |
+| Epic | Owner tham chiếu | Status      | Việc có thể bắt đầu / ưu tiên                                                                             |
+| ---- | ---------------- | ----------- | --------------------------------------------------------------------------------------------------------- |
+| E0   | BE1              | DONE        | PR #15; schema 12 bảng, migrate/revert và seed đã kiểm chứng.                                             |
+| E1   | BE2              | DONE        | S1.1–S1.4; Auth và RBAC có bằng chứng HTTP/PostgreSQL.                                                    |
+| E2   | BE2              | DONE        | S2.1–S2.3; Admin APIs đã bàn giao tại §0.8.                                                               |
+| E3   | BE3              | TODO        | Upload, Alert CRUD, duplicate                                                                             |
+| E4   | BE3 + BE2        | TODO        | A3/A4, query/service độc lập                                                                              |
+| E5   | BE4              | IN_PROGRESS | S5.1–S5.3 đã sửa review F1/F2/F3; 52 unit / 121 E2E PASS; chờ người dùng kiểm tra/commit và review/merge. |
+| E6   | BE4 + BE1        | TODO        | A5, pure logic/test                                                                                       |
+| E7   | BE4              | IN_PROGRESS | S7.1 DONE; S7.2 còn routing sự kiện nghiệp vụ.                                                            |
+| E8   | BE2 + BE4        | TODO        | Query, listener, cron trên fixture                                                                        |
+| E9   | BE4 + BE1        | TODO        | Query, simulator/test chuẩn bị sớm                                                                        |
 
 **Đối chiếu v2 (09/12/2026, `f1d5556`):** Node.js 24, `pnpm lint`, `pnpm test` (7 suite, 26 test) và `pnpm build` đều PASS trên checkout hiện tại. Bằng chứng migration/seed và 53 test HTTP/Socket.IO dùng PostgreSQL 16 là kết quả đã ghi nhận trước đây. E2E PostgreSQL/Socket.IO chưa chạy lại trong lượt này vì script `test:e2e` đã được gỡ ở `904d7bb`.
 
@@ -436,201 +438,220 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 ### S3.2 — Gửi báo cáo `REPORTER` (`POST /api/v1/alerts`) (`P0`)
 
-**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s3.2-reporter-alert`
+**Branch thực tế / PR / Evidence:** `feature/be-s3.2-reporter-alert` đồng bộ `development` tại `d75c5c0`. Lint, build, 52 test Jest và 3 HTTP E2E S3.2 trên PostgreSQL 16 tạm với R2 giả lập PASS. Môi trường Node.js 22.22.2. Chưa mở PR.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S3.1-BE (ảnh), S2.3-BE (FE chọn loại), S7.2-BE (realtime).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Người dùng đã thử gửi báo cáo có và không có ảnh bằng Reporter 2 trên frontend và xác nhận danh sách của Reporter 1 không hiển thị các báo cáo đó. Còn xác minh mở lại ảnh từ bucket riêng tư và phân phối `alert.created` qua Socket.IO với S7.2. Chưa merge.
 
-- [ ] Tạo Alert `source = REPORTER`, `status = NEW`, gắn tối đa 5 ảnh vào `alert_attachments`.
-- [ ] Áp dụng rate limit chống spam cho Reporter (`429 RATE_LIMIT_EXCEEDED`, `FR-ALERT-08`).
-- [ ] Emit `alert.created` sau commit.
+- [x] Tạo Alert `source = REPORTER`, `status = NEW`, gắn tối đa 5 ảnh vào `alert_attachments`.
+- [x] Áp dụng rate limit chống spam cho Reporter (`429 RATE_LIMIT_EXCEEDED`, `FR-ALERT-08`).
+- [x] Emit domain event `alert.created` sau commit.
+- [x] Đọc danh sách/chi tiết báo cáo theo tài khoản qua `GET /alerts/my-reports` và `GET /alerts/:id`.
+- [x] Trả `409 ATTACHMENT_ALREADY_LINKED` khi dùng lại ảnh đã gắn; E2E xác minh không tạo thêm Alert hoặc phát thêm event.
+- [x] Smoke test frontend do người dùng thực hiện: gửi báo cáo có và không có ảnh, xác minh danh sách theo tài khoản Reporter.
+- [ ] Xác nhận phân phối Socket.IO với listener S7.2.
 
 **Verification / integration (bổ sung):**
 
 - [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build` và kiểm thử HTTP trên PostgreSQL 16 với R2 giả lập.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S3.3 — Nhập cảnh báo thủ công & Webhook tự động (`P0`)
 
-**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s3.3-manual-webhook`
+**Branch thực tế / PR / Evidence:** `feature/be-s3.3-manual-webhook`, kiểm thử mã tại `dc14745` trên nền commit merge S3.2 `1954b74`. Backend lint, build, 52 test Jest và 51 HTTP E2E S3.2/S3.3/E4 trên PostgreSQL 16 cô lập PASS. 10 ca của S3.3 bao gồm xác thực webhook, phân quyền nhập tay, rollback và sự kiện nội bộ sau commit. Kiểm thử trên Node.js 22.22.2, chưa xác minh lại trên Node.js 24. Chưa mở PR.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4; S7.2-BE nếu phát event.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã tích hợp A3/A4 vào xác nhận ngay cho OPERATOR/COMMANDER. FE1 dùng API Contract §4.2. Còn review và nghiệm thu trên môi trường chung. Phân phối `alert.created` và `alert.resolved` qua Socket.IO chờ S7.2 (BE4).
 
-- [ ] `POST /api/v1/alerts/manual` (`OPERATOR`): hỗ trợ cờ "Lưu và xác nhận ngay" (`NEW → CONFIRMED` trong 1 transaction).
-- [ ] `POST /api/v1/alerts/automated` (`@Public()` + `ApiKeyGuard`): kiểm tra `x-api-key`, lưu `source = AUTOMATED`, `status = NEW` (`BR-14`).
+- [x] `POST /api/v1/alerts/manual` (`OPERATOR`, `COMMANDER`): lưu `NEW`, lấy `operatorId` từ phiên và phát event nội bộ sau khi lưu.
+- [x] Manual xác nhận ngay cho OPERATOR/COMMANDER. Alert, Incident và audit dùng một transaction; E2E xác minh rollback nếu audit lỗi.
+- [x] `POST /api/v1/alerts/automated` (`@Public()` + `ApiKeyGuard`): kiểm tra `x-api-key`, lưu `source = AUTOMATED`, `status = NEW` (`BR-14`).
+
+**Handoff xác nhận ngay:** Bản ghi `ALERT_CONFIRMED` ghi hai bước tạo và xác nhận trong `metadata.transitions` cùng `incidentId`. Cổng nội bộ A4 dùng riêng cho Alert mới do chính actor nhập.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
-- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+- [x] Đối chiếu AC và lỗi theo API Contract §4.2. Kiểm thử luồng webhook và nhập tay với JWT, danh mục, audit và Incident từ A1/A3/A4 trên PostgreSQL 16.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; HTTP E2E xác minh RBAC, rollback và sự kiện nội bộ sau commit.
+- [x] Chrome với Next.js, NestJS và PostgreSQL 16 cô lập. OPERATOR lưu cảnh báo `NEW` qua `/alerts/new`. COMMANDER xác nhận ngay, nhận mã Incident và mở được trang chi tiết.
+- [x] Người dùng xác nhận thử trên frontend: OPERATOR lưu chờ xử lý, COMMANDER kiểm tra dữ liệu bắt buộc và xác nhận ngay, REPORTER không truy cập được form nhập tay.
+- [ ] Review và merge PR, nghiệm thu trên môi trường chung, xác minh phân phối Socket.IO khi S7.2 sẵn sàng và bàn giao FE1.
 
 ### S3.4 — Hàng đợi `NEW` & Kiểm tra trùng lặp (`P0`)
 
-**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s3.4-alert-queue`
+**Branch thực tế / PR / Evidence:** `feature/be-s3.4-alert-queue` đã đồng bộ `origin/development` tại `7a4e23e` (merge local `0f79d51`). `pnpm lint`, `pnpm test` (55 ca), `pnpm build` và 55 ca HTTP E2E S3.2–S3.4/E4 (4 ca S3.4) PASS trên PostgreSQL 16 cô lập và Node.js 22.22.2. Chưa mở PR.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S3.2-BE/S3.3-BE (nguồn dữ liệu thật), A4.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Hai endpoint và modal dùng API Contract §4.2, đã kiểm thử với Intake S3.3 và Incident từ A4 ở local. Người dùng đã xác nhận kết quả trên frontend. Còn review/merge PR, nghiệm thu trên môi trường chung và bàn giao FE1.
 
-- [ ] `GET /api/v1/alerts`: Sắp xếp theo ưu tiên và `receivedAt`, lọc theo `status`.
-- [ ] `GET /api/v1/alerts/:id/check-duplicate`: Bounding box + Haversine ≤ 100m, lệch ≤ 10 phút (`FR-ALERT-07`, `BR-11`).
+- [x] `GET /api/v1/alerts`: Phân quyền OPERATOR/COMMANDER, phân trang, sắp xếp theo ưu tiên và `receivedAt`, lọc theo `status`.
+- [x] Kiểm thử quy tắc gợi ý trùng Alert cùng loại trên dữ liệu kiểm thử, gồm biên thời gian và ứng viên nằm trong bounding box nhưng ngoài 100 m.
+- [x] `GET /api/v1/alerts/:id/check-duplicate`: Gợi ý Alert/Incident mở cùng loại, lọc bounding box trên PostgreSQL rồi dùng Haversine ≤ 100 m và lệch ≤ 10 phút (`FR-ALERT-07`). Đã kiểm thử cả vùng giao kinh tuyến ±180°.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
-- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+- [x] Đối chiếu AC và API Contract §4.2. HTTP E2E trên PostgreSQL 16 xác minh quyền, lọc trạng thái, phân trang, bỏ qua dữ liệu xóa mềm và gợi ý trùng với Incident từ A4.
+- [x] `pnpm lint`, `pnpm test` và `pnpm build` pass. Test hồi quy S3.2, S3.3 và E4 pass sau đồng bộ nhánh.
+- [x] Chrome với API thật và PostgreSQL 16 cô lập. OPERATOR nhập cảnh báo, xem thứ tự ưu tiên và thời gian chờ, lọc trạng thái, kiểm tra trùng với cả Alert và Incident và mở được chi tiết Incident. REPORTER thấy màn hình 403 khi mở `/alerts`.
+- [x] Người dùng xác nhận kiểm thử frontend ngày 14/12/2026. Hàng đợi, bộ lọc trạng thái, gợi ý trùng, link tới sự cố và phân quyền hiển thị đúng theo hướng dẫn.
+- [ ] Review và merge PR, nghiệm thu trên môi trường chung và bàn giao FE1.
 
 ### S3.5 — Xử lý Alert: Confirm, Dismiss, Merge (`P0`)
 
-**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s3.5-alert-actions`
+**Branch thực tế / PR / Evidence:** `feature/be-s3.5-alert-actions` đã đồng bộ `origin/development` tại `f1640a4` (PR #28, merge local `b55484c`). `pnpm lint`, `pnpm build`, 55 ca Jest và `pnpm test:e4:isolated` (145 ca E2E gồm 7 ca S3.5) PASS trên PostgreSQL 16 cô lập và Node.js 22.22.2. Chưa mở PR.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, S3.2-BE, S7.2-BE; S2.3-BE (FE danh mục).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã chốt OPERATOR xử lý Alert `NEW` qua ba action và hàng đợi trả `allowedActions` cho FE1. Chờ người dùng review, PR/merge và nghiệm thu môi trường chung. Phân phối `alert.resolved` qua Socket.IO chờ S7.2 (BE4). Confirm đã xác minh sao chép metadata ảnh bằng E2E, chưa nghiệm thu tải ảnh R2 bằng tài khoản xử lý sự cố.
 
-- [ ] Tạo `alerts/alert-transitions.ts`.
-- [ ] `POST /api/v1/alerts/:id/confirm` (`TR-AL-01`): Transaction tạo `Incident` (`CONFIRMED`, mã `INC-YYYYMMDD-NNNN`), cập nhật Alert, ghi `incident_logs`, emit `alert.resolved` + `incident.created`.
-- [ ] `POST /api/v1/alerts/:id/dismiss` (`TR-AL-02`): Bắt buộc `reason` (`422 REASON_REQUIRED`), ghi `handledAt`, emit `alert.resolved`.
-- [ ] `POST /api/v1/alerts/:id/merge` (`TR-AL-03`): Gắn vào Incident đang mở, ghi log trên Incident đích, emit `alert.resolved` + `incident.updated`.
+- [x] `alerts/alert-transitions.ts` khai báo TR-AL-01, TR-AL-02 và TR-AL-03. Đã kiểm thử với vai trò OPERATOR theo bảng chuyển trạng thái.
+- [x] `POST /api/v1/alerts/:id/confirm` (`TR-AL-01`): Transaction tạo `Incident` (`CONFIRMED`, mã `INC-YYYYMMDD-NNNN`), cập nhật Alert, sao chép metadata ảnh và ghi `incident_logs`; phát `alert.resolved` + `incident.created` sau commit.
+- [x] `POST /api/v1/alerts/:id/dismiss` (`TR-AL-02`): Chỉ OPERATOR, bắt buộc `reason` (`422 REASON_REQUIRED`), ghi `handledAt` và phát event nội bộ `alert.resolved` sau commit.
+- [x] `POST /api/v1/alerts/:id/merge` (`TR-AL-03`): Gắn vào Incident đang mở, ghi log trên Incident đích, phát `alert.resolved` + `incident.updated` sau commit.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
-- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+- [x] Đối chiếu AC và API Contract §4.2. Kiểm thử guard, `allowedActions` theo role/trạng thái, lý do bắt buộc, phân loại, trạng thái Incident đích, rollback, request đồng thời và sự kiện nội bộ sau commit.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build` và `pnpm test:e4:isolated` pass.
+- [x] Chrome với API thật. OPERATOR xác nhận, loại bỏ và gộp thành công. Nhật ký Incident hiện mục gộp. COMMANDER chỉ thấy thao tác kiểm tra trùng.
+- [ ] Review và merge PR, nghiệm thu trên môi trường chung, kiểm tra phân phối Socket.IO khi S7.2 sẵn sàng và bàn giao FE1.
 
 ---
 
 ## E4 — Quản lý Sự cố & Nhật ký Bất biến (`incidents`, `incident-logs`)
 
+**Evidence cục bộ 12/12/2026:** người giao việc yêu cầu triển khai toàn bộ backend E4; bám state machine, đồng bộ API §4.3 trước code. 10 endpoint E4 đã nối AppModule. `pnpm lint`, `pnpm build`, `pnpm test` (49/49) và `pnpm test:e4:isolated` (96/96, PostgreSQL 16/HTTP/Socket thật) PASS. Không thêm entity/schema/dependency, không sửa frontend. File test `backend/test/incidents.e2e-spec.ts` có 38 test, audit DB có 5 test; phần còn lại là regression E0/E1/E2/S7.1. Các fixture Dispatch không đồng nghĩa E6 API hoặc Golden Flow đầy đủ đã xong. Chưa commit/PR/review/merge hoặc nghiệm thu FE, nên Story giữ IN_PROGRESS và bảng Epic tổng hợp chưa nâng DONE.
+
 ### S4.1 — Tạo sự cố trực tiếp & Xác nhận `NEW → CONFIRMED` (`P0`)
 
-**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s4.1-incident-create`
+**Branch thực tế / PR / Evidence:** working tree `development`, chưa commit/PR; xem evidence E4 ở trên. · **Branch gợi ý:** `feature/be-s4.1-incident-create`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** code/test cục bộ đã kiểm chứng; chờ review/merge và consumer tích hợp FE/E3/E6. Không tự xác nhận PR/consumer đã nghiệm thu.
 
-- [ ] `POST /api/v1/incidents` (`OPERATOR`, `COMMANDER`): sinh mã duy nhất `INC-YYYYMMDD-NNNN` (`BR-01`).
-- [ ] `POST /api/v1/incidents/:id/confirm` (`TR-IN-01`): kiểm tra đủ loại, priority, tọa độ.
+- [x] `POST /api/v1/incidents` (`OPERATOR`, `COMMANDER`): sinh mã duy nhất `INC-YYYYMMDD-NNNN` (`BR-01`).
+- [x] `POST /api/v1/incidents/:id/confirm` (`TR-IN-01`): kiểm tra đủ loại, priority, tọa độ.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S4.2 — Danh sách, Chi tiết (`allowedActions`) & Che SĐT (`P0`)
 
-**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s4.2-incident-read`
+**Branch thực tế / PR / Evidence:** working tree `development`, chưa commit/PR; xem evidence E4 ở trên. · **Branch gợi ý:** `feature/be-s4.2-incident-read`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A4; A5/S6.1-BE (scope RESPONDER thật).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** code/test cục bộ đã kiểm chứng; chờ review/merge và consumer tích hợp FE/E3/E6. Không tự xác nhận PR/consumer đã nghiệm thu.
 
-- [ ] `GET /api/v1/incidents`: Phân trang, lọc đa tiêu chí, tìm kiếm theo mã/tiêu đề; áp dụng Data Scope (`REPORTER` own, `RESPONDER` được giao, `OPERATOR`/`COMMANDER`/`ADMIN` toàn bộ).
-- [ ] `GET /api/v1/incidents/:id`: Trả về kèm `allowedActions` tính từ `incident-transitions.ts` + role.
-- [ ] Che `reporter.phone` với mọi role không phải `OPERATOR`/`COMMANDER` (`BR-09`).
+- [x] `GET /api/v1/incidents`: Phân trang, lọc đa tiêu chí, tìm kiếm theo mã/tiêu đề; áp dụng Data Scope (`REPORTER` own, `RESPONDER` được giao, `OPERATOR`/`COMMANDER`/`ADMIN` toàn bộ).
+- [x] `GET /api/v1/incidents/:id`: Trả về kèm `allowedActions` tính từ `incident-transitions.ts` + role.
+- [x] Che `reporter.phone` với mọi role không phải `OPERATOR`/`COMMANDER` (`BR-09`).
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S4.3 — Cập nhật thông tin & Đổi mức ưu tiên (`P0`)
 
-**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s4.3-incident-update`
+**Branch thực tế / PR / Evidence:** working tree `development`, chưa commit/PR; xem evidence E4 ở trên. · **Branch gợi ý:** `feature/be-s4.3-incident-update`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, S7.2-BE.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** code/test cục bộ đã kiểm chứng; chờ review/merge và consumer tích hợp FE/E3/E6. Không tự xác nhận PR/consumer đã nghiệm thu.
 
-- [ ] `PATCH /api/v1/incidents/:id`: Kiểm tra `@VersionColumn`, ghi log giá trị cũ/mới.
-- [ ] `PATCH /api/v1/incidents/:id/priority`: Bắt buộc `reason` (`BR-12`), ghi log, emit `incident.updated`.
+- [x] `PATCH /api/v1/incidents/:id`: Kiểm tra expected version dưới row lock + UPDATE có điều kiện `id + version`, ghi log giá trị cũ/mới.
+- [x] `PATCH /api/v1/incidents/:id/priority`: Bắt buộc `reason` (`BR-12`), ghi log, emit `incident.updated`.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S4.4 — Đóng, Hủy & Mở lại sự cố (`P0`)
 
-**Owner tham chiếu:** BE3 + BE1/BE4 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE3 + BE1/BE4 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s4.4-incident-lifecycle`
+**Branch thực tế / PR / Evidence:** working tree `development`, chưa commit/PR; xem evidence E4 ở trên. · **Branch gợi ý:** `feature/be-s4.4-incident-lifecycle`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, A5, S6.1-BE, S6.2-BE, S7.2-BE; S8.1-BE (thông báo đóng).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** code/test cục bộ đã kiểm chứng; chờ review/merge và consumer tích hợp FE/E3/E6. Không tự xác nhận PR/consumer đã nghiệm thu.
 
-- [ ] `POST /api/v1/incidents/:id/close` (`TR-IN-07`): `RESOLVED → CLOSED`, bắt buộc `resolutionNote` (`422 RESOLUTION_REQUIRED`).
-- [ ] `POST /api/v1/incidents/:id/cancel` (`TR-IN-08`): Bắt buộc `reason`; transaction lock `INCIDENT → DISPATCH → UNIT`, thu hồi mọi lệnh active, giải phóng Unit.
-- [ ] `POST /api/v1/incidents/:id/reopen` (`TR-IN-09`, chỉ `COMMANDER`): `RESOLVED/CLOSED → CONFIRMED`, bắt buộc `reason`, giữ lệnh cũ, không reset SLA.
+- [x] `POST /api/v1/incidents/:id/close` (`TR-IN-07`): `RESOLVED → CLOSED`, bắt buộc `resolutionNote` (`422 RESOLUTION_REQUIRED`).
+- [x] `POST /api/v1/incidents/:id/cancel` (`TR-IN-08`): Bắt buộc `reason`; transaction lock `INCIDENT → DISPATCH → UNIT`, thu hồi mọi lệnh active, giải phóng Unit.
+- [x] `POST /api/v1/incidents/:id/reopen` (`TR-IN-09`, chỉ `COMMANDER`): `RESOLVED/CLOSED → CONFIRMED`, bắt buộc `reason`, giữ lệnh cũ, không reset SLA.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S4.5 — Nhật ký bất biến `incident-logs` (`P0`)
 
-**Owner tham chiếu:** BE2 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE2 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s4.5-incident-logs`
+**Branch thực tế / PR / Evidence:** working tree `development` trên nền `5217440` (12/12/2026), chưa commit/PR; A3 có 3 unit test và 5 integration test PostgreSQL thật, cộng test role/scope/Timeline HTTP E4. Tổng regression: 49 unit/HTTP-mock test, 96 E2E/integration test PASS. · **Branch gợi ý:** `feature/be-s4.5-incident-logs`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4; S6.1-BE (scope RESPONDER thật).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** code/test cục bộ đã kiểm chứng; chờ review/merge và consumer tích hợp FE/E3/E6. Không tự xác nhận PR/consumer đã nghiệm thu.
 
-- [ ] `IncidentLogsService.record(...)` chạy trong cùng transaction của nghiệp vụ.
-- [ ] `GET /api/v1/incidents/:id/logs`: Timeline theo thời gian (chặn `REPORTER`).
-- [ ] Đảm bảo bảng `incident_logs` không có API sửa/xóa (`FR-LOG-02`).
+- [x] `IncidentLogsService.record(...)` chạy trong cùng transaction của nghiệp vụ.
+- [x] `GET /api/v1/incidents/:id/logs`: Timeline theo thời gian (chặn `REPORTER`).
+- [x] Đảm bảo bảng `incident_logs` không có API sửa/xóa (`FR-LOG-02`).
+
+**Phạm vi đã làm:** audit writer dùng chung, Timeline HTTP có role/scope và actor allowlist. Các mutation E4 và workflow hủy ghi audit cùng transaction; lỗi audit cuối workflow rollback cả Incident/Dispatch/Unit/version/log, không emit. Các endpoint sửa/xóa logs trả 404. Review/merge và tích hợp producer E3/E6 đầy đủ chưa thực hiện; không coi S4.5/E4 DONE.
+
+**Contract E4 đã triển khai theo yêu cầu toàn bộ:** xem API §4.3 (12/12/2026). Tạo trực tiếp NEW, chặn core edit ở RESOLVED, Timeline chặn REPORTER. Narrow adapters và workflow riêng hỗ trợ hủy/release; listener notification/realtime chỉ phục vụ các event E4, không đánh E6/E8/S7.2 đầy đủ đã xong. `createFromAlert(manager, dto, actor, source)` cung cấp transaction port cho E3, không tự update Alert/copy ảnh/emit trước commit. Hàm derive dùng chung vẫn dành cho producer Dispatch tương lai, không gọi khi REOPEN/CANCEL.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---
@@ -639,64 +660,64 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 ### S5.1 — Danh bạ lực lượng (`P0`)
 
-**Owner tham chiếu:** BE4 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE4 · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s5.1-units`
+**Branch thực tế / PR / Evidence:** `development` (gói E5 từ feature/e5-units, chờ người dùng kiểm tra/tự commit); 13/12/2026: lint/build, 52 unit tests và 121 HTTP/PostgreSQL/Socket.IO tests PASS; F1/F2/F3 đã sửa và có regression; xem [nghiệm thu E5](../../07-testing/epic5.md) · **Branch gợi ý:** `feature/be-s5.1-units`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã triển khai local theo contract đã chốt; chờ review/commit/merge để handoff AVAILABLE. Dùng adapter Dispatch của E4 để kiểm tra lệnh active; không triển khai producer E6 hoặc đánh DONE A5/S7.2.
 
-- [ ] `GET /api/v1/units`, `POST /api/v1/units`, `PATCH /api/v1/units/:id` (`ADMIN`, `OPERATOR`). Chặn đặt tay `BUSY`.
+- [x] `GET /api/v1/units`, `POST /api/v1/units`, `PATCH /api/v1/units/:id` (GET: ADMIN/OPERATOR/COMMANDER; POST/PATCH: ADMIN/OPERATOR). Chặn đặt tay `BUSY`.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S5.2 — Ca trực & Vị trí lực lượng (`P0`)
 
-**Owner tham chiếu:** BE4 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE4 · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s5.2-unit-status-location`
+**Branch thực tế / PR / Evidence:** `development` (gói E5 từ feature/e5-units, chờ người dùng kiểm tra/tự commit); 13/12/2026: lint/build, 52 unit tests và 121 HTTP/PostgreSQL/Socket.IO tests PASS; F1/F2/F3 đã sửa và có regression; xem [nghiệm thu E5](../../07-testing/epic5.md) · **Branch gợi ý:** `feature/be-s5.2-unit-status-location`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S5.1-BE, A5, S7.2-BE.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã triển khai local theo contract đã chốt; chờ review/commit/merge để handoff AVAILABLE. Dùng adapter Dispatch của E4 để kiểm tra lệnh active; không triển khai producer E6 hoặc đánh DONE A5/S7.2.
 
-- [ ] `units/unit-transitions.ts`.
-- [ ] `PATCH /api/v1/units/:id/status`: `AVAILABLE ↔ OFFLINE` (chặn `BUSY → OFFLINE` bằng `409 UNIT_HAS_ACTIVE_DISPATCH`, kiểm tra scope `unitId` cho `RESPONDER`).
-- [ ] `PATCH /api/v1/units/:id/location`: Cập nhật tọa độ thủ công, emit `unit.updated`.
+- [x] `units/unit-transitions.ts`.
+- [x] `PATCH /api/v1/units/:id/status`: `AVAILABLE ↔ OFFLINE` (chặn `BUSY → OFFLINE` bằng `409 UNIT_HAS_ACTIVE_DISPATCH`, kiểm tra scope `unitId` cho `RESPONDER`).
+- [x] `PATCH /api/v1/units/:id/location`: Cập nhật tọa độ thủ công, emit `unit.updated`.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S5.3 — Gợi ý lực lượng điều phối (`P0`)
 
-**Owner tham chiếu:** BE4 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE4 · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s5.3-unit-suggestions`
+**Branch thực tế / PR / Evidence:** `development` (gói E5 từ feature/e5-units, chờ người dùng kiểm tra/tự commit); 13/12/2026: lint/build, 52 unit tests và 121 HTTP/PostgreSQL/Socket.IO tests PASS; F1/F2/F3 đã sửa và có regression; xem [nghiệm thu E5](../../07-testing/epic5.md) · **Branch gợi ý:** `feature/be-s5.3-unit-suggestions`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S5.1-BE, A4; S2.3-BE (danh mục cập nhật thật).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Đã triển khai local theo contract đã chốt; chờ review/commit/merge để handoff AVAILABLE. Dùng adapter Dispatch của E4 để kiểm tra lệnh active; không triển khai producer E6 hoặc đánh DONE A5/S7.2.
 
-- [ ] `GET /api/v1/units/suggestions?incidentId=...`: Lọc `AVAILABLE`, sắp xếp theo thứ tự `suggestedUnitTypes` trước (`BR-15`), khoảng cách Haversine (mét) tăng dần sau.
+- [x] `GET /api/v1/units/suggestions?incidentId=...`: Lọc `AVAILABLE`, sắp xếp theo thứ tự `suggestedUnitTypes` trước (`BR-15`), khoảng cách Haversine (mét) tăng dần sau.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---

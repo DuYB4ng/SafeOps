@@ -24,30 +24,33 @@ Bối cảnh và quy trình xem [`overview.md`](overview.md); yêu cầu chi ti�
 
 Ký hiệu: ✔ được phép · — không · (own) chỉ với dữ liệu của chính mình · (unit) chỉ với lực lượng của mình.
 
-| Chức năng                             | REPORTER | OPERATOR   | RESPONDER   | COMMANDER | ADMIN       |
-| ------------------------------------- | -------- | ---------- | ----------- | --------- | ----------- |
-| Đăng ký / đăng nhập                   | ✔        | ✔          | ✔           | ✔         | ✔           |
-| Gửi báo cáo sự cố                     | ✔        | ✔          | ✔           | ✔         | —           |
-| Xem báo cáo đã gửi                    | (own)    | ✔          | —           | ✔         | —           |
-| Xem hàng đợi cảnh báo                 | —        | ✔          | —           | ✔         | —           |
-| Xác nhận / loại bỏ / gộp cảnh báo     | —        | ✔          | —           | —         | —           |
-| Tạo sự cố trực tiếp                   | —        | ✔          | —           | ✔         | —           |
-| Sửa thông tin sự cố                   | —        | ✔          | —           | ✔         | —           |
-| Xem danh sách / chi tiết sự cố        | (own)    | ✔          | (được giao) | ✔         | ✔ (chỉ đọc) |
-| Hủy sự cố                             | —        | ✔          | —           | ✔         | —           |
-| Đóng sự cố                            | —        | ✔          | —           | ✔         | —           |
-| Mở lại sự cố                          | —        | —          | —           | ✔         | —           |
-| Xem bản đồ điều hành                  | —        | ✔          | (được giao) | ✔         | ✔           |
-| Xem bản đồ khu vực cư dân `/area-map` | ✔        | —          | —           | —         | —           |
-| Quản lý lực lượng                     | —        | ✔          | —           | ✔         | ✔           |
-| Giao / thu hồi lệnh điều phối         | —        | ✔          | —           | ✔         | —           |
-| Nhận / từ chối / cập nhật lệnh        | —        | —          | (unit)      | —         | —           |
-| Xem dashboard thống kê                | —        | ✔ (cơ bản) | —           | ✔         | ✔           |
-| Xem nhật ký sự cố                     | —        | ✔          | (được giao) | ✔         | ✔           |
-| Quản lý người dùng                    | —        | —          | —           | —         | ✔           |
-| Quản lý danh mục / cấu hình           | —        | —          | —           | —         | ✔           |
+| Chức năng                                                     | REPORTER | OPERATOR   | RESPONDER   | COMMANDER | ADMIN       |
+| ------------------------------------------------------------- | -------- | ---------- | ----------- | --------- | ----------- |
+| Đăng ký / đăng nhập                                           | ✔        | ✔          | ✔           | ✔         | ✔           |
+| Gửi báo cáo sự cố                                             | ✔        | ✔          | ✔           | ✔         | —           |
+| Xem báo cáo đã gửi                                            | (own)    | ✔          | —           | ✔         | —           |
+| Xem hàng đợi cảnh báo                                         | —        | ✔          | —           | ✔         | —           |
+| Nhập tay / xác nhận ngay cảnh báo vừa nhập trong cùng yêu cầu | —        | ✔          | —           | ✔         | —           |
+| Xác nhận / loại bỏ / gộp cảnh báo                             | —        | ✔          | —           | —         | —           |
+| Tạo sự cố trực tiếp                                           | —        | ✔          | —           | ✔         | —           |
+| Sửa thông tin sự cố                                           | —        | ✔          | —           | ✔         | —           |
+| Xem danh sách / chi tiết sự cố                                | (own)    | ✔          | (được giao) | ✔         | ✔ (chỉ đọc) |
+| Hủy sự cố                                                     | —        | ✔          | —           | ✔         | —           |
+| Đóng sự cố                                                    | —        | ✔          | —           | ✔         | —           |
+| Mở lại sự cố                                                  | —        | —          | —           | ✔         | —           |
+| Xem bản đồ điều hành                                          | —        | ✔          | (được giao) | ✔         | ✔           |
+| Xem bản đồ khu vực cư dân `/area-map`                         | ✔        | —          | —           | —         | —           |
+| Quản lý lực lượng                                             | —        | ✔          | —           | ✔         | ✔           |
+| Giao / thu hồi lệnh điều phối                                 | —        | ✔          | —           | ✔         | —           |
+| Nhận / từ chối / cập nhật lệnh                                | —        | —          | (unit)      | —         | —           |
+| Xem dashboard thống kê                                        | —        | ✔ (cơ bản) | —           | ✔         | ✔           |
+| Xem nhật ký sự cố                                             | —        | ✔          | (được giao) | ✔         | ✔           |
+| Quản lý người dùng                                            | —        | —          | —           | —         | ✔           |
+| Quản lý danh mục / cấu hình                                   | —        | —          | —           | —         | ✔           |
 
 > Ma trận này là đề xuất. Chi tiết "được giao" và "own" phải được kiểm tra ở backend (xem FR-AUTH-05).
+
+**E5, quyền chi tiết đã chốt 13/12/2026:** danh bạ GET cho OPERATOR/COMMANDER/ADMIN; POST/PATCH thông tin cho OPERATOR/ADMIN. Status cho OPERATOR/COMMANDER và RESPONDER đúng đơn vị; location cho OPERATOR và RESPONDER đúng đơn vị. RESPONDER được GET chi tiết duy nhất đơn vị mình để tự phục vụ; không được xem danh bạ hoặc gợi ý của đội khác. ADMIN không thay status/location; COMMANDER không POST/PATCH thông tin/location. `allowedActions` do backend quyết định, kiểm tra scope ở service và guard ở controller.
 
 `/area-map` là bản đồ địa lý riêng cho cư dân, mặc định tại UTH Võ Oanh, hỗ trợ GPS/bán kính và lớp minh họa tùy chọn. Chưa có API công khai sự cố cộng đồng: không gọi API điều hành hoặc mở quyền xem báo cáo của người khác. Không diễn giải việc chưa có dữ liệu thành khu vực an toàn. Lớp minh họa mặc định tắt, mỗi điểm được ghi rõ dữ liệu mẫu.
 
@@ -57,7 +60,7 @@ Ký hiệu: ✔ được phép · — không · (own) chỉ với dữ liệu c�
 
 | Từ                                                 | Sang                 | Ai được thực hiện   | Điều kiện                                     |
 | -------------------------------------------------- | -------------------- | ------------------- | --------------------------------------------- |
-| `NEW`                                              | `CONFIRMED`          | OPERATOR            | Đã có loại, mức ưu tiên, vị trí               |
+| `NEW`                                              | `CONFIRMED`          | OPERATOR, COMMANDER | Đã có loại, mức ưu tiên, vị trí               |
 | `CONFIRMED`                                        | `DISPATCHED`         | OPERATOR            | Đã giao ít nhất một lệnh                      |
 | `DISPATCHED`                                       | `IN_PROGRESS`        | Hệ thống            | Có lệnh chuyển sang `ON_SCENE`                |
 | `IN_PROGRESS`                                      | `RESOLVED`           | Hệ thống            | Mọi lệnh đang hoạt động đã `DONE`             |

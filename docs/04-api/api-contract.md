@@ -140,14 +140,15 @@ Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng 
 
 | Phương thức | Đường dẫn                            | Vai trò                                          | Mô tả                                         |
 | ----------- | ------------------------------------ | ------------------------------------------------ | --------------------------------------------- |
-| `POST`      | `/api/v1/alerts`                     | REPORTER, OPERATOR, COMMANDER                    | Gửi báo cáo / nhập cảnh báo thủ công          |
+| `POST`      | `/api/v1/alerts`                     | REPORTER                                         | Gửi báo cáo của chính mình                    |
+| `POST`      | `/api/v1/alerts/manual`              | OPERATOR, COMMANDER                              | Nhập tay, có thể xác nhận ngay                |
 | `POST`      | `/api/v1/alerts/automated`           | API Key (`x-api-key`)                            | Nguồn tự động (cảm biến, camera) gửi cảnh báo |
 | `GET`       | `/api/v1/alerts`                     | OPERATOR, COMMANDER                              | Lấy hàng đợi cảnh báo (chờ xác nhận)          |
 | `GET`       | `/api/v1/alerts/my-reports`          | REPORTER                                         | Lấy danh sách báo cáo do tài khoản tự gửi     |
 | `GET`       | `/api/v1/alerts/:id`                 | OPERATOR, COMMANDER, REPORTER (chỉ xem của mình) | Chi tiết cảnh báo                             |
-| `POST`      | `/api/v1/alerts/:id/confirm`         | OPERATOR, COMMANDER                              | Xác nhận cảnh báo -> Tạo sự cố (Incident)     |
-| `POST`      | `/api/v1/alerts/:id/dismiss`         | OPERATOR, COMMANDER                              | Loại bỏ cảnh báo (bắt buộc kèm lý do)         |
-| `POST`      | `/api/v1/alerts/:id/merge`           | OPERATOR, COMMANDER                              | Gộp cảnh báo vào sự cố đang hoạt động         |
+| `POST`      | `/api/v1/alerts/:id/confirm`         | OPERATOR                                         | Xác nhận cảnh báo -> Tạo sự cố (Incident)     |
+| `POST`      | `/api/v1/alerts/:id/dismiss`         | OPERATOR                                         | Loại bỏ cảnh báo (bắt buộc kèm lý do)         |
+| `POST`      | `/api/v1/alerts/:id/merge`           | OPERATOR                                         | Gộp cảnh báo vào sự cố đang hoạt động         |
 | `GET`       | `/api/v1/alerts/:id/check-duplicate` | OPERATOR, COMMANDER                              | Kiểm tra các sự cố tương đồng lân cận         |
 
 ---
@@ -165,21 +166,29 @@ Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng 
 | `POST`      | `/api/v1/incidents/:id/close`    | OPERATOR, COMMANDER                                                                | Đóng sự cố (bắt buộc ghi nhận kết quả xử lý)     |
 | `POST`      | `/api/v1/incidents/:id/cancel`   | OPERATOR, COMMANDER                                                                | Hủy sự cố (bắt buộc kèm lý do)                   |
 | `POST`      | `/api/v1/incidents/:id/reopen`   | COMMANDER                                                                          | Mở lại sự cố đã hoàn thành/đóng                  |
-| `GET`       | `/api/v1/incidents/:id/logs`     | Theo quyền xem sự cố                                                               | Lấy toàn bộ timeline/nhật ký sự cố               |
+| `GET`       | `/api/v1/incidents/:id/logs`     | OPERATOR, COMMANDER, ADMIN; RESPONDER (được giao); không REPORTER                  | Lấy toàn bộ timeline/nhật ký nội bộ              |
 
 ---
 
 ### 3.6 Quản lý lực lượng (`/api/v1/units`)
 
-| Phương thức | Đường dẫn                    | Vai trò                                      | Mô tả                                       |
-| ----------- | ---------------------------- | -------------------------------------------- | ------------------------------------------- |
-| `GET`       | `/api/v1/units`              | OPERATOR, COMMANDER, ADMIN                   | Danh sách lực lượng & trạng thái            |
-| `GET`       | `/api/v1/units/suggestions`  | OPERATOR, COMMANDER                          | Gợi ý lực lượng sẵn sàng theo vị trí sự cố  |
-| `GET`       | `/api/v1/units/:id`          | OPERATOR, COMMANDER, ADMIN                   | Chi tiết lực lượng                          |
-| `POST`      | `/api/v1/units`              | ADMIN, OPERATOR                              | Thêm mới lực lượng                          |
-| `PATCH`     | `/api/v1/units/:id`          | ADMIN, OPERATOR                              | Cập nhật thông tin lực lượng                |
-| `PATCH`     | `/api/v1/units/:id/status`   | RESPONDER (đơn vị mình), OPERATOR, COMMANDER | Cập nhật trạng thái `AVAILABLE` / `OFFLINE` |
-| `PATCH`     | `/api/v1/units/:id/location` | RESPONDER (đơn vị mình), OPERATOR            | Cập nhật vị trí thủ công                    |
+**E5 — contract triển khai (13/12/2026):** `GET /units?page=1&limit=20&type=SECURITY&status=AVAILABLE&search=...` dùng envelope phân trang §2.2, sắp xếp tên rồi ID; `search` tìm tên/khu vực không phân biệt hoa thường. POST nhận `name`, `type`, `area?`, `contactInfo?`, `latitude?`, `longitude?`; trạng thái ban đầu luôn OFFLINE, không nhận `status`, `id` hoặc `version`. PATCH thông tin chỉ nhận `name?`, `type?`, `area?`, `contactInfo?` và `version` bắt buộc; không nhận trạng thái hoặc tọa độ. Tên trim, dài 1–255; chuỗi không chứa NUL; tọa độ JSON number, tối đa 7 chữ số thập phân, latitude [-90,90], longitude [-180,180]. Tọa độ phải có đủ cặp, hoặc cả hai null để xóa. PATCH rỗng (chỉ version) trả 400. Không có DELETE; bản ghi đã xóa mềm trả 404.
+
+Mỗi bản ghi trả `id`, `name`, `type`, `status`, `area`, `contactInfo`, `latitude`, `longitude`, `version`, `createdAt`, `updatedAt`, `allowedActions`. Detail bổ sung `members` chỉ gồm ID/tên/trạng thái hoạt động của RESPONDER thuộc đơn vị; không trả password/hash/token. Frontend chỉ render nút từ `allowedActions`; metadata danh sách có `allowedActions` cho thao tác CREATE ngay cả khi danh sách rỗng. Mutation kiểm tra expected `version` dưới khóa Unit và UPDATE có điều kiện id+version; version lệch trả `409 CONCURRENT_MODIFICATION`. Sự kiện `unit.updated` chỉ phát sau commit và chỉ có payload tối thiểu theo realtime contract.
+
+`GET /units/suggestions?incidentId=<UUID>` trả `{incidentId, data:[...]}` trong envelope chuẩn. Incident lấy qua service E4, kiểm tra quyền đọc. Chỉ lấy Unit AVAILABLE, chưa xóa mềm; ưu tiên thứ tự `incidentType.suggestedUnitTypes`, sau đó Haversine mét, rồi tên/ID để ổn định. Mỗi dòng có Unit fields, `distanceMeters` (number hoặc null), `recommended`, `groupLabel` ("Phù hợp nhất" / "Đơn vị sẵn sàng khác"). Đơn vị thiếu một trong hai tọa độ vẫn được liệt kê với khoảng cách null, xếp cuối trong cùng nhóm chuyên môn; không bịa vị trí. Incident không có/đã xóa trả 404; UUID sai trả 400. Gợi ý là snapshot, không tạo Dispatch hoặc đặt BUSY; E6 phải kiểm tra lại Unit dưới khóa khi giao lệnh. FE hiển thị gợi ý chỉ đọc ở E5; giao lệnh được tích hợp khi producer E6 sẵn sàng.
+
+| Phương thức | Đường dẫn                    | Vai trò                                             | Mô tả                                       |
+| ----------- | ---------------------------- | --------------------------------------------------- | ------------------------------------------- |
+| `GET`       | `/api/v1/units`              | OPERATOR, COMMANDER, ADMIN                          | Danh sách lực lượng & trạng thái            |
+| `GET`       | `/api/v1/units/suggestions`  | OPERATOR, COMMANDER                                 | Gợi ý lực lượng sẵn sàng theo vị trí sự cố  |
+| `GET`       | `/api/v1/units/:id`          | OPERATOR, COMMANDER, ADMIN; RESPONDER (đơn vị mình) | Chi tiết lực lượng                          |
+| `POST`      | `/api/v1/units`              | ADMIN, OPERATOR                                     | Thêm mới lực lượng                          |
+| `PATCH`     | `/api/v1/units/:id`          | ADMIN, OPERATOR                                     | Cập nhật thông tin lực lượng                |
+| `PATCH`     | `/api/v1/units/:id/status`   | RESPONDER (đơn vị mình), OPERATOR, COMMANDER        | Cập nhật trạng thái `AVAILABLE` / `OFFLINE` |
+| `PATCH`     | `/api/v1/units/:id/location` | RESPONDER (đơn vị mình), OPERATOR                   | Cập nhật vị trí thủ công                    |
+
+**Quyền chốt E5 — 13/12/2026:** theo quyết định người dùng, giữ quyền status/location trong bảng trên; mở GET detail cho RESPONDER đúng `unitId` (không mở danh bạ/suggestions cho RESPONDER). ADMIN không đổi ca trực/vị trí; COMMANDER không tạo/sửa danh bạ hoặc cập nhật vị trí. PATCH thông tin **không nhận latitude/longitude** để tránh đi vòng quyền location; POST có thể đặt vị trí ban đầu. Status/location yêu cầu `version` như PATCH thông tin; location bắt buộc đủ cặp hoặc cả hai null. BUSY hoặc tồn tại Dispatch ASSIGNED/ACCEPTED/EN_ROUTE/ON_SCENE chặn đổi ca với `409 UNIT_HAS_ACTIVE_DISPATCH`; không khóa ngược Dispatch sau Unit. Kiểm tra Dispatch qua service sở hữu, transaction ca trực khóa Unit; producer E6 phải khóa Unit trước khi ghi lệnh/thay đổi tính khả dụng. GET list meta `allowedActions` chỉ chứa CREATE cho ADMIN/OPERATOR. Mỗi Unit trả UPDATE cho ADMIN/OPERATOR, UPDATE_LOCATION theo quyền; SET_AVAILABLE/SET_OFFLINE chỉ khi đúng quyền, trạng thái và không có lệnh active. Sự kiện emit sau commit; listener lỗi được ghi log, không biến một transaction đã commit thành HTTP rollback giả.
 
 ---
 
@@ -325,6 +334,22 @@ Mỗi request cần xác thực gắn với revision của phiên khi gửi. Cli
 
 ### 4.2 Module Alerts
 
+#### `GET /api/v1/alerts`
+
+Hàng đợi dành cho `OPERATOR` và `COMMANDER` dùng Bearer JWT. Thiếu phiên hợp lệ trả `401`, sai vai trò trả `403 FORBIDDEN_ROLE`.
+
+- Query nhận `status` (`NEW` mặc định, `CONFIRMED`, `DISMISSED`, `MERGED`) và `page`, `limit` theo §2.2. Query không hợp lệ trả `400 VALIDATION_FAILED`.
+- Kết quả `200` dùng envelope phân trang §2.2. Mỗi phần tử gồm `id`, `source`, `description`, `status`, `priority`, `incidentType` (`{ id, code, name }`), `locationDescription`, `receivedAt`, `handledAt`. Phân loại, ưu tiên, mô tả vị trí và thời điểm xử lý có thể là `null`. Thời điểm dùng ISO 8601. Danh sách bỏ qua cảnh báo đã xóa mềm và không trả thông tin liên hệ.
+- Thứ tự là `CRITICAL`, `HIGH`, `MEDIUM`, `LOW` rồi chưa phân mức. Trong cùng mức, cảnh báo nhận trước đứng trước. Khi trùng thời điểm, sắp theo `id` tăng dần để phân trang ổn định. FE tính thời gian chờ từ `receivedAt` đến thời điểm hiện tại hoặc `handledAt` nếu đã xử lý.
+- Mỗi phần tử trả `allowedActions`. Với OPERATOR và cảnh báo `NEW`, mảng gồm `CONFIRM`, `DISMISS`, `MERGE`. Với COMMANDER hoặc cảnh báo đã xử lý, mảng rỗng. UI dùng trường này để hiển thị nút xử lý. Quyền xem hàng đợi và kiểm tra trùng vẫn dành cho cả hai vai trò.
+
+#### `GET /api/v1/alerts/:id/check-duplicate`
+
+JWT bắt buộc cho `OPERATOR` và `COMMANDER`. Kết quả chỉ gợi ý các bản ghi cùng loại trong bán kính tối đa 100 m và lệch tối đa 10 phút so với thời điểm nhận Alert đang kiểm tra. Với Incident, dùng thời điểm tạo. Alert ứng viên phải là `NEW`; Incident ứng viên phải ở `NEW`, `CONFIRMED`, `DISPATCHED` hoặc `IN_PROGRESS`.
+
+- `200 OK` trả `data.alerts` gồm `id`, `description`, `receivedAt`, `distanceMeters`; `data.incidents` gồm `id`, `code`, `title`, `status`, `createdAt`, `distanceMeters`. Mỗi mảng sắp theo khoảng cách rồi ID. Cảnh báo chưa có loại trả hai mảng rỗng.
+- UUID sai trả `400`, thiếu phiên trả `401`, sai vai trò trả `403`. Alert không tồn tại hoặc đã xóa mềm trả `404`. Bản ghi đã xóa mềm và Alert đang kiểm tra bị loại khỏi kết quả.
+
 #### `POST /api/v1/alerts`
 
 - **Request Body:**
@@ -343,10 +368,13 @@ Mỗi request cần xác thực gắn với revision của phiên khi gửi. Cli
 
 _(Ghi chú: Đối với REPORTER thì `incidentTypeId` và `priority` là tùy chọn)_.
 
+Với REPORTER, backend lấy người gửi từ phiên hiện tại và tạo cảnh báo `NEW`. Loại và mức ưu tiên có thể để trống cho tới khi SOC phân loại. Mỗi tài khoản gửi tối đa 5 báo cáo trong 60 giây, vượt giới hạn trả `429 RATE_LIMIT_EXCEEDED`. Mỗi báo cáo nhận tối đa 5 ID tải lên khác nhau, thuộc đúng người gửi. ID đã gắn vào cảnh báo khác trả `409 ATTACHMENT_ALREADY_LINKED`.
+
 - **Response `201 Created`:**
 
 ```json
 {
+  "success": true,
   "statusCode": 201,
   "data": {
     "id": "7fae98f0-1c09-41e9-92c2-b5e09f7a77e3",
@@ -356,13 +384,30 @@ _(Ghi chú: Đối với REPORTER thì `incidentTypeId` và `priority` là tùy 
     "latitude": 10.7635,
     "longitude": 106.662,
     "receivedAt": "2026-11-24T08:15:00.000Z"
-  }
+  },
+  "timestamp": "2026-11-24T08:00:00.000Z",
+  "requestId": "c1f3d2a4-5e6f-47a8-9b0c-1d2e3f4a5b6c"
 }
 ```
 
+#### `POST /api/v1/alerts/manual`
+
+JWT bắt buộc. Backend lấy `operatorId` từ phiên và lưu `source = OPERATOR` cho cả hai vai trò. Thiếu JWT trả `401`, sai vai trò trả `403 FORBIDDEN_ROLE`.
+
+- Request bắt buộc có `description`, `latitude`, `longitude`. `locationDescription` là tùy chọn. `confirmImmediately` là boolean và mặc định `false`.
+- Khi `confirmImmediately = false`, `incidentTypeId` và `priority` là đề xuất tùy chọn. Backend lưu Alert `NEW`.
+- Khi `confirmImmediately = true`, cần `incidentTypeId`, `priority` và `title`. Tạo Alert, xác nhận, tạo Incident và ghi nhật ký trong cùng transaction. Thiếu loại hoặc mức ưu tiên trả `422 MISSING_CLASSIFICATION`. Thiếu tiêu đề hoặc DTO sai trả `400 VALIDATION_FAILED`. Loại không khả dụng trả `404 NOT_FOUND`.
+- Thành công trả `201` với `data` gồm `alertId`, `status`, `incidentId` và `incidentCode`. Hai trường Incident là `null` khi lưu `NEW`. Khi xác nhận ngay thành công, trả `status = CONFIRMED`, ID và mã Incident.
+
+Xác nhận ngay dùng cổng nội bộ `createFromManualIntake(...)` cho Alert `NEW` do chính actor vừa nhập. Hai bước tạo và xác nhận Alert được ghi trong `metadata.transitions` của nhật ký `ALERT_CONFIRMED`. Sự kiện `alert.resolved` và `incident.created` được phát sau commit.
+
+#### `GET /api/v1/alerts/my-reports` và `GET /api/v1/alerts/:id`
+
+Danh sách của REPORTER hỗ trợ `page` và `limit` theo §2. Bộ lọc tùy chọn gồm `status`, `incidentTypeId`, `q` (tìm theo ID, mô tả hoặc vị trí), `from` (từ thời điểm này) và `before` (trước thời điểm này). Hai mốc thời gian dùng ISO 8601. Chi tiết trả 404 nếu cảnh báo không tồn tại trong phạm vi của tài khoản. Dữ liệu sử dụng các trường trong response tạo cảnh báo và bổ sung `locationDescription`, `incidentType` (gồm `id`, `code`, `name`, hoặc `null`), `priority`, `incidentId`, `dismissReason`, `handledAt` và `attachments`. Các ảnh dùng metadata theo §4.5. Response cho REPORTER chỉ chứa dữ liệu của cảnh báo và không chứa thông tin liên hệ nội bộ.
+
 #### `POST /api/v1/alerts/automated`
 
-- **Headers:** `x-api-key: your-secret-api-key`
+- **Headers:** `x-api-key: <ALERT_API_KEY>`. Thiếu hoặc sai key trả `401 UNAUTHORIZED`.
 - **Request Body:**
 
 ```json
@@ -376,9 +421,13 @@ _(Ghi chú: Đối với REPORTER thì `incidentTypeId` và `priority` là tùy 
 }
 ```
 
+`description`, `latitude` và `longitude` là bắt buộc. `incidentTypeCode`, `priority` và `locationDescription` là tùy chọn. Dữ liệu không hợp lệ trả `400 VALIDATION_FAILED`. Nếu gửi mã loại không tồn tại hoặc đã vô hiệu hóa, API trả `404 NOT_FOUND` như khi tra cứu loại không khả dụng.
+
+Thành công trả `201 Created` theo định dạng §2 với `data` gồm `id`, `source`, `status`, `receivedAt`. Cảnh báo có nguồn `AUTOMATED` và trạng thái `NEW`. Loại và mức ưu tiên chỉ là đề xuất. Backend phát sự kiện nội bộ `alert.created` sau khi lưu thành công.
+
 #### `POST /api/v1/alerts/:id/confirm`
 
-Xác nhận cảnh báo và chuyển thành sự cố:
+JWT bắt buộc. OPERATOR xác nhận Alert `NEW` thành Incident `CONFIRMED`. Request yêu cầu `title`. Loại, ưu tiên và vị trí mặc định lấy từ Alert. Muốn sửa tọa độ phải gửi cả `latitude` và `longitude`. Backend tạo Incident, liên kết Alert, sao chép metadata ảnh và ghi audit trong một transaction rồi phát sự kiện sau commit.
 
 - **Request Body:**
 
@@ -409,6 +458,8 @@ Xác nhận cảnh báo và chuyển thành sự cố:
 
 #### `POST /api/v1/alerts/:id/dismiss`
 
+JWT bắt buộc và chỉ `OPERATOR` được gọi. Chuyển Alert từ `NEW` sang `DISMISSED`, lưu lý do đã bỏ khoảng trắng đầu/cuối và thời điểm xử lý. Backend phát sự kiện nội bộ `alert.resolved` sau commit.
+
 - **Request Body:**
 
 ```json
@@ -417,9 +468,40 @@ Xác nhận cảnh báo và chuyển thành sự cố:
 }
 ```
 
+Thành công trả `200 OK` với `data` gồm `alertId`, `status: "DISMISSED"`, `dismissReason` và `handledAt` (ISO 8601).
+
+| Tình huống                                    | Phản hồi                                     |
+| --------------------------------------------- | -------------------------------------------- |
+| Thiếu phiên hoặc sai vai trò                  | `401 UNAUTHORIZED` hoặc `403 FORBIDDEN_ROLE` |
+| UUID hoặc DTO không hợp lệ                    | `400 VALIDATION_FAILED`                      |
+| Alert không tồn tại hoặc đã xóa mềm           | `404 NOT_FOUND`                              |
+| Alert đã rời trạng thái `NEW`                 | `409 INVALID_TRANSITION`                     |
+| Thiếu lý do, `null`, hoặc chỉ có khoảng trắng | `422 REASON_REQUIRED`                        |
+
+#### `POST /api/v1/alerts/:id/merge`
+
+JWT bắt buộc. OPERATOR gửi `{ "targetIncidentId": "UUID" }` để gộp Alert `NEW` vào Incident ở `NEW`, `CONFIRMED`, `DISPATCHED` hoặc `IN_PROGRESS`. Backend liên kết Alert và ghi audit trong một transaction rồi phát sự kiện sau commit. Thành công trả `200` với `data` gồm `alertId`, `incidentId`, `incidentCode` và `status: "MERGED"`.
+
+Confirm và Merge trả `401` khi thiếu phiên hợp lệ, `403 FORBIDDEN_ROLE` khi sai vai trò, `400 VALIDATION_FAILED` khi UUID hoặc DTO sai, `404 NOT_FOUND` khi không tìm thấy bản ghi hoặc bản ghi đã xóa mềm, và `409 INVALID_TRANSITION` nếu Alert đã xử lý hoặc sự cố đích đã rời nhóm trạng thái mở. Confirm trả `422 MISSING_CLASSIFICATION` khi Alert vẫn thiếu loại hoặc ưu tiên sau khi áp dụng dữ liệu request.
+
+Quyền xử lý Alert đã có chốt ngày 14/12/2026 theo FR-ALERT-06 và TR-AL-01/02/03. COMMANDER vẫn có thể xác nhận ngay khi tạo cảnh báo nhập tay theo `POST /api/v1/alerts/manual`.
+
 ---
 
 ### 4.3 Module Incidents
+
+#### Quyết định triển khai E4 (12/12/2026)
+
+- Triển khai toàn bộ backend E4 theo yêu cầu người giao việc; bám state machine §4 khi diễn đạt master plan cũ chưa rõ. Tạo trực tiếp luôn `NEW`; xác nhận bằng request riêng. Core fields chỉ được sửa ở `NEW`, `CONFIRMED`, `DISPATCHED`, `IN_PROGRESS`; không sửa khi `RESOLVED`. REPORTER không được xem logs nội bộ.
+- `POST /api/v1/incidents`: body `{title, incidentTypeId, priority, latitude, longitude, description?, locationDescription?}`; loại phải active; trả `201` chi tiết an toàn với `version`. Client không được truyền `status`, `code`, `reporterId`, timestamps hoặc creator. Phân loại/vị trí bắt buộc theo schema hiện có; xác nhận kiểm tra lại và ghi `confirmedAt`/`confirmedById`.
+- `PATCH /api/v1/incidents/:id`: body gồm `version` bắt buộc và ít nhất một core field ở trên, **không** nhận `priority`. `PATCH /:id/priority`: `{version, priority, reason}`. Mọi mutation dùng transaction; kiểm tra expected version dưới row lock và UPDATE có điều kiện `id + version`. Sai version trả `409 CONCURRENT_MODIFICATION`, không chỉ dựa vào `@VersionColumn` tự tăng.
+- Confirm nhận `{version?}`; close nhận `{resolutionNote, version?}`; cancel/reopen nhận `{reason, version?}`. Row lock ngăn chuyển đồng thời kể cả khi không gửi version. Các action trả `200` chi tiết an toàn, `allowedActions` và version mới. Thiếu/blank lý do hoặc kết quả xử lý trả `422 REASON_REQUIRED`/`RESOLUTION_REQUIRED`; sai kiểu/field dư trả `400 VALIDATION_FAILED`. Chuyển sai trạng thái trả `409 INVALID_TRANSITION`.
+- Scope REPORTER gồm `incident.reporterId` hoặc Alert CONFIRMED/MERGED chưa soft-delete do mình gửi. Scope RESPONDER yêu cầu Dispatch active, chưa soft-delete thuộc `user.unitId`; hết lệnh active thì mất quyền xem. ADMIN chỉ đọc; scope sai `403 FORBIDDEN_SCOPE`, không tìm thấy/soft-deleted `404 NOT_FOUND`. List luôn áp scope trước phân trang; `startDate <= endDate`, search là chuỗi literal không mở wildcard.
+- Detail có attachments và tóm tắt dispatches; không trả raw User/Unit. `reporter.phone` chỉ cho OPERATOR/COMMANDER, không trả trên list. Timeline trả mảng tăng dần `createdAt`, rồi `id`; actor chỉ `id/fullName`. Các route logs sửa/xóa không tồn tại.
+- Số Incident theo ngày `Asia/Ho_Chi_Minh`, cấp trong transaction qua advisory lock theo ngày, lấy MAX cả bản ghi soft-delete; không thêm bảng thứ 13. Các producer tương lai dùng chung allocator. Hết 9999 số/ngày trả `409 INCIDENT_CODE_EXHAUSTED`.
+- Contract nội bộ A4 cho E3 có đầu vào `IncidentsService.createFromAlert(manager, dto, actor, {alertId, reporterId, attachments?})` dành cho OPERATOR trong transaction của caller. E3 khóa và cập nhật Alert NEW, cung cấp metadata ảnh và ghi audit liên kết. E4 tạo Incident CONFIRMED, audit tạo sự cố và metadata ảnh cùng manager rồi trả `{item,event}`. E3 phát sự kiện sau commit.
+- Hủy là workflow E4: lock INCIDENT trước, tất cả Dispatch active theo id, sau đó Unit theo id; thu hồi cả ON_SCENE, giữ lệnh terminal và Unit còn lệnh active khác. Notification tối thiểu phục vụ E4: CLOSED → REPORT_UPDATED cho reporter liên quan; Dispatch bị hủy → DISPATCH_CANCELLED cho responder liên quan. Lưu notification trước emit `notification.created`; domain/socket chỉ sau commit. Không bổ sung CRUD E6/E8, SLA cron hoặc frontend.
+- Reopen xóa `resolvedAt`/`closedAt` nhưng giữ `confirmedAt`, các mốc lần đầu, cờ SLA và Dispatch cũ; không gọi derive ngay khi reopen. Socket là tín hiệu làm mới; không có outbox/replay bền vững trong phạm vi này. Lỗi listener sau commit không làm HTTP báo rollback một giao dịch đã commit; ghi log tổng quát để vận hành phát hiện và client đồng bộ lại bằng REST.
 
 #### `GET /api/v1/incidents`
 

@@ -3,7 +3,10 @@ import {
   createDebouncedInvalidator,
   createEventDeduplicator,
   getInvalidationKeys,
+  createQueryClientInvalidator,
 } from '../src/lib/realtime/event-handlers';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { queryKeys } from '../src/lib/query-keys';
 import {
   canAccessRoute,
   canViewReporterPhone,
@@ -37,11 +40,27 @@ test('getInvalidationKeys maps socket events to the documented TanStack Query ke
   ).toEqual([
     ['incidents'],
     ['incidents', 'inc-99'],
+    ['units', 'suggestions', 'inc-99'],
     ['map'],
     ['my-tasks'],
     ['reports'],
     ['dashboard'],
+    ['statistics'],
   ]);
+
+  expect(
+    getInvalidationKeys(SOCKET_EVENTS.DISPATCH_ASSIGNED, {
+      eventId: 'e-assign-1',
+      occurredAt: '2026-12-02T00:00:00.000Z',
+      dispatchId: 'd1',
+      incidentId: 'inc-99',
+      incidentCode: 'INC-20261202-0001',
+      unitId: 'u1',
+      type: 'FIRE',
+      priority: 'HIGH',
+      location: { lat: 10.76, lng: 106.66 },
+    }),
+  ).toEqual([['my-tasks'], ['units']]);
 
   expect(
     getInvalidationKeys(SOCKET_EVENTS.DISPATCH_UPDATED, {
@@ -53,7 +72,46 @@ test('getInvalidationKeys maps socket events to the documented TanStack Query ke
       status: 'ON_SCENE',
       previousStatus: 'EN_ROUTE',
     }),
-  ).toEqual([['incidents', 'inc-99'], ['my-tasks'], ['units'], ['map']]);
+  ).toEqual([['incidents', 'inc-99'], ['my-tasks'], ['units'], ['map'], ['statistics']]);
+});
+
+test('incident.updated refetches active suggestions after E4 changes location or classification', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: 15000, retry: false, refetchOnWindowFocus: false } },
+  });
+  const key = queryKeys.units.suggestions('inc-99');
+  let distance = 100;
+  let fetches = 0;
+  const observer = new QueryObserver(client, {
+    queryKey: key,
+    queryFn: () => {
+      fetches++;
+      return Promise.resolve({ distance });
+    },
+  });
+  const unsubscribe = observer.subscribe(() => {});
+  const invalidator = createQueryClientInvalidator(client, 0);
+  try {
+    await observer.refetch();
+    expect(client.getQueryData(key)).toEqual({ distance: 100 });
+    distance = 900;
+    invalidator.schedule(
+      getInvalidationKeys(SOCKET_EVENTS.INCIDENT_UPDATED, {
+        eventId: 'e4-context-changed',
+        occurredAt: new Date().toISOString(),
+        incidentId: 'inc-99',
+        code: 'INC-E5',
+        status: 'CONFIRMED',
+        changedFields: ['latitude', 'longitude', 'incidentTypeId'],
+      }),
+    );
+    await expect.poll(() => client.getQueryData(key)).toEqual({ distance: 900 });
+    expect(fetches).toBe(2);
+  } finally {
+    invalidator.clear();
+    unsubscribe();
+    client.clear();
+  }
 });
 
 test('createEventDeduplicator ignores duplicates and evicts oldest entries past capacity', () => {

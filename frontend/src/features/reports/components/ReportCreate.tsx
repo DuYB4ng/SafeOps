@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   Building2,
   Camera,
-  Check,
   ChevronRight,
   FileText,
   House,
@@ -41,8 +40,6 @@ import { LocationPickerMap } from '@/components/common/LocationPickerMap';
 import { UTH_MAIN_CAMPUS } from '@/lib/locations';
 import { useImageAttachments } from '@/hooks/useImageAttachments';
 import type { IncidentPriority } from '@/types/enums';
-import type { ReportCategory } from '@/types/reports';
-import { reportCategories } from '../fixtures';
 import { useReportForm } from '../hooks/useReportForm';
 import { ReporterContact } from './ReporterContact';
 
@@ -131,7 +128,7 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
                 <Select
                   value={form.values.category || 'UNSURE'}
                   onValueChange={(value) =>
-                    form.update('category', value === 'UNSURE' ? '' : (value as ReportCategory))
+                    form.update('category', value === 'UNSURE' ? '' : value)
                   }
                 >
                   <SelectTrigger id="report-category">
@@ -139,13 +136,18 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="UNSURE">Chưa xác định loại sự cố</SelectItem>
-                    {reportCategories.map((item) => (
+                    {form.types.data?.map((item) => (
                       <SelectItem value={item.code} key={item.code}>
                         {item.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {form.types.isError && (
+                  <p role="status">
+                    Chưa tải được danh mục. Bạn có thể gửi báo cáo khi chưa chọn loại.
+                  </p>
+                )}
               </div>
               <fieldset className="reporter-priority-field">
                 <legend>
@@ -321,24 +323,23 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
             </Button>
           </div>
         </div>
-        {form.result && (
-          <p className="reporter-form-result" role="status">
-            <Check size={17} />
-            {form.result}
-          </p>
-        )}
       </form>
-      <Dialog open={form.reviewOpen} onOpenChange={form.setReviewOpen}>
+      <Dialog
+        open={form.reviewOpen}
+        onOpenChange={(open) => {
+          if (!form.submission.isPending) form.setReviewOpen(open);
+        }}
+      >
         <DialogContent className="reporter-review-dialog">
           <DialogHeader>
             <DialogTitle>Kiểm tra thông tin phản ánh</DialogTitle>
             <DialogDescription>
-              Bản xem thử chưa kết nối API. Xác nhận tại đây không gửi báo cáo đến SOC.
+              Kiểm tra thông tin và ảnh đính kèm trước khi gửi đến SOC.
             </DialogDescription>
           </DialogHeader>
           <div className="reporter-review">
             <h3>{form.values.title}</h3>
-            <SeverityBadge priority={form.values.priority} />
+            {form.values.priority && <SeverityBadge priority={form.values.priority} />}
             <p>{form.values.description}</p>
             <dl>
               <dt>Vị trí</dt>
@@ -353,7 +354,17 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
               <dd>{attachments.images.length} ảnh đã chọn, chưa tải lên</dd>
             </dl>
           </div>
-          <Button onClick={form.confirmPreview}>Xác nhận bản xem thử</Button>
+          {form.result && (
+            <p className="reporter-form-error" role="alert">
+              {form.result}
+            </p>
+          )}
+          <Button
+            disabled={form.submission.isPending}
+            onClick={() => form.submission.mutate(attachments.images)}
+          >
+            {form.submission.isPending ? 'Đang gửi…' : 'Gửi báo cáo'}
+          </Button>
         </DialogContent>
       </Dialog>
     </div>

@@ -73,19 +73,61 @@ test('tablet and mobile use a drawer with keyboard dismissal and navigation', as
   await expect(page.getByRole('dialog', { name: 'Điều hướng cư dân' })).toBeHidden();
 });
 
-test('grid and list views preserve filters and pagination and show fixture progress', async ({
+test('grid and list views preserve filters and pagination with API report data', async ({
   page,
 }) => {
+  await page.route('**/api/v1/incident-types', (route) => route.fulfill({ json: { data: [] } }));
+  const requests: URL[] = [];
+  await page.route('**/api/v1/alerts/my-reports?*', (route) => {
+    const url = new URL(route.request().url());
+    requests.push(url);
+    const filtered = url.searchParams.get('q') === 'khoi boc';
+    const currentPage = Number(url.searchParams.get('page'));
+    const data = Array.from({ length: filtered ? 1 : 3 }, (_, index) => ({
+      id: `report-${currentPage}-${index}`,
+      description: filtered
+        ? 'Khói bốc lên từ tủ điện'
+        : `Báo cáo API trang ${currentPage} mục ${index + 1}`,
+      status: 'NEW',
+      priority: null,
+      incidentType: null,
+      locationDescription: 'Sảnh chính',
+      receivedAt: '2026-12-14T03:00:00.000Z',
+      attachments: [],
+    }));
+    return route.fulfill({
+      json: {
+        data,
+        meta: {
+          page: currentPage,
+          limit: 10,
+          total: filtered ? 1 : 13,
+          totalPages: filtered ? 1 : 2,
+        },
+      },
+    });
+  });
   await page.goto('/');
-  await expect(page.locator('.reporter-card-progress')).toHaveCount(3);
-  await expect(page.locator('.reporter-card-progress').first()).toContainText('Cập nhật');
-  await page.getByRole('button', { name: 'Trang báo cáo 2', exact: true }).click();
-  const ids = await page.locator('.reporter-card-id').allTextContents();
+  await expect(page.locator('.reporter-report-card')).toHaveCount(3);
+  await expect(page.locator('.reporter-report-card').first()).toContainText('Chờ xác minh');
+  await page
+    .getByRole('navigation', { name: 'Phân trang báo cáo' })
+    .getByRole('button', { name: 'Sau', exact: true })
+    .click();
+  await expect(
+    page.getByRole('link', { name: 'Báo cáo API trang 2 mục 1', exact: true }),
+  ).toBeVisible();
+  const reportLinks = page.locator('.reporter-report-card h3 a');
+  const ids = await reportLinks.allTextContents();
   await page.getByRole('button', { name: 'Dạng danh sách', exact: true }).click();
   await expect(page.locator('.reporter-card-grid')).toHaveAttribute('data-view', 'list');
-  expect(await page.locator('.reporter-card-id').allTextContents()).toEqual(ids);
+  expect(await reportLinks.allTextContents()).toEqual(ids);
   await page.getByLabel('Tìm báo cáo của tôi').fill('khoi boc');
   await expect(page.locator('.reporter-report-card')).toHaveCount(1);
+  await expect(
+    page.getByRole('link', { name: 'Khói bốc lên từ tủ điện', exact: true }),
+  ).toBeVisible();
+  expect(requests.at(-1)?.searchParams.get('page')).toBe('1');
   for (const width of [1440, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     expect(

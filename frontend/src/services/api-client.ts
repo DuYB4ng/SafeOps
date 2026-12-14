@@ -33,6 +33,7 @@ export function createApiClient(options: ClientOptions) {
   async function executeRaw(
     path: string,
     init: RequestOptions = {},
+    readBlob = false,
   ): Promise<{
     status: number;
     payload: unknown;
@@ -79,7 +80,8 @@ export function createApiClient(options: ClientOptions) {
       if (response.status === 204 && response.ok) {
         return { status: 204, payload: undefined };
       }
-      const payload: unknown = await response.json().catch(() => null);
+      const payload: unknown =
+        readBlob && response.ok ? await response.blob() : await response.json().catch(() => null);
       assertCurrentSession();
       if (!response.ok) {
         if (retried && response.status === 401) options.onUnauthorized?.();
@@ -153,5 +155,13 @@ export function createApiClient(options: ClientOptions) {
     return { data: typed.data, meta: typed.meta };
   }
 
-  return { request, requestPaginated };
+  async function requestBlob(path: string, init: RequestOptions = {}): Promise<Blob> {
+    const { status, payload } = await executeRaw(path, init, true);
+    if (!(payload instanceof Blob)) {
+      throw new ApiError(status, 'INVALID_RESPONSE', 'Không thể đọc ảnh từ máy chủ.');
+    }
+    return payload;
+  }
+
+  return { request, requestPaginated, requestBlob };
 }

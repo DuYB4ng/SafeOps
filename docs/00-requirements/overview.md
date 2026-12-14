@@ -61,7 +61,7 @@ Hệ thống phục vụ **trung tâm điều hành an ninh của một khu côn
 ### 2.1 Trong phạm vi (MVP)
 
 - Đăng nhập, phân quyền theo vai trò.
-- Tiếp nhận cảnh báo từ: người báo cáo, Operator nhập tay, nguồn tự động (mô phỏng).
+- Tiếp nhận cảnh báo từ người báo cáo, Operator hoặc Commander nhập tay và nguồn tự động (mô phỏng).
 - Xác minh, phân loại, đặt mức ưu tiên, chuyển cảnh báo thành sự cố.
 - Quản lý lực lượng và trạng thái sẵn sàng.
 - Điều phối lực lượng, có gợi ý lực lượng phù hợp.
@@ -83,7 +83,7 @@ Hệ thống phục vụ **trung tâm điều hành an ninh của một khu côn
 
 ## 3. Quy trình nghiệp vụ tổng thể
 
-1. **Phát sinh cảnh báo** — từ người báo cáo, từ cuộc gọi do Operator nhập tay, hoặc từ nguồn tự động.
+1. **Phát sinh cảnh báo** — từ người báo cáo, từ cuộc gọi do Operator hoặc Commander nhập tay, hoặc từ nguồn tự động.
 2. **Tiếp nhận** — cảnh báo vào hàng đợi "cảnh báo mới", hệ thống ghi thời điểm nhận và bắt đầu tính SLA.
 3. **Xác minh và phân loại** — Operator kiểm tra thông tin, rồi chọn một trong ba hướng:
    - Xác nhận: tạo sự cố với loại, mức ưu tiên, vị trí.
@@ -207,22 +207,22 @@ Quan hệ gợi ý loại sự cố → loại lực lượng phù hợp:
 
 ## 7. Quy tắc nghiệp vụ
 
-| Mã    | Quy tắc                                                                                                                              |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| BR-01 | Mỗi sự cố có mã hiển thị duy nhất, dễ đọc (ví dụ `INC-20261124-0001`)                                                                |
-| BR-02 | Loại bỏ cảnh báo, hủy sự cố, từ chối lệnh, thu hồi lệnh, mở lại sự cố đều bắt buộc có lý do                                          |
-| BR-03 | Không xóa cứng cảnh báo, sự cố, lệnh điều phối, nhật ký; chỉ đổi trạng thái hoặc xóa mềm                                             |
-| BR-04 | Sự cố chỉ chuyển trạng thái theo bảng ở [`roles-permissions.md`](roles-permissions.md) mục 3; mọi chuyển trạng thái phải ghi nhật ký |
-| BR-05 | Sự cố chuyển `IN_PROGRESS` khi có ít nhất một lực lượng `ON_SCENE`; chỉ chuyển `RESOLVED` khi mọi lệnh đang hoạt động đã `DONE`      |
-| BR-06 | Lực lượng `BUSY` hoặc `OFFLINE` không xuất hiện trong gợi ý điều phối                                                                |
-| BR-07 | Lực lượng chuyển `BUSY` khi nhận lệnh, trở về `AVAILABLE` khi không còn lệnh hoạt động nào                                           |
-| BR-08 | Khi lực lượng từ chối lệnh, sự cố không tự động giao lại; hệ thống báo OPERATOR quyết định                                           |
-| BR-09 | Thông tin liên hệ nhạy cảm của người báo cáo chỉ OPERATOR và COMMANDER xem được                                                      |
-| BR-10 | Ảnh đính kèm chỉ chấp nhận định dạng ảnh phổ biến, mỗi file tối đa 5 MB, tối đa 5 ảnh mỗi báo cáo **[GIẢ ĐỊNH]**                     |
-| BR-11 | Khoảng cách gợi ý lực lượng tính theo đường chim bay giữa tọa độ sự cố và vị trí lực lượng                                           |
-| BR-12 | Mức ưu tiên có thể được nâng/hạ sau khi tạo sự cố; thay đổi phải ghi nhật ký kèm lý do                                               |
-| BR-13 | Báo cáo của REPORTER mặc định ở mức ưu tiên chưa xác định cho tới khi OPERATOR phân loại                                             |
-| BR-14 | Cảnh báo từ nguồn tự động có thể mang sẵn loại và mức ưu tiên đề xuất, nhưng OPERATOR vẫn xác nhận                                   |
+| Mã    | Quy tắc                                                                                                                                                                                                   |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BR-01 | Mỗi sự cố có mã hiển thị duy nhất, dễ đọc (ví dụ `INC-20261124-0001`)                                                                                                                                     |
+| BR-02 | Loại bỏ cảnh báo, hủy sự cố, từ chối lệnh, thu hồi lệnh, mở lại sự cố đều bắt buộc có lý do                                                                                                               |
+| BR-03 | Không xóa cứng cảnh báo, sự cố, lệnh điều phối, nhật ký; chỉ đổi trạng thái hoặc xóa mềm                                                                                                                  |
+| BR-04 | Sự cố chỉ chuyển trạng thái theo bảng ở [`roles-permissions.md`](roles-permissions.md) mục 3; mọi chuyển trạng thái phải ghi nhật ký                                                                      |
+| BR-05 | Sự cố chuyển `IN_PROGRESS` khi có ít nhất một lực lượng `ON_SCENE`; chỉ chuyển `RESOLVED` khi mọi lệnh đang hoạt động đã `DONE`                                                                           |
+| BR-06 | Lực lượng `BUSY` hoặc `OFFLINE` không xuất hiện trong gợi ý điều phối                                                                                                                                     |
+| BR-07 | Lực lượng chuyển `BUSY` khi nhận lệnh, trở về `AVAILABLE` khi không còn lệnh hoạt động nào                                                                                                                |
+| BR-08 | Khi lực lượng từ chối lệnh, sự cố không tự động giao lại; hệ thống báo OPERATOR quyết định                                                                                                                |
+| BR-09 | Thông tin liên hệ nhạy cảm của người báo cáo chỉ OPERATOR và COMMANDER xem được                                                                                                                           |
+| BR-10 | Ảnh đính kèm chỉ chấp nhận định dạng ảnh phổ biến, mỗi file tối đa 5 MB, tối đa 5 ảnh mỗi báo cáo **[GIẢ ĐỊNH]**                                                                                          |
+| BR-11 | Khoảng cách gợi ý lực lượng tính theo đường chim bay giữa tọa độ sự cố và vị trí lực lượng                                                                                                                |
+| BR-12 | Mức ưu tiên có thể được nâng/hạ sau khi tạo sự cố; thay đổi phải ghi nhật ký kèm lý do                                                                                                                    |
+| BR-13 | Báo cáo của REPORTER mặc định ở mức ưu tiên chưa xác định cho tới khi OPERATOR phân loại                                                                                                                  |
+| BR-14 | Cảnh báo từ nguồn tự động có thể mang sẵn loại và mức ưu tiên đề xuất, nhưng OPERATOR vẫn xác nhận                                                                                                        |
 | BR-15 | Điều phối lực lượng thực hiện thủ công bởi OPERATOR/COMMANDER; hệ thống chỉ gợi ý theo chuyên môn phù hợp (ví dụ: cháy → ưu tiên PCCC), trạng thái `AVAILABLE` và cự ly gần nhất, không tự động giao lệnh |
 
 ---

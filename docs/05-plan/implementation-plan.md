@@ -206,8 +206,8 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 - [x] Chuyển dependency sang cấp Story trong Backend Plan và đồng bộ quy ước DONE/fixture/integration trong `AGENTS.md` và Frontend Plan v2.
 - [ ] Xác nhận owner FE của Units/Notifications/SLA, owner S9.3 và cách chia tải BE2/BE4.
 - [x] Đối chiếu A2 với API Contract §3.2 và Realtime Events §2.1. `user.sessions-invalidated` là sự kiện nội bộ. `session.invalidated` và `session.expired` là sự kiện điều khiển phiên ngoài danh mục 9 sự kiện nghiệp vụ.
-- [ ] Đối chiếu quyền màn hình nhập Alert: Master Plan S3.3 ghi OPERATOR, Frontend Plan ghi OPERATOR/COMMANDER; xác nhận SRS/API/RBAC trước khi implement.
-- [ ] Đối chiếu báo cáo FE `/reports/*` và endpoint đọc đúng scope REPORTER; Master Plan chưa nêu rõ endpoint đọc report riêng.
+- [x] Thống nhất quyền nhập Alert với SRS, API và RBAC: OPERATOR/COMMANDER được nhập tay và xác nhận ngay trong cùng request.
+- [x] Đối chiếu route Reporter `/`, `/new`, `/[id]` với luồng `GET /alerts/my-reports` và `GET /alerts/:id` theo API Contract §4.2. S3.2 đã kiểm thử phạm vi tài khoản.
 - [ ] Xác nhận với team có cần vô hiệu hóa toàn bộ access JWT cũ sau đổi vai trò hay không. Hiện REST/Socket từ chối tài khoản khóa và đọc role/unit hiện tại từ DB; đổi role không thu hồi mọi access JWT còn hạn.
 - [ ] Xác nhận nơi chịu trách nhiệm tạo notification SLA để S8.1/S8.3 không ghi trùng; kiểm tra contract thông báo đóng sự cố/từ chối lệnh ở các Story P0.
 - [ ] Xác nhận cách thực thi optimistic concurrency, unique incident code và transaction context bằng code/test thực tế; không thay đổi AC trong tài liệu này.
@@ -546,15 +546,15 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 
 ---
 
-### S3.3 — [FE+BE] Nhập cảnh báo thủ công (`OPERATOR`) & Webhook tự động (`AUTOMATED`) (P0)
+### S3.3 — [FE+BE] Nhập cảnh báo thủ công & Webhook tự động (`AUTOMATED`) (P0)
 
 **Execution:** BE: BE3 · FE: FE1 · Dependency: xem bảng §0.9 (`S3.3`). Status/Branch/PR: theo plan con tương ứng.
 
-**Story:** _Là_ Operator hoặc hệ thống cảm biến, _tôi muốn_ đẩy cảnh báo vào hàng đợi SOC qua nhập tay hoặc webhook, _để_ không bỏ sót nguồn tin nào.
+**Story:** _Là_ Operator, Commander hoặc hệ thống cảm biến, _tôi muốn_ đẩy cảnh báo vào hàng đợi SOC qua nhập tay hoặc webhook, _để_ không bỏ sót nguồn tin nào.
 
 **AC:**
 
-- **Thủ công (`OPERATOR`):** `POST /api/v1/alerts/manual` ghi nhận `source = OPERATOR`, hỗ trợ tùy chọn "Lưu và xác nhận ngay" (chạy `NEW → CONFIRMED` tạo Incident trong cùng 1 transaction).
+- **Thủ công (`OPERATOR`, `COMMANDER`):** `POST /api/v1/alerts/manual` ghi nhận `source = OPERATOR`, hỗ trợ tùy chọn "Lưu và xác nhận ngay" (chạy `NEW → CONFIRMED` tạo Incident trong cùng 1 transaction).
 - **Tự động (`AUTOMATED`):** `POST /api/v1/alerts/automated` bảo vệ bằng `ApiKeyGuard` (`x-api-key = ALERT_API_KEY`); loại sự cố và priority từ cảm biến chỉ là đề xuất (`BR-14`), Alert luôn khởi tạo ở `NEW`.
 
 **Error paths:**
@@ -618,7 +618,7 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 
 **AC:**
 
-- `POST /api/v1/incidents` tạo sự cố ở `NEW` (hoặc `CONFIRMED` nếu đủ thông tin theo quy định) với mã duy nhất `INC-YYYYMMDD-NNNN` (`BR-01`) và ghi log khởi tạo.
+- `POST /api/v1/incidents` luôn tạo sự cố trực tiếp ở `NEW`, kể cả khi đủ thông tin. Xác nhận qua endpoint riêng theo TR-IN-01; tạo từ Alert đã duyệt ở `CONFIRMED` thuộc E3. Mã duy nhất `INC-YYYYMMDD-NNNN` (`BR-01`) và log khởi tạo là bắt buộc.
 - `POST /api/v1/incidents/:id/confirm` (`TR-IN-01`) kiểm tra đủ loại, mức ưu tiên, vị trí → chuyển `NEW → CONFIRMED`, ghi `confirmedAt` và `incident_logs`.
 
 **Tech note:** `code-generator.util.ts` · `incident-transitions.ts`.
@@ -652,7 +652,7 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 
 **AC:**
 
-- `PATCH /api/v1/incidents/:id` cho phép sửa loại, mô tả, vị trí khi sự cố chưa kết thúc (`CLOSED`/`CANCELLED`), kiểm tra `@VersionColumn` chống ghi đè, ghi giá trị cũ/mới vào `incident_logs`.
+- `PATCH /api/v1/incidents/:id` cho phép sửa tiêu đề, loại, mô tả, vị trí chỉ ở `NEW`/`CONFIRMED`/`DISPATCHED`/`IN_PROGRESS` theo state machine §4.4; chặn core fields ở `RESOLVED`/`CLOSED`/`CANCELLED`. Client gửi `version`, server kiểm tra nguyên tử chống ghi đè và ghi `fromValue`/`toValue` vào `incident_logs`. Đổi priority qua endpoint riêng để không bỏ qua lý do BR-12.
 - `PATCH /api/v1/incidents/:id/priority` bắt buộc có `reason` (`BR-12`), ghi log thay đổi mức ưu tiên và phát `incident.updated`.
 
 **Error paths:**
@@ -725,8 +725,8 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 
 **AC:**
 
-- `PATCH /api/v1/units/:id/status`: cho phép `AVAILABLE ↔ OFFLINE` (`RESPONDER` đúng `unitId` của mình, hoặc `OPERATOR`/`COMMANDER`/`ADMIN`). Nếu đơn vị đang `BUSY` (còn lệnh hoạt động), chặn ngay với `409 UNIT_HAS_ACTIVE_DISPATCH`.
-- `PATCH /api/v1/units/:id/location`: cập nhật tọa độ thủ công (`latitude`, `longitude`) độc lập với trạng thái ca trực (`FR-UNIT-03`).
+- `PATCH /api/v1/units/:id/status`: cho phép `AVAILABLE ↔ OFFLINE` (`RESPONDER` đúng `unitId` của mình, hoặc `OPERATOR`/`COMMANDER`; ADMIN không đổi ca trực). Nếu đơn vị đang `BUSY` hoặc còn lệnh hoạt động, chặn ngay với `409 UNIT_HAS_ACTIVE_DISPATCH`.
+- `PATCH /api/v1/units/:id/location`: cập nhật tọa độ thủ công (`latitude`, `longitude`) độc lập với trạng thái ca trực (`FR-UNIT-03`); chỉ OPERATOR hoặc RESPONDER đúng đơn vị. GET `/units/:id` bổ sung RESPONDER đúng đơn vị để hiển thị ca trực. Quyền đã được người dùng chốt ngày 13/12/2026 theo API Contract.
 - Sau commit, phát `unit.updated` tới `role:OPERATOR`, `role:COMMANDER`.
 
 **Tech note:** `units/unit-transitions.ts` · kiểm tra scope `unitId` với `RESPONDER`.

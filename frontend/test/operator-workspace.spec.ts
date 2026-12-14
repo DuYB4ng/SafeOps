@@ -15,12 +15,17 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('fixtures are opt-in and anonymous sessions cannot open the preview', async ({ page }) => {
+  await page.route('**/api/v1/alerts**', (route) =>
+    route.fulfill({
+      json: { success: true, data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 1 } },
+    }),
+  );
   await page.goto('/alerts');
-  await expect(
-    page.getByRole('heading', { name: 'Không gian điều phối Operator', exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hàng đợi cảnh báo', exact: true })).toBeVisible();
+  await expect(page.getByText('Không có cảnh báo ở trang này.', { exact: true })).toBeVisible();
+  await expect(page.locator('.operator-workspace')).toHaveCount(0);
   await expect(page.getByText('CB-4092', { exact: true })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Xem giao diện với dữ liệu minh họa' }).click();
+  await page.goto('/alerts?preview=1');
   await expect(page).toHaveURL('/alerts?preview=1');
   await expect(page.getByRole('heading', { name: 'Tiếp nhận & Xác minh cảnh báo' })).toBeVisible();
   await page.route('**/api/auth/**', (route) =>
@@ -220,12 +225,24 @@ for (const width of [320, 768, 1440]) {
 test('non-Operator roles never see the internal preview dataset or contact details', async ({
   page,
 }) => {
+  await page.route('**/api/v1/incidents/**', (route) =>
+    route.fulfill({
+      status: 403,
+      json: {
+        success: false,
+        statusCode: 403,
+        error: 'FORBIDDEN_SCOPE',
+        message: 'Không có quyền truy cập hồ sơ kiểm thử.',
+      },
+    }),
+  );
   for (const role of ['REPORTER', 'RESPONDER', 'COMMANDER', 'ADMIN'] as const) {
     await mockSession(page, role);
     await page.goto('/incidents/demo-8924?preview=1');
     await expect(
-      page.getByRole('heading', { name: 'Giao diện vai trò này đang được chuẩn bị' }),
+      page.getByRole('alert').filter({ hasText: 'Không có quyền truy cập hồ sơ kiểm thử.' }),
     ).toBeVisible();
+    await expect(page.locator('.operator-workspace')).toHaveCount(0);
     await expect(page.getByText('Người báo cáo minh họa', { exact: true })).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Điều phối lực lượng', exact: true }),
