@@ -46,11 +46,13 @@ test('RESPONDER has a real landing route, mobile layout and logout', async ({ pa
     signedIn = false;
     return route.fulfill({ status: 204 });
   });
+  await page.route('**/dispatches/my-tasks', (route) => route.fulfill({ status: 404, json: {} }));
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto('/my-tasks');
   await expect(page.getByRole('heading', { name: 'Nhiệm vụ của tôi' })).toBeVisible();
   await expect(page.getByText('Chức năng nhiệm vụ chưa sẵn sàng', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Mở điều hướng' }).click();
   await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
   await expect(page).toHaveURL('/login?next=%2Fmy-tasks');
   await page.reload();

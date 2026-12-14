@@ -159,6 +159,8 @@ const IMPLEMENTED_ROUTE_PREFIXES: readonly string[] = [
   '/admin/users',
   '/admin/incident-types',
   '/my-tasks',
+  '/notifications',
+  '/statistics',
   '/new',
   '/profile',
   '/area-map',

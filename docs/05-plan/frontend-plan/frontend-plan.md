@@ -798,22 +798,22 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** PR #16 / `8c89491`; landing RESPONDER được kiểm tra trong `route-guard.spec.ts`. · **Branch gợi ý:** `feature/fe-s6.3-my-tasks`
+**Branch thực tế / PR / Evidence:** `feature/fe-e6-my-tasks`; `route-guard.spec.ts` và `e6-e8-e9.spec.ts` kiểm tra landing, lọc, chi tiết và chấp nhận lệnh.
 
 **Development dependency:** A5 contract (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A5, S6.1-BE, S7.2-BE; S8.1-BE (thông báo từ chối).
 
-**Blocker / owner / handoff:** Còn danh sách/chi tiết nhiệm vụ và accept/decline, chờ handoff S6.3 BE.
+**Blocker / owner / handoff:** Chờ handoff S6.3 BE để xác minh cấu trúc list/detail, `allowedActions` và scope đơn vị trên API thật. Giao diện được kiểm thử bằng phản hồi mô phỏng trên `feature/fe-e6-my-tasks`.
 
-**UI Status:** PARTIAL — landing đã có · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** PENDING
 
 **BE handoff cần kiểm tra:** S6.3 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [x] Có landing `/my-tasks` cho `RESPONDER`.
-- [ ] Xây dựng danh sách nhiệm vụ trên `/my-tasks` và chi tiết `/my-tasks/[id]` (mobile-friendly).
+- [x] Xây dựng danh sách nhiệm vụ trên `/my-tasks` và chi tiết `/my-tasks/[id]` (mobile-friendly).
 - [ ] Nút CHẤP NHẬN, TỪ CHỐI (kèm ReasonDialog); nối list/accept/decline, kiểm tra scope và responsive.
 
 **Verification / integration (bổ sung):**
@@ -824,9 +824,9 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S6.4 — Tiến độ & hoàn thành
 
-**Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s6.4-dispatch-progress`
+**Branch thực tế / PR / Evidence:** `feature/fe-e6-my-tasks`; `e6-e8-e9.spec.ts` kiểm tra tiến độ và gửi ảnh minh chứng với API mô phỏng.
 
 **Development dependency:** A5 contract (cộng foundation/contract mặc định §0.2).
 
@@ -834,13 +834,13 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **Blocker / owner / handoff:** — (chưa xác minh).
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** PENDING
 
 **BE handoff cần kiểm tra:** S6.4, S3.1 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] Nút ĐANG DI CHUYỂN, ĐÃ ĐẾN HIỆN TRƯỜNG, HOÀN THÀNH (kèm `resultNote` + upload ≤ 5 ảnh).
+- [x] Nút ĐANG DI CHUYỂN, ĐÃ ĐẾN HIỆN TRƯỜNG, HOÀN THÀNH (kèm `resultNote` + upload ≤ 5 ảnh). Kiểm thử Playwright với API mô phỏng trên `feature/fe-e6-my-tasks`. Chờ handoff S6.4 để nghiệm thu tích hợp.
 - [ ] Nối en-route/on-scene/done; kiểm tra upload và refresh trạng thái thật.
 
 **Verification / integration (bổ sung):**
@@ -915,9 +915,9 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S8.2 — Thông báo cá nhân
 
-**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s8.2-notifications`
+**Branch thực tế / PR / Evidence:** `feature/fe-e6-my-tasks`; `e6-e8-e9.spec.ts` kiểm tra lọc, đánh dấu đã đọc và cập nhật chuông.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
@@ -925,14 +925,15 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **Blocker / owner / handoff:** — (chưa xác minh).
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** PARTIAL — chuông và trang thông báo đã có · **Integration Status:** PENDING
 
 **BE handoff cần kiểm tra:** S8.2, S8.1 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [ ] Chuông Header, unread-count và danh sách thả xuống.
-- [ ] Trang `/notifications`: Danh sách thông báo phân trang, đánh dấu đã đọc từng mục & đánh dấu tất cả đã đọc.
+- [x] Trang `/notifications`: Danh sách thông báo phân trang, đánh dấu đã đọc từng mục & đánh dấu tất cả đã đọc. Chuông hiển thị số chưa đọc và mở trang thông báo theo handoff.
+- Kiểm thử Playwright trên `feature/fe-e6-my-tasks` dùng phản hồi mô phỏng. Cần xác nhận bộ lọc `isRead=false` và payload `{ count }` khi Backend bàn giao S8.2.
 - [ ] Nối notifications API, kiểm tra scope own và refetch.
 
 **Verification / integration (bổ sung):**
@@ -991,7 +992,7 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 **Technical / UI / API Checklist:**
 
 - [x] Giao diện `/dashboard` (và `/`) với KPI cards, bảng sự cố, phân bố khu vực (dữ liệu fixture).
-- [ ] Nối `/dashboard` với `GET /api/v1/statistics/overview`, `sla-breached`, `incidents-by-type`.
+- [ ] Nối `/dashboard` với `GET /api/v1/statistics/overview`, `sla-breached`, `incidents-by-type` sau khi Backend bàn giao S9.1/S9.2.
 - [ ] Bỏ fixture, giữ layout; xác nhận dữ liệu theo role.
 
 **Verification / integration (bổ sung):**
@@ -1002,9 +1003,9 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S9.2 — Statistics
 
-**Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s9.2-statistics-charts`
+**Branch thực tế / PR / Evidence:** `feature/fe-e6-my-tasks`; `e6-e8-e9.spec.ts` kiểm tra lọc khoảng thời gian và phân quyền chỉ số phản hồi.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
@@ -1012,13 +1013,14 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **Blocker / owner / handoff:** — (chưa xác minh).
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** PENDING
 
 **BE handoff cần kiểm tra:** S9.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] Tạo trang `/statistics`: Biểu đồ theo loại, theo thời gian (ngày/tuần/tháng) và biểu đồ thời gian phản hồi trung bình (`COMMANDER`, `ADMIN`).
+- [x] Tạo trang `/statistics`: Biểu đồ theo loại, theo thời gian (ngày/tuần/tháng) và khối thời gian phản hồi trung bình (`COMMANDER`, `ADMIN`).
+- Kiểm thử Playwright trên `feature/fe-e6-my-tasks` dùng phản hồi mô phỏng. Cần xác nhận tham số `period` và schema phản hồi của charts/SLA khi bàn giao S9.1/S9.2.
 - [ ] Nối API charts/response-times theo role; kiểm tra filter và dữ liệu rỗng.
 
 **Verification / integration (bổ sung):**

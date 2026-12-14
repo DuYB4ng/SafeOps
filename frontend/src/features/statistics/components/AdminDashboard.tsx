@@ -1,24 +1,9 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import {
-  ChevronDown,
-  CircleHelp,
-  Command,
-  LogOut,
-  Megaphone,
-  Search,
-  Shield,
-  Siren,
-  X,
-} from 'lucide-react';
+import { Command, Search, Siren, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { buildRoleSidebarItems } from '@/components/layout/AppShell';
-import { Sidebar } from '@/components/layout/Sidebar';
-import { Header } from '@/components/layout/Header';
-import { ConnectionBanner } from '@/components/common/ConnectionBanner';
+import { AppShell } from '@/components/layout/AppShell';
 import { DispatchDialog, type DispatchSelection } from '@/components/common/DispatchDialog';
 import { IncidentStatusBadge } from '@/components/common/IncidentStatusBadge';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
@@ -33,11 +18,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import type { ConnectionStatus } from '@/types/ui';
 import type { DashboardIncident } from '@/types/incidents';
-import { useAuth } from '@/hooks/useAuth';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
-import { isImplementedRoute, ROLE_LABELS } from '@/lib/permissions';
 import { dashboardIncidents, dashboardUnits } from '../fixtures';
 import { useIncidentFilters } from '../hooks/useIncidentFilters';
 import { DashboardMetrics } from './DashboardMetrics';
@@ -46,13 +28,7 @@ import { TacticalMap } from './TacticalMap';
 import { IncidentFeed } from './IncidentFeed';
 
 export function AdminDashboard() {
-  const { user, logout } = useAuth();
-  const router = useRouter();
-  const role = user?.role ?? 'OPERATOR';
-  const navItems = buildRoleSidebarItems(role);
   const searchInput = useRef<HTMLInputElement>(null);
-  const [mobileNav, setMobileNav] = useState(false);
-  const [connection, setConnection] = useState<ConnectionStatus>('reconnecting');
   const { search, setSearch, priority, setPriority, incidents, resetFilters } =
     useIncidentFilters(dashboardIncidents);
   const [selected, setSelected] = useState<DashboardIncident>(dashboardIncidents[2]);
@@ -63,12 +39,11 @@ export function AdminDashboard() {
   const [reasonOpen, setReasonOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState('');
-  const [helpOpen, setHelpOpen] = useState(false);
+
   useKeyboardShortcut('k', () => searchInput.current?.focus(), {
     ctrlOrMeta: true,
     preventDefault: true,
   });
-  useKeyboardShortcut('Escape', () => setMobileNav(false));
 
   function previewDispatch(selection: DispatchSelection) {
     const unit = dashboardUnits.find((item) => item.id === selection.unitId);
@@ -76,209 +51,76 @@ export function AdminDashboard() {
       description: `${selected.code} · ${selection.priority} · ${unit?.label.split(' — ')[0]}. Chưa gửi lệnh thật.`,
     });
   }
+
   function requestCancel() {
     setDispatchOpen(false);
     setReason('');
     setReasonError('');
     setReasonOpen(true);
   }
+
   function openDetails(incident: DashboardIncident, trigger: HTMLButtonElement | null = null) {
     setDetails(incident);
     setDetailsTrigger(trigger);
   }
 
   return (
-    <div className="admin-dashboard" data-nav-open={mobileNav}>
-      <a href="#dashboard" className="dashboard-skip">
-        Đến nội dung chính
-      </a>
-      <Header
-        variant="dashboard"
-        connectionStatus={connection}
-        notificationCount={3}
-        userName={user?.fullName ?? 'Lê Hoàng Sơn'}
-        userSubtitle={user ? ROLE_LABELS[user.role] : 'SOC Lead Commander'}
-        onMenuClick={() => setMobileNav((current) => !current)}
-        brand={
-          <Link href="/dashboard" className="dashboard-brand">
-            <span>
-              <Shield size={23} strokeWidth={2.4} />
-            </span>
-            <span>
-              SafeOps<small>SECURITY OPERATIONS</small>
-            </span>
-          </Link>
-        }
-        search={
-          <div className="dashboard-search">
-            <Search size={14} aria-hidden="true" />
-            <Input
-              ref={searchInput}
-              aria-label="Tìm sự cố, vị trí, đơn vị"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Tìm mã sự cố (INC-#), vị trí, đơn vị..."
-            />
-            {search && (
-              <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setSearch('')}>
-                <X size={13} />
-              </button>
-            )}
-            <kbd>
-              <Command size={10} /> K
-            </kbd>
-          </div>
-        }
-        actions={
-          <Button
-            className="dashboard-sos"
-            size="sm"
-            onClick={() =>
-              toast.info('SOS · Bản xem thử', {
-                description: 'Chức năng phát cảnh báo khẩn cấp chưa kết nối hệ thống.',
-              })
-            }
-          >
-            <Siren size={14} />
-            SOS
-          </Button>
-        }
-        onNotificationsClick={() =>
-          toast.info('Thông báo mẫu', {
-            description: '3 cảnh báo mới: xâm nhập khu A, nhiệt độ kho B4 và cửa thoát hiểm.',
-          })
-        }
-        onUserClick={() =>
-          toast.info(user ? `${user.fullName} · ${ROLE_LABELS[user.role]}` : 'Hồ sơ người dùng', {
-            description: user?.email ?? 'Tài khoản điều hành SafeOps.',
-          })
-        }
-      />
-      {connection !== 'connected' && (
-        <div className="dashboard-warning">
-          <ConnectionBanner status={connection} />
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setConnection('connected');
-              toast.info('Đã đổi trạng thái kết nối mẫu', {
-                description: 'Chưa có kết nối Socket.IO thật.',
-              });
-            }}
-          >
-            Thử kết nối lại
-            <ChevronDown size={12} />
-          </Button>
+    <AppShell
+      title="Tổng quan điều hành SafeOps"
+      headerSearch={
+        <div className="dashboard-search">
+          <Search size={14} aria-hidden="true" />
+          <Input
+            ref={searchInput}
+            aria-label="Tìm sự cố, vị trí, đơn vị"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Tìm mã sự cố (INC-#), vị trí, đơn vị..."
+          />
+          {search && (
+            <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setSearch('')}>
+              <X size={13} />
+            </button>
+          )}
+          <kbd>
+            <Command size={10} /> K
+          </kbd>
         </div>
-      )}
-      <div className="dashboard-body">
-        {mobileNav && (
-          <button
-            className="dashboard-nav-backdrop"
-            aria-label="Đóng điều hướng"
-            onClick={() => setMobileNav(false)}
-          />
-        )}
-        <Sidebar
-          variant="dashboard"
-          items={navItems}
-          activeId="dashboard"
-          onNavigate={(id) => {
-            setMobileNav(false);
-            const target = navItems.find((item) => item.id === id);
-            if (!target) return undefined;
-            if (target.id === 'incidents') {
-              document.getElementById('incident-feed')?.scrollIntoView({ behavior: 'smooth' });
-              return false;
-            }
-            if (!isImplementedRoute(target.href)) {
-              toast.info(`${target.label} · Chưa triển khai`, {
-                description: 'Màn hình này thuộc Epic tiếp theo trong lộ trình phát triển.',
-              });
-              return false;
-            }
-            router.push(target.href);
-            return false;
-          }}
-          header={
-            <div className="dashboard-workspace">
-              <span>{role.slice(0, 1)}</span>
-              <div>
-                <strong>SAFEOPS SOC</strong>
-                <small>{ROLE_LABELS[role]}</small>
-              </div>
-              <ChevronDown size={13} />
-            </div>
+      }
+      headerActions={
+        <Button
+          className="dashboard-sos"
+          size="sm"
+          onClick={() =>
+            toast.info('SOS · Bản xem thử', {
+              description: 'Chức năng phát cảnh báo khẩn cấp chưa kết nối hệ thống.',
+            })
           }
-          footer={
-            <div className="dashboard-sidebar-footer">
-              <Button
-                className="broadcast-button"
-                onClick={() =>
-                  toast.info('Phát thông báo · Bản xem thử', {
-                    description: 'Chưa gửi thông báo đến lực lượng.',
-                  })
-                }
-              >
-                <Megaphone size={15} />
-                Phát thông báo khẩn
-              </Button>
-              <div className="sidebar-system-state">
-                <span>
-                  <i />
-                  Hệ thống giám sát
-                </span>
-                <small>Dữ liệu mẫu</small>
-              </div>
-              <button type="button" className="sidebar-help" onClick={() => setHelpOpen(true)}>
-                <CircleHelp size={15} />
-                Trợ giúp & hướng dẫn
-              </button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full justify-start gap-2"
-                onClick={() => {
-                  void logout().catch(() => undefined);
-                }}
-              >
-                <LogOut size={14} />
-                Đăng xuất
-              </Button>
-            </div>
-          }
-        />
-        <main id="dashboard" className="dashboard-main">
-          <h1 className="sr-only">Tổng quan điều hành SafeOps</h1>
-          <DashboardMetrics />
-          <div className="dashboard-workspace-grid">
-            <TacticalMap onSelectIncident={() => openDetails(dashboardIncidents[0])} />
-            <AreaSummary />
-          </div>
-          <IncidentFeed
-            incidents={incidents}
-            priority={priority}
-            onPriorityChange={setPriority}
-            onReset={resetFilters}
-            onDetails={openDetails}
-            onDispatch={(incident, trigger) => {
-              setSelected(incident);
-              setDispatchTrigger(trigger);
-              setDispatchOpen(true);
-            }}
-          />
-        </main>
+        >
+          <Siren size={14} />
+          SOS
+        </Button>
+      }
+    >
+      <h1 className="sr-only">Tổng quan điều hành SafeOps</h1>
+      <DashboardMetrics />
+      <div className="dashboard-workspace-grid">
+        <TacticalMap onSelectIncident={() => openDetails(dashboardIncidents[0])} />
+        <AreaSummary />
       </div>
-      <footer className="dashboard-footer">
-        <span>
-          <Shield size={12} />
-          SafeOps · Security Operations Center
-        </span>
-        <span>Dữ liệu minh họa · Chưa kết nối hệ thống</span>
-        <span>Phiên bản 0.1.0</span>
-      </footer>
+      <IncidentFeed
+        incidents={incidents}
+        priority={priority}
+        onPriorityChange={setPriority}
+        onReset={resetFilters}
+        onDetails={openDetails}
+        onDispatch={(incident, trigger) => {
+          setSelected(incident);
+          setDispatchTrigger(trigger);
+          setDispatchOpen(true);
+        }}
+      />
+
       <DispatchDialog
         key={selected.id}
         open={dispatchOpen}
@@ -292,6 +134,7 @@ export function AdminDashboard() {
         onConfirm={previewDispatch}
         onRequestCancel={requestCancel}
       />
+
       <Dialog
         open={Boolean(details)}
         onOpenChange={(open) => {
@@ -335,6 +178,7 @@ export function AdminDashboard() {
           )}
         </DialogContent>
       </Dialog>
+
       <Dialog open={reasonOpen} onOpenChange={setReasonOpen}>
         <DialogContent>
           <DialogHeader>
@@ -376,26 +220,6 @@ export function AdminDashboard() {
           </form>
         </DialogContent>
       </Dialog>
-      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Hướng dẫn Dashboard</DialogTitle>
-            <DialogDescription>
-              Bản xem thử giao diện SafeOps với dữ liệu minh họa.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3 text-sm leading-6">
-            <p>
-              Tìm theo mã sự cố, vị trí hoặc đơn vị trong thanh tìm kiếm. Dùng bộ lọc mức độ để thu
-              hẹp danh sách và xuất kết quả thành CSV.
-            </p>
-            <p>
-              Chọn pin sự cố để xem chi tiết; bật/tắt lớp lực lượng, cảm biến, drone trên sơ đồ. Các
-              thao tác điều phối chỉ ghi nhận lựa chọn mẫu.
-            </p>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
+    </AppShell>
   );
 }
