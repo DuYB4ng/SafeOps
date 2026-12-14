@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { UserRole } from '../../common/enums';
+import type { BoundingBox } from '../../common/utils/geo.util';
 import { AuthenticatedUser } from '../auth/types/authenticated-user';
 import { DispatchIncidentService } from '../dispatch/dispatch-incident.service';
 import { IncidentLogsService } from '../incident-logs/incident-logs.service';
@@ -8,7 +9,7 @@ import { IncidentQueryDto } from './dto/incident.dto';
 import { IncidentAttachment } from './entities/incident-attachment.entity';
 import { Incident } from './entities/incident.entity';
 import { IncidentAccessService } from './incident-access.service';
-import { allowedIncidentActions } from './incident-transitions';
+import { allowedIncidentActions, EDITABLE_INCIDENT_STATUSES } from './incident-transitions';
 
 @Injectable()
 export class IncidentsReadService {
@@ -123,6 +124,39 @@ export class IncidentsReadService {
       longitude: item.longitude,
       suggestedUnitTypes: item.incidentType?.suggestedUnitTypes ?? [],
     };
+  }
+
+  findAlertDuplicateCandidates(
+    actor: AuthenticatedUser,
+    incidentTypeId: string,
+    from: Date,
+    through: Date,
+    box: BoundingBox,
+  ) {
+    const longitude =
+      box.minLongitude <= box.maxLongitude
+        ? 'incident.longitude BETWEEN :minLongitude AND :maxLongitude'
+        : '(incident.longitude >= :minLongitude OR incident.longitude <= :maxLongitude)';
+    return this.access
+      .scoped(this.db.getRepository(Incident).createQueryBuilder('incident'), actor)
+      .select([
+        'incident.id',
+        'incident.code',
+        'incident.title',
+        'incident.status',
+        'incident.latitude',
+        'incident.longitude',
+        'incident.createdAt',
+      ])
+      .andWhere('incident.status IN (:...statuses)', { statuses: EDITABLE_INCIDENT_STATUSES })
+      .andWhere('incident.incidentTypeId = :incidentTypeId', { incidentTypeId })
+      .andWhere('incident.createdAt BETWEEN :from AND :through', { from, through })
+      .andWhere('incident.latitude BETWEEN :minLatitude AND :maxLatitude', {
+        minLatitude: box.minLatitude,
+        maxLatitude: box.maxLatitude,
+      })
+      .andWhere(longitude, { minLongitude: box.minLongitude, maxLongitude: box.maxLongitude })
+      .getMany();
   }
 
   private summary(item: Incident) {
