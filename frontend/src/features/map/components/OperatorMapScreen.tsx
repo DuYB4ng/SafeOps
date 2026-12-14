@@ -2,29 +2,25 @@
 
 import { useCallback, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
   ChevronLeft,
   ChevronRight,
-  CircleHelp,
   Clock3,
   Flame,
   ListFilter,
-  LogOut,
   Map,
   MapPin,
   Menu,
   Search,
   Shield,
-  Siren,
   UsersRound,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { buildRoleSidebarItems } from '@/components/layout/AppShell';
-import { Sidebar } from '@/components/layout/Sidebar';
+import { DashboardSidebar, DashboardSidebarFooter } from '@/components/layout/DashboardSidebar';
 import { ConnectionBadge } from '@/components/layout/ConnectionBadge';
 import { UnitSuggestionsDialog } from '@/components/common/UnitSuggestionsDialog';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
@@ -50,7 +46,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { useUiStore } from '@/stores/ui.store';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
-import { isImplementedRoute, ROLE_LABELS } from '@/lib/permissions';
+import { isImplementedRoute } from '@/lib/permissions';
 import { mapCategories } from '../fixtures';
 import { mapStatusLabels, mapUnitLabels } from '../presentation';
 import { useOperatorMap } from '../hooks/useOperatorMap';
@@ -73,6 +69,7 @@ export function OperatorMapScreen() {
   const navItems = buildRoleSidebarItems(role);
   const state = useOperatorMap();
   const [navOpen, setNavOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(true);
   const [alarmOpen, setAlarmOpen] = useState(true);
   const [dispatchOpen, setDispatchOpen] = useState(false);
   const [dispatchTrigger, setDispatchTrigger] = useState<HTMLButtonElement | null>(null);
@@ -83,16 +80,25 @@ export function OperatorMapScreen() {
   const selectedUnit = state.units.find((item) => item.id === unitId);
   const onUnitSelect = useCallback((id: string) => setUnitId(id), []);
   useKeyboardShortcut('Escape', () => setNavOpen(false));
-  useKeyboardShortcut('k', () => searchInput.current?.focus(), {
-    ctrlOrMeta: true,
-    preventDefault: true,
-  });
+  useKeyboardShortcut(
+    'k',
+    () => {
+      setPanelOpen(true);
+      state.setMobileView('list');
+      requestAnimationFrame(() => searchInput.current?.focus());
+    },
+    {
+      ctrlOrMeta: true,
+      preventDefault: true,
+    },
+  );
 
   return (
     <div
       className="operator-map-screen"
       data-mobile-view={state.mobileView}
       data-nav-open={navOpen}
+      data-panel-open={panelOpen}
     >
       <a className="operator-map-skip" href="#operator-map-canvas">
         Đến bản đồ
@@ -103,9 +109,9 @@ export function OperatorMapScreen() {
         aria-label="Đóng điều hướng"
         onClick={() => setNavOpen(false)}
       />
-      <Sidebar
+      <DashboardSidebar
+        role={role}
         className="operator-map-sidebar"
-        variant="dashboard"
         activeId="map"
         items={navItems}
         onNavigate={(id) => {
@@ -121,51 +127,13 @@ export function OperatorMapScreen() {
           router.push(target.href);
           return false;
         }}
-        header={
-          <>
-            <Link href="/dashboard" className="operator-map-brand">
-              <Shield size={25} />
-              <span>
-                SafeOps<small>SECURITY OPERATIONS</small>
-              </span>
-            </Link>
-            <div className="operator-map-operator">
-              <span>{role.slice(0, 2)}</span>
-              <div>
-                <strong>{user?.fullName ?? 'Trực ban SOC'}</strong>
-                <small>{ROLE_LABELS[role]}</small>
-              </div>
-              <i />
-            </div>
-          </>
-        }
         footer={
-          <div className="operator-map-sidebar-footer">
-            <Button
-              onClick={() =>
-                toast.info('SOS · Giao diện mẫu', {
-                  description: 'Chưa phát thông báo khẩn cấp vì chưa kết nối hệ thống.',
-                })
-              }
-            >
-              <Siren size={16} />
-              Thông báo khẩn cấp
-            </Button>
-            <button type="button" onClick={() => setHelpOpen(true)}>
-              <CircleHelp size={12} />
-              Trợ giúp & phím tắt
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void logout().catch(() => undefined);
-              }}
-            >
-              <LogOut size={12} />
-              Đăng xuất
-            </button>
-            <small>SafeOps v0.1.0 · {user?.email ?? 'Dữ liệu mẫu'}</small>
-          </div>
+          <DashboardSidebarFooter
+            role={role}
+            preview
+            onHelp={() => setHelpOpen(true)}
+            onLogout={() => void logout().catch(() => undefined)}
+          />
         }
       />
       <div className="operator-map-mobile-header">
@@ -184,16 +152,36 @@ export function OperatorMapScreen() {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => state.setMobileView(state.mobileView === 'map' ? 'list' : 'map')}
+          onClick={() => {
+            setPanelOpen(true);
+            state.setMobileView(state.mobileView === 'map' ? 'list' : 'map');
+          }}
         >
           {state.mobileView === 'map' ? `Danh sách (${state.incidents.length})` : 'Xem bản đồ'}
         </Button>
       </div>
-      <section className="operator-map-list-panel" aria-label="Danh sách điều hành">
+      <section
+        id="operator-map-monitoring"
+        className="operator-map-list-panel"
+        aria-label="Danh sách điều hành"
+      >
         <header>
           <div>
             <h1>Giám sát sự cố</h1>
             <ConnectionBadge status={connectionStatus} />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Đóng giám sát sự cố"
+              aria-expanded={panelOpen}
+              aria-controls="operator-map-monitoring"
+              onClick={() => {
+                setPanelOpen(false);
+                state.setMobileView('map');
+              }}
+            >
+              <ChevronLeft size={16} />
+            </Button>
           </div>
           <div className="operator-map-search">
             <Search size={14} />
@@ -369,6 +357,20 @@ export function OperatorMapScreen() {
           onUnitSelect={onUnitSelect}
         />
         <div className="operator-map-toolbar">
+          {!panelOpen && (
+            <Button
+              className="operator-map-open-monitoring"
+              variant="outline"
+              size="sm"
+              aria-label="Mở giám sát sự cố"
+              aria-expanded={false}
+              aria-controls="operator-map-monitoring"
+              onClick={() => setPanelOpen(true)}
+            >
+              <ChevronRight size={16} />
+              Giám sát sự cố
+            </Button>
+          )}
           <span>
             <ListFilter size={15} />
             BỘ LỌC

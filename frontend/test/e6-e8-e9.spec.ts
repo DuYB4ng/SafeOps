@@ -175,42 +175,23 @@ test('notification inbox updates the bell and refuses navigation outside SafeOps
 });
 
 for (const role of ['COMMANDER', 'OPERATOR'] as const) {
-  test(`${role} can filter statistics and only authorized roles request response times`, async ({
+  test(`${role} sees the removed statistics route without requesting statistics data`, async ({
     page,
   }) => {
     await mockSession(page, role);
     const requested: string[] = [];
     await page.route('**/api/v1/statistics/*', (route) => {
-      const url = new URL(route.request().url());
-      const endpoint = url.pathname.split('/').at(-1);
-      const period = url.searchParams.get('period');
-      requested.push(`${endpoint}:${period}`);
-      const data =
-        endpoint === 'response-times'
-          ? {
-              averageConfirmMinutes: 1,
-              averageDispatchMinutes: 2,
-              averageOnSceneMinutes: 3,
-              averageResolutionMinutes: 4,
-              slaComplianceRatePercent: 90,
-            }
-          : endpoint === 'incidents-by-type'
-            ? [{ typeName: period === 'month' ? 'Sự cố trong tháng' : 'An ninh', count: 2 }]
-            : [];
-      return route.fulfill({ json: { data } });
+      requested.push(route.request().url());
+      return route.abort();
     });
+    await page.goto('/dashboard');
+    await expect(
+      page.getByRole('navigation').getByRole('link', { name: 'Thống kê & SLA', exact: true }),
+    ).toHaveCount(0);
     await page.goto('/statistics');
-    await expect(page.getByText('An ninh', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Tháng', exact: true }).click();
-    await expect(page.getByText('Sự cố trong tháng', { exact: true })).toBeVisible();
-    const responseHeading = page.getByRole('heading', { name: 'Thời gian phản hồi trung bình' });
-    if (role === 'COMMANDER') {
-      await expect(responseHeading).toBeVisible();
-      await expect(page.getByText('4 phút', { exact: true })).toBeVisible();
-      expect(requested).toContain('response-times:month');
-    } else {
-      await expect(responseHeading).toHaveCount(0);
-      expect(requested.filter((request) => request.startsWith('response-times:'))).toEqual([]);
-    }
+    await expect(
+      page.getByRole('heading', { name: 'Không tìm thấy nội dung yêu cầu' }),
+    ).toBeVisible();
+    expect(requested).toEqual([]);
   });
 }

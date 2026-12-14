@@ -73,8 +73,17 @@ test('map geometry preserves filtered cluster membership and metre distances', (
 });
 
 test.beforeEach(async ({ page }) => {
+  await page.route(/tile\.openstreetmap\.org\/|services\.arcgisonline\.com\//, (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    }),
+  );
   await page.goto('/map');
-  await expect(page.locator('.operator-map-leaflet .leaflet-image-layer')).toBeVisible();
+  await expect(page.locator('.operator-map-leaflet .leaflet-tile-loaded').first()).toBeVisible();
   await page.getByRole('button', { name: 'Định vị SC-8921', exact: true }).click();
 });
 
@@ -84,7 +93,7 @@ test('renders real Leaflet with source geometry and selects list cards and marke
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1280, height: 1024 });
-  await expect(page.locator('.operator-map-sidebar')).toHaveCSS('width', '240px');
+  await expect(page.locator('.operator-map-sidebar')).toHaveCSS('width', '256px');
   await expect(page.locator('.operator-map-list-panel')).toHaveCSS('width', '370px');
   await expect(page.getByRole('region', { name: 'Bản đồ Leaflet điều hành' })).toBeVisible();
   await page.getByRole('button', { name: 'Định vị SC-8918', exact: true }).click();
@@ -99,6 +108,38 @@ test('renders real Leaflet with source geometry and selects list cards and marke
   );
   expect(errors).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('sidebar units link opens the units page instead of the map units tab', async ({ page }) => {
+  await page.getByRole('navigation').getByRole('link', { name: 'Lực lượng', exact: true }).click();
+  await expect(page).toHaveURL('/units');
+  await expect(page.getByRole('heading', { name: 'Danh bạ lực lượng', exact: true })).toBeVisible();
+});
+
+test('monitoring panel collapses and restores without losing filters or map selection', async ({
+  page,
+}) => {
+  for (const width of [1440, 900]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.getByRole('textbox', { name: 'Tìm sự cố hoặc lực lượng' }).fill('khoi boc');
+    const map = page.getByRole('region', { name: 'Bản đồ Leaflet điều hành' });
+    const before = await map.boundingBox();
+    await page.getByRole('button', { name: 'Đóng giám sát sự cố', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Danh sách điều hành' })).toBeHidden();
+    await expect
+      .poll(async () => (await map.boundingBox())!.width)
+      .toBeGreaterThan(before!.width + 250);
+    await expect(page.getByRole('button', { name: 'Sự cố SC-8921', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Mở giám sát sự cố', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: 'Tìm sự cố hoặc lực lượng' })).toHaveValue(
+      'khoi boc',
+    );
+    await expect(page.locator('.operator-map-incident-card')).toHaveCount(1);
+    await expect.poll(async () => (await map.boundingBox())!.width).toBe(before!.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  }
 });
 
 test('filters without accents, by radius and status, and handles empty results', async ({
@@ -182,23 +223,43 @@ test('opens API suggestions in the shared dialog without mock dispatch or cancel
   await expect(trigger).toBeFocused();
 });
 
-test('switches basemaps and provides a useful fallback when street tiles fail', async ({
-  page,
-}) => {
-  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
-  await page.getByRole('button', { name: 'Tối giản', exact: true }).click();
+test('switches between street and satellite basemaps', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Chiến thuật', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Tối giản', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Đường phố', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: 'Vệ tinh', exact: true }).click();
   await expect(page.locator('.operator-map-leaflet-wrapper')).toHaveAttribute(
     'data-basemap',
-    'minimal',
+    'satellite',
   );
+  await expect(page.locator('.leaflet-tile-loaded').first()).toHaveAttribute(
+    'src',
+    /World_Imagery\/MapServer\/tile\//,
+  );
+  await expect(page.getByRole('link', { name: 'Esri', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sự cố SC-8921', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Đường phố', exact: true }).click();
+  await expect(page.locator('.leaflet-tile-loaded').first()).toHaveAttribute(
+    'src',
+    /tile\.openstreetmap\.org/,
+  );
+});
+
+test('offers the other basemap when street or satellite tiles fail', async ({ page }) => {
+  await page.route('https://services.arcgisonline.com/**', (route) => route.abort());
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
+  await page.reload();
   await expect(page.locator('.operator-map-tile-error')).toContainText(
     'Chưa tải được nền đường phố',
   );
-  await expect(page.getByRole('link', { name: 'OpenStreetMap', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Dùng sơ đồ chiến thuật', exact: true }).click();
-  await expect(page.locator('.operator-map-leaflet .leaflet-image-layer')).toBeVisible();
-  await expect(page.locator('.operator-map-tile-error')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Chuyển sang vệ tinh', exact: true }).click();
+  await expect(page.locator('.operator-map-tile-error')).toContainText('Chưa tải được nền vệ tinh');
+  await expect(
+    page.getByRole('button', { name: 'Chuyển sang đường phố', exact: true }),
+  ).toBeVisible();
 });
 
 test('mobile toggles list/map, resizes Leaflet and keeps dispatch within viewport', async ({
@@ -209,6 +270,11 @@ test('mobile toggles list/map, resizes Leaflet and keeps dispatch within viewpor
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
+    await expect(page.getByRole('region', { name: 'Bản đồ Leaflet điều hành' })).toBeVisible();
+    await page.getByRole('button', { name: /Danh sách \(/ }).click();
+    await expect(page.locator('.operator-map-list-panel')).toBeVisible();
+    await page.getByRole('button', { name: 'Đóng giám sát sự cố', exact: true }).click();
+    await expect(page.locator('.operator-map-list-panel')).toBeHidden();
     await expect(page.getByRole('region', { name: 'Bản đồ Leaflet điều hành' })).toBeVisible();
     await page.getByRole('button', { name: /Danh sách \(/ }).click();
     await expect(page.locator('.operator-map-list-panel')).toBeVisible();

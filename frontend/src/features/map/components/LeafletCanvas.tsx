@@ -44,7 +44,7 @@ export default function LeafletCanvas({
 }: LeafletCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const [basemap, setBasemap] = useState<'tactical' | 'streets' | 'minimal'>('tactical');
+  const [basemap, setBasemap] = useState<'streets' | 'satellite'>('streets');
   const [grouped, setGrouped] = useState(true);
   const [zoom, setZoom] = useState(16);
   const [tileFailed, setTileFailed] = useState(false);
@@ -83,15 +83,12 @@ export default function LeafletCanvas({
             attribution:
               '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
           })
-        : L.imageOverlay(
-            '/maps/operator-campus.svg',
-            [
-              [10.754, 106.65],
-              [10.771, 106.672],
-            ],
+        : L.tileLayer(
+            'https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
             {
-              attribution: 'SafeOps · Sơ đồ minh họa',
-              className: basemap === 'minimal' ? 'operator-map-light-image' : '',
+              maxZoom: 19,
+              attribution:
+                'Tiles &copy; <a href="https://doc.arcgis.com/en/data-appliance/2025/maps/world-imagery.htm">Esri</a> &mdash; Esri, Maxar, Earthstar Geographics, and the GIS User Community',
             },
           );
     const onTileError = () => setTileFailed(true);
@@ -276,24 +273,19 @@ export default function LeafletCanvas({
         aria-label="Bản đồ Leaflet điều hành"
         data-testid="operator-leaflet-map"
       />
-      {tileFailed && basemap === 'streets' && (
+      {tileFailed && (
         <p className="operator-map-tile-error" role="status">
-          Chưa tải được nền đường phố.{' '}
-          <button type="button" onClick={() => chooseBasemap('tactical')}>
-            Dùng sơ đồ chiến thuật
+          Chưa tải được nền {basemap === 'streets' ? 'đường phố' : 'vệ tinh'}.{' '}
+          <button
+            type="button"
+            onClick={() => chooseBasemap(basemap === 'streets' ? 'satellite' : 'streets')}
+          >
+            {basemap === 'streets' ? 'Chuyển sang vệ tinh' : 'Chuyển sang đường phố'}
           </button>
         </p>
       )}
       <div className="operator-map-canvas-controls">
         <div className="operator-map-basemaps" aria-label="Nền bản đồ">
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-pressed={basemap === 'tactical'}
-            onClick={() => chooseBasemap('tactical')}
-          >
-            Chiến thuật
-          </Button>
           <Button
             size="sm"
             variant="ghost"
@@ -305,10 +297,10 @@ export default function LeafletCanvas({
           <Button
             size="sm"
             variant="ghost"
-            aria-pressed={basemap === 'minimal'}
-            onClick={() => chooseBasemap('minimal')}
+            aria-pressed={basemap === 'satellite'}
+            onClick={() => chooseBasemap('satellite')}
           >
-            Tối giản
+            Vệ tinh
           </Button>
         </div>
         <div className="operator-map-control-column">

@@ -1,0 +1,175 @@
+/* Shared Dashboard geometry, independent of a page's surrounding theme. */
+.safeops-sidebar.dashboard-shared-sidebar {
+  --dash-muted: #515f74;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 256px;
+  min-height: 0;
+  padding: 12px;
+  background: #fff;
+  border: solid #c3c6d7;
+  border-width: 0 1px 0 0;
+  flex-shrink: 0;
+  color: #131b2e;
+  font-family: var(--font-sans), Arial, sans-serif;
+}
+.safeops-sidebar.dashboard-shared-sidebar nav {
+  display: flex;
+  gap: 4px;
+  padding: 0;
+}
+.safeops-sidebar.dashboard-shared-sidebar .safeops-nav-item {
+  min-height: 36px;
+  padding: 8px 12px;
+  gap: 12px;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  background: transparent;
+  color: var(--dash-muted);
+  border: 0;
+  border-radius: 8px;
+}
+.safeops-sidebar.dashboard-shared-sidebar .safeops-nav-item > svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+.safeops-sidebar.dashboard-shared-sidebar .safeops-nav-item[aria-current='page'],
+.safeops-sidebar.dashboard-shared-sidebar .safeops-nav-item:hover {
+  background: #eaedff;
+  color: #004ac6;
+}
+.safeops-sidebar.dashboard-shared-sidebar .safeops-nav-item[aria-current='page']::after {
+  content: '';
+  margin-left: auto;
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #004ac6;
+}
+.dashboard-shared-sidebar .dashboard-workspace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  min-height: 46px;
+  padding: 8px;
+  border: 1px solid #c3c6d799;
+  border-radius: 8px;
+  background: #f2f3ff;
+}
+.dashboard-shared-sidebar .dashboard-workspace > span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  background: #004ac61a;
+  color: #004ac6;
+  font-weight: 700;
+  font-size: 12px;
+}
+.dashboard-shared-sidebar .dashboard-workspace strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: 0.44px;
+  color: #131b2e;
+}
+.dashboard-shared-sidebar .dashboard-workspace small {
+  display: block;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--dash-muted);
+}
+.dashboard-shared-sidebar .dashboard-workspace > svg {
+  margin-left: auto;
+  color: var(--dash-muted);
+  flex-shrink: 0;
+}
+.dashboard-shared-sidebar .dashboard-sidebar-footer {
+  display: grid;
+  gap: 16px;
+  padding-top: 24px;
+}
+.dashboard-shared-sidebar .broadcast-button[data-slot='button'] {
+  width: 100%;
+  min-height: 44px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.dashboard-shared-sidebar .sidebar-system-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--dash-muted);
+}
+.dashboard-shared-sidebar .sidebar-system-state span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dashboard-shared-sidebar .sidebar-system-state i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+.dashboard-shared-sidebar .sidebar-system-state small {
+  font-size: 11px;
+  color: var(--dash-muted);
+}
+.dashboard-shared-sidebar .sidebar-help {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dash-muted);
+  font-size: 12px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+}
+.dashboard-shared-sidebar .dashboard-sidebar-footer [data-slot='button']:last-child {
+  min-height: 32px;
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 500;
+  padding: 6px 12px;
+  background: #fff;
+  color: var(--dash-muted);
+  border: 1px solid #c3c6d7;
+  border-radius: 8px;
+}
+@media (max-width: 1199px) {
+  .safeops-sidebar.dashboard-shared-sidebar {
+    width: 224px;
+  }
+  .safeops-sidebar.dashboard-shared-sidebar .safeops-nav-item {
+    padding-inline: 8px;
+    font-size: 12px;
+    gap: 8px;
+  }
+}
+@media (max-width: 767px) {
+  .admin-dashboard .safeops-sidebar.dashboard-shared-sidebar {
+    display: none;
+  }
+  .admin-dashboard[data-nav-open='true'] .safeops-sidebar.dashboard-shared-sidebar {
+    display: flex;
+  }
+  .safeops-sidebar.dashboard-shared-sidebar {
+    width: 256px;
+    padding: 16px 12px;
+  }
+}

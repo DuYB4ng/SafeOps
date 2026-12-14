@@ -126,12 +126,6 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   { id: 'reports', label: 'Báo cáo của tôi', href: '/', roles: ['REPORTER'] },
   { id: 'area-map', label: 'Bản đồ khu vực', href: '/area-map', roles: ['REPORTER'] },
   {
-    id: 'statistics',
-    label: 'Thống kê & SLA',
-    href: '/statistics',
-    roles: ['OPERATOR', 'COMMANDER', 'ADMIN'],
-  },
-  {
     id: 'notifications',
     label: 'Thông báo',
     href: '/notifications',
