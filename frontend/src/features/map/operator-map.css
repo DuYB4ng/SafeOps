@@ -1,9 +1,10 @@
 .operator-map-screen {
+  --soc-sidebar-width: 256px;
   --primary: #004ac6;
   --border: #c3c6d7;
   --input: #cbd5e1;
   display: grid;
-  grid-template-columns: 240px 370px minmax(0, 1fr);
+  grid-template-columns: var(--soc-sidebar-width) 370px minmax(0, 1fr);
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
@@ -34,6 +35,28 @@
   background: white;
   border-width: 0 1px 0 0;
   overflow-y: auto;
+}
+.operator-map-screen .safeops-sidebar.dashboard-shared-sidebar {
+  width: var(--soc-sidebar-width);
+  padding: 12px;
+}
+.operator-map-screen .safeops-sidebar.dashboard-shared-sidebar nav {
+  padding: 0;
+}
+@media (max-width: 1199px) {
+  .operator-map-screen {
+    --soc-sidebar-width: 224px;
+  }
+}
+@media (max-width: 1023px) {
+  .operator-map-screen .safeops-sidebar.dashboard-shared-sidebar {
+    display: none;
+    width: 256px;
+    padding: 16px 12px;
+  }
+  .operator-map-screen[data-nav-open='true'] .safeops-sidebar.dashboard-shared-sidebar {
+    display: flex;
+  }
 }
 .operator-map-brand {
   display: flex;
@@ -441,13 +464,6 @@
 .operator-map-leaflet [role='button']:focus-visible {
   outline: 3px solid #60a5fa;
   outline-offset: 5px;
-}
-.operator-map-light-image {
-  filter: invert(0.9) hue-rotate(175deg) saturate(0.5);
-}
-.operator-map-leaflet-wrapper[data-basemap='minimal'] .operator-map-leaflet {
-  background-color: #e2e8f0;
-  background-image: none;
 }
 .operator-map-loading {
   position: absolute;
@@ -971,7 +987,7 @@
 }
 @media (max-width: 1279px) {
   .operator-map-screen {
-    grid-template-columns: 208px 320px minmax(0, 1fr);
+    grid-template-columns: var(--soc-sidebar-width) 320px minmax(0, 1fr);
   }
   .operator-map-screen .operator-map-sidebar {
     width: 208px;
@@ -1185,6 +1201,24 @@
   }
   .operator-map-summary-body > p {
     font-size: 10px;
+  }
+}
+@media (min-width: 768px) {
+  .operator-map-screen[data-panel-open='false'] .operator-map-list-panel {
+    display: none;
+  }
+  .operator-map-screen[data-panel-open='false'] {
+    grid-template-columns: var(--soc-sidebar-width) minmax(0, 1fr);
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .operator-map-screen[data-panel-open='false'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .operator-map-open-monitoring {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

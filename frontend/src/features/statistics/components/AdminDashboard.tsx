@@ -3,20 +3,10 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  ChevronDown,
-  CircleHelp,
-  Command,
-  LogOut,
-  Megaphone,
-  Search,
-  Shield,
-  Siren,
-  X,
-} from 'lucide-react';
+import { ChevronDown, Command, Search, Shield, Siren, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { buildRoleSidebarItems } from '@/components/layout/AppShell';
-import { Sidebar } from '@/components/layout/Sidebar';
+import { DashboardSidebar, DashboardSidebarFooter } from '@/components/layout/DashboardSidebar';
 import { Header } from '@/components/layout/Header';
 import { ConnectionBanner } from '@/components/common/ConnectionBanner';
 import { DispatchDialog, type DispatchSelection } from '@/components/common/DispatchDialog';
@@ -180,8 +170,8 @@ export function AdminDashboard() {
             onClick={() => setMobileNav(false)}
           />
         )}
-        <Sidebar
-          variant="dashboard"
+        <DashboardSidebar
+          role={role}
           items={navItems}
           activeId="dashboard"
           onNavigate={(id) => {
@@ -201,53 +191,13 @@ export function AdminDashboard() {
             router.push(target.href);
             return false;
           }}
-          header={
-            <div className="dashboard-workspace">
-              <span>{role.slice(0, 1)}</span>
-              <div>
-                <strong>SAFEOPS SOC</strong>
-                <small>{ROLE_LABELS[role]}</small>
-              </div>
-              <ChevronDown size={13} />
-            </div>
-          }
           footer={
-            <div className="dashboard-sidebar-footer">
-              <Button
-                className="broadcast-button"
-                onClick={() =>
-                  toast.info('Phát thông báo · Bản xem thử', {
-                    description: 'Chưa gửi thông báo đến lực lượng.',
-                  })
-                }
-              >
-                <Megaphone size={15} />
-                Phát thông báo khẩn
-              </Button>
-              <div className="sidebar-system-state">
-                <span>
-                  <i />
-                  Hệ thống giám sát
-                </span>
-                <small>Dữ liệu mẫu</small>
-              </div>
-              <button type="button" className="sidebar-help" onClick={() => setHelpOpen(true)}>
-                <CircleHelp size={15} />
-                Trợ giúp & hướng dẫn
-              </button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full justify-start gap-2"
-                onClick={() => {
-                  void logout().catch(() => undefined);
-                }}
-              >
-                <LogOut size={14} />
-                Đăng xuất
-              </Button>
-            </div>
+            <DashboardSidebarFooter
+              role={role}
+              preview
+              onHelp={() => setHelpOpen(true)}
+              onLogout={() => void logout().catch(() => undefined)}
+            />
           }
         />
         <main id="dashboard" className="dashboard-main">

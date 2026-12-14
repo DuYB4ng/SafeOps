@@ -33,6 +33,8 @@ export type DispatchSelection = {
 };
 
 type DispatchDialogProps = {
+  className?: string;
+  title?: string;
   trigger?: React.ReactElement;
   returnFocusTo?: HTMLElement | null;
   open: boolean;
@@ -298,7 +300,7 @@ export function DispatchDialog(props: DispatchDialogProps) {
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       {props.trigger && <DialogTrigger asChild>{props.trigger}</DialogTrigger>}
       <DialogContent
-        className="safeops-dispatch-dialog"
+        className={`safeops-dispatch-dialog ${props.className ?? ''}`}
         showCloseButton={false}
         data-figma-node="25:78"
         onCloseAutoFocus={(event) => {
@@ -310,7 +312,7 @@ export function DispatchDialog(props: DispatchDialogProps) {
       >
         <DialogHeader className="gap-1.5 text-left">
           <DialogTitle className="text-lg leading-[22px] font-semibold">
-            Xác minh &amp; Điều phối sự cố
+            {props.title ?? 'Xác minh & Điều phối sự cố'}
           </DialogTitle>
           <DialogDescription className="text-[13px] leading-4">
             Mã sự cố: {props.incidentCode} — Vị trí: {props.location}
