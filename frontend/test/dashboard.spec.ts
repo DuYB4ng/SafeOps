@@ -102,3 +102,24 @@ test('keeps mobile overflow inside the table and navigates to the operator map',
   await expect(page.getByRole('navigation', { name: 'Điều hướng SafeOps' })).toBeHidden();
   await expect(page.getByRole('region', { name: 'Bản đồ Leaflet điều hành' })).toBeVisible();
 });
+
+test('uses the shared AppShell sidebar and navigates to /incidents when clicking Quản lý sự cố', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/incidents*', (route) =>
+    route.fulfill({
+      json: {
+        data: [],
+        meta: { total: 0, page: 1, limit: 20, totalPages: 1 },
+      },
+    }),
+  );
+  await page.route('**/api/v1/incident-types*', (route) => route.fulfill({ json: { data: [] } }));
+  const nav = page.getByRole('navigation', { name: 'Điều hướng SafeOps' });
+  await expect(nav.getByRole('link', { name: 'Tổng quan', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await nav.getByRole('link', { name: 'Quản lý sự cố', exact: true }).click();
+  await expect(page).toHaveURL(/\/incidents$/);
+});

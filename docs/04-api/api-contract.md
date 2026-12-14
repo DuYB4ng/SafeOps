@@ -140,7 +140,8 @@ Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng 
 
 | Phương thức | Đường dẫn                            | Vai trò                                          | Mô tả                                         |
 | ----------- | ------------------------------------ | ------------------------------------------------ | --------------------------------------------- |
-| `POST`      | `/api/v1/alerts`                     | REPORTER, OPERATOR, COMMANDER                    | Gửi báo cáo / nhập cảnh báo thủ công          |
+| `POST`      | `/api/v1/alerts`                     | REPORTER                                         | Gửi báo cáo của chính mình                    |
+| `POST`      | `/api/v1/alerts/manual`              | OPERATOR, COMMANDER                              | Nhập tay, có thể xác nhận ngay                |
 | `POST`      | `/api/v1/alerts/automated`           | API Key (`x-api-key`)                            | Nguồn tự động (cảm biến, camera) gửi cảnh báo |
 | `GET`       | `/api/v1/alerts`                     | OPERATOR, COMMANDER                              | Lấy hàng đợi cảnh báo (chờ xác nhận)          |
 | `GET`       | `/api/v1/alerts/my-reports`          | REPORTER                                         | Lấy danh sách báo cáo do tài khoản tự gửi     |
@@ -333,6 +334,21 @@ Mỗi request cần xác thực gắn với revision của phiên khi gửi. Cli
 
 ### 4.2 Module Alerts
 
+#### `GET /api/v1/alerts`
+
+Hàng đợi dành cho `OPERATOR` và `COMMANDER` dùng Bearer JWT. Thiếu phiên hợp lệ trả `401`, sai vai trò trả `403 FORBIDDEN_ROLE`.
+
+- Query nhận `status` (`NEW` mặc định, `CONFIRMED`, `DISMISSED`, `MERGED`) và `page`, `limit` theo §2.2. Query không hợp lệ trả `400 VALIDATION_FAILED`.
+- Kết quả `200` dùng envelope phân trang §2.2. Mỗi phần tử gồm `id`, `source`, `description`, `status`, `priority`, `incidentType` (`{ id, code, name }`), `locationDescription`, `receivedAt`, `handledAt`. Phân loại, ưu tiên, mô tả vị trí và thời điểm xử lý có thể là `null`. Thời điểm dùng ISO 8601. Danh sách bỏ qua cảnh báo đã xóa mềm và không trả thông tin liên hệ.
+- Thứ tự là `CRITICAL`, `HIGH`, `MEDIUM`, `LOW` rồi chưa phân mức. Trong cùng mức, cảnh báo nhận trước đứng trước. Khi trùng thời điểm, sắp theo `id` tăng dần để phân trang ổn định. FE tính thời gian chờ từ `receivedAt` đến thời điểm hiện tại hoặc `handledAt` nếu đã xử lý.
+
+#### `GET /api/v1/alerts/:id/check-duplicate`
+
+JWT bắt buộc cho `OPERATOR` và `COMMANDER`. Kết quả chỉ gợi ý các bản ghi cùng loại trong bán kính tối đa 100 m và lệch tối đa 10 phút so với thời điểm nhận Alert đang kiểm tra. Với Incident, dùng thời điểm tạo. Alert ứng viên phải là `NEW`; Incident ứng viên phải ở `NEW`, `CONFIRMED`, `DISPATCHED` hoặc `IN_PROGRESS`.
+
+- `200 OK` trả `data.alerts` gồm `id`, `description`, `receivedAt`, `distanceMeters`; `data.incidents` gồm `id`, `code`, `title`, `status`, `createdAt`, `distanceMeters`. Mỗi mảng sắp theo khoảng cách rồi ID. Cảnh báo chưa có loại trả hai mảng rỗng.
+- UUID sai trả `400`, thiếu phiên trả `401`, sai vai trò trả `403`. Alert không tồn tại hoặc đã xóa mềm trả `404`. Bản ghi đã xóa mềm và Alert đang kiểm tra bị loại khỏi kết quả.
+
 #### `POST /api/v1/alerts`
 
 - **Request Body:**
@@ -351,10 +367,13 @@ Mỗi request cần xác thực gắn với revision của phiên khi gửi. Cli
 
 _(Ghi chú: Đối với REPORTER thì `incidentTypeId` và `priority` là tùy chọn)_.
 
+Với REPORTER, backend lấy người gửi từ phiên hiện tại và tạo cảnh báo `NEW`. Loại và mức ưu tiên có thể để trống cho tới khi SOC phân loại. Mỗi tài khoản gửi tối đa 5 báo cáo trong 60 giây, vượt giới hạn trả `429 RATE_LIMIT_EXCEEDED`. Mỗi báo cáo nhận tối đa 5 ID tải lên khác nhau, thuộc đúng người gửi. ID đã gắn vào cảnh báo khác trả `409 ATTACHMENT_ALREADY_LINKED`.
+
 - **Response `201 Created`:**
 
 ```json
 {
+  "success": true,
   "statusCode": 201,
   "data": {
     "id": "7fae98f0-1c09-41e9-92c2-b5e09f7a77e3",
@@ -364,13 +383,30 @@ _(Ghi chú: Đối với REPORTER thì `incidentTypeId` và `priority` là tùy 
     "latitude": 10.7635,
     "longitude": 106.662,
     "receivedAt": "2026-11-24T08:15:00.000Z"
-  }
+  },
+  "timestamp": "2026-11-24T08:00:00.000Z",
+  "requestId": "c1f3d2a4-5e6f-47a8-9b0c-1d2e3f4a5b6c"
 }
 ```
 
+#### `POST /api/v1/alerts/manual`
+
+JWT bắt buộc. Backend lấy `operatorId` từ phiên và lưu `source = OPERATOR` cho cả hai vai trò. Thiếu JWT trả `401`, sai vai trò trả `403 FORBIDDEN_ROLE`.
+
+- Request bắt buộc có `description`, `latitude`, `longitude`. `locationDescription` là tùy chọn. `confirmImmediately` là boolean và mặc định `false`.
+- Khi `confirmImmediately = false`, `incidentTypeId` và `priority` là đề xuất tùy chọn. Backend lưu Alert `NEW`.
+- Khi `confirmImmediately = true`, cần `incidentTypeId`, `priority` và `title`. Tạo Alert, xác nhận, tạo Incident và ghi nhật ký trong cùng transaction. Thiếu loại hoặc mức ưu tiên trả `422 MISSING_CLASSIFICATION`. Thiếu tiêu đề hoặc DTO sai trả `400 VALIDATION_FAILED`. Loại không khả dụng trả `404 NOT_FOUND`.
+- Thành công trả `201` với `data` gồm `alertId`, `status`, `incidentId` và `incidentCode`. Hai trường Incident là `null` khi lưu `NEW`. Khi xác nhận ngay thành công, trả `status = CONFIRMED`, ID và mã Incident.
+
+Xác nhận ngay dùng cổng nội bộ `createFromManualIntake(...)` cho Alert `NEW` do chính actor vừa nhập. Hai bước tạo và xác nhận Alert được ghi trong `metadata.transitions` của nhật ký `ALERT_CONFIRMED`. Sự kiện `alert.resolved` và `incident.created` được phát sau commit.
+
+#### `GET /api/v1/alerts/my-reports` và `GET /api/v1/alerts/:id`
+
+Danh sách của REPORTER hỗ trợ `page` và `limit` theo §2. Bộ lọc tùy chọn gồm `status`, `incidentTypeId`, `q` (tìm theo ID, mô tả hoặc vị trí), `from` (từ thời điểm này) và `before` (trước thời điểm này). Hai mốc thời gian dùng ISO 8601. Chi tiết trả 404 nếu cảnh báo không tồn tại trong phạm vi của tài khoản. Dữ liệu sử dụng các trường trong response tạo cảnh báo và bổ sung `locationDescription`, `incidentType` (gồm `id`, `code`, `name`, hoặc `null`), `priority`, `incidentId`, `dismissReason`, `handledAt` và `attachments`. Các ảnh dùng metadata theo §4.5. Response cho REPORTER chỉ chứa dữ liệu của cảnh báo và không chứa thông tin liên hệ nội bộ.
+
 #### `POST /api/v1/alerts/automated`
 
-- **Headers:** `x-api-key: your-secret-api-key`
+- **Headers:** `x-api-key: <ALERT_API_KEY>`. Thiếu hoặc sai key trả `401 UNAUTHORIZED`.
 - **Request Body:**
 
 ```json
@@ -383,6 +419,10 @@ _(Ghi chú: Đối với REPORTER thì `incidentTypeId` và `priority` là tùy 
   "locationDescription": "Kho hóa chất tầng trệt"
 }
 ```
+
+`description`, `latitude` và `longitude` là bắt buộc. `incidentTypeCode`, `priority` và `locationDescription` là tùy chọn. Dữ liệu không hợp lệ trả `400 VALIDATION_FAILED`. Nếu gửi mã loại không tồn tại hoặc đã vô hiệu hóa, API trả `404 NOT_FOUND` như khi tra cứu loại không khả dụng.
+
+Thành công trả `201 Created` theo định dạng §2 với `data` gồm `id`, `source`, `status`, `receivedAt`. Cảnh báo có nguồn `AUTOMATED` và trạng thái `NEW`. Loại và mức ưu tiên chỉ là đề xuất. Backend phát sự kiện nội bộ `alert.created` sau khi lưu thành công.
 
 #### `POST /api/v1/alerts/:id/confirm`
 

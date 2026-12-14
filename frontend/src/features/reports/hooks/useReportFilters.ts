@@ -1,66 +1,55 @@
 'use client';
 
 import { useState } from 'react';
-import { normalizeVietnameseSearch } from '@/lib/search';
-import { reporterReports } from '../fixtures';
-import { reportStatusFilters } from '../presentation';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@/hooks/useAuth';
+import { queryKeys } from '@/lib/query-keys';
+import { reportApi } from '../api';
+
+function vietnamMidnight(date: string, followingDay = false) {
+  const time = new Date(`${date}T00:00:00+07:00`).getTime();
+  return new Date(time + (followingDay ? 86_400_000 : 0)).toISOString();
+}
 
 export function useReportFilters(initialSearch = '') {
-  const [search, setSearch] = useState(initialSearch);
-  const [status, setStatus] = useState('ALL');
-  const [category, setCategory] = useState('ALL');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [page, setPage] = useState(1);
-  const dateError = Boolean(startDate && endDate && startDate > endDate);
-  const group = reportStatusFilters.find((item) => item.id === status)!;
-  const filtered = reporterReports.filter((report) => {
-    const date = report.receivedAt.slice(0, 10);
-    return (
-      !dateError &&
-      (status === 'ALL' || group.statuses.includes(report.status)) &&
-      (category === 'ALL' || report.category === category) &&
-      normalizeVietnameseSearch(`${report.id} ${report.title} ${report.location}`).includes(
-        normalizeVietnameseSearch(search),
-      ) &&
-      (!startDate || date >= startDate) &&
-      (!endDate || date <= endDate)
-    );
+  const { user } = useAuth();
+  const [filters, setFilters] = useState({
+    search: initialSearch,
+    status: 'ALL',
+    category: 'ALL',
+    startDate: '',
+    endDate: '',
   });
-  function changeFilter(
-    field: 'search' | 'status' | 'category' | 'startDate' | 'endDate',
-    value: string,
-  ) {
-    ({
-      search: setSearch,
-      status: setStatus,
-      category: setCategory,
-      startDate: setStartDate,
-      endDate: setEndDate,
-    })[field](value);
+  const [page, setPage] = useState(1);
+  const { search, status, category, startDate, endDate } = filters;
+  const dateError = Boolean(startDate && endDate && startDate > endDate);
+  const params = new URLSearchParams({ page: String(page), limit: '10' });
+  if (search.trim()) params.set('q', search.trim());
+  if (status !== 'ALL') params.set('status', status);
+  if (category !== 'ALL') params.set('incidentTypeId', category);
+  if (startDate) params.set('from', vietnamMidnight(startDate));
+  if (endDate) params.set('before', vietnamMidnight(endDate, true));
+
+  const result = useQuery({
+    queryKey: queryKeys.reports.list({ userId: user?.id, params: params.toString() }),
+    queryFn: ({ signal }) => reportApi.list(params, signal),
+    enabled: Boolean(user) && !dateError,
+  });
+  const types = useQuery({
+    queryKey: queryKeys.incidentTypes.list({ reporter: user?.id }),
+    queryFn: ({ signal }) => reportApi.types(signal),
+    enabled: Boolean(user),
+  });
+
+  function changeFilter(field: keyof typeof filters, value: string) {
+    setFilters((current) => ({ ...current, [field]: value }));
     setPage(1);
   }
+
   function resetFilters() {
-    setSearch('');
-    setStatus('ALL');
-    setCategory('ALL');
-    setStartDate('');
-    setEndDate('');
+    setFilters({ search: '', status: 'ALL', category: 'ALL', startDate: '', endDate: '' });
     setPage(1);
   }
-  return {
-    search,
-    status,
-    category,
-    startDate,
-    endDate,
-    page,
-    setPage,
-    dateError,
-    changeFilter,
-    resetFilters,
-    reports: filtered.slice((page - 1) * 3, page * 3),
-    total: filtered.length,
-    pageCount: Math.max(1, Math.ceil(filtered.length / 3)),
-  };
+
+  return { ...filters, page, setPage, dateError, changeFilter, resetFilters, result, types };
 }

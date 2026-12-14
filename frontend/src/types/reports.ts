@@ -28,11 +28,25 @@ export type ReporterReport = GeoPoint & {
 
 export type ReportDraft = GeoPoint & {
   title: string;
-  category: ReportCategory | '';
-  priority: IncidentPriority;
+  category: string;
+  priority: IncidentPriority | null;
   description: string;
   building: string;
   location: string;
+};
+
+export type LiveReport = GeoPoint & {
+  id: string;
+  description: string;
+  receivedAt: string;
+  status: 'NEW' | 'CONFIRMED' | 'MERGED' | 'DISMISSED';
+  locationDescription: string | null;
+  incidentType: { id: string; code: string; name: string } | null;
+  priority: IncidentPriority | null;
+  incidentId: string | null;
+  handledAt: string | null;
+  dismissReason: string | null;
+  attachments: { id: string; originalName: string; mimeType: string; fileSize: number }[];
 };
 
 export type ReportFormErrors = Partial<Record<'title' | 'description' | 'location', string>>;

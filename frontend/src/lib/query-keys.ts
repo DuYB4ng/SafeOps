@@ -58,6 +58,10 @@ export const queryKeys = {
   },
   statistics: {
     all: ['statistics'] as const,
+    byType: (filters?: Record<string, unknown>) =>
+      ['statistics', 'incidents-by-type', filters ?? {}] as const,
+    timeline: (filters?: Record<string, unknown>) =>
+      ['statistics', 'incidents-timeline', filters ?? {}] as const,
     overview: (filters?: Record<string, unknown>) =>
       ['statistics', 'overview', filters ?? {}] as const,
     responseTimes: (filters?: Record<string, unknown>) =>
