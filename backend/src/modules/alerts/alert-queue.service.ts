@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Not, Repository } from 'typeorm';
+import { Between, LessThanOrEqual, MoreThanOrEqual, Not, Or, Repository } from 'typeorm';
 import { AlertStatus } from '../../common/enums';
 import { boundingBox, haversineDistanceMeters } from '../../common/utils/geo.util';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user';
@@ -28,19 +28,26 @@ export class AlertQueueService {
     const time = reference.receivedAt.getTime();
     const from = new Date(time - MAX_DUPLICATE_TIME_DIFFERENCE_MS);
     const through = new Date(time + MAX_DUPLICATE_TIME_DIFFERENCE_MS);
+    const box = boundingBox(reference, MAX_DUPLICATE_DISTANCE_METERS);
+    const longitude =
+      box.minLongitude <= box.maxLongitude
+        ? Between(box.minLongitude, box.maxLongitude)
+        : Or(MoreThanOrEqual(box.minLongitude), LessThanOrEqual(box.maxLongitude));
     const [alertCandidates, incidentCandidates] = await Promise.all([
       this.alerts.findBy({
         id: Not(id),
         status: AlertStatus.NEW,
         incidentTypeId: reference.incidentTypeId,
         receivedAt: Between(from, through),
+        latitude: Between(box.minLatitude, box.maxLatitude),
+        longitude,
       }),
       this.incidents.findAlertDuplicateCandidates(
         actor,
         reference.incidentTypeId,
         from,
         through,
-        boundingBox(reference, MAX_DUPLICATE_DISTANCE_METERS),
+        box,
       ),
     ]);
     const alertDistances = new Map(

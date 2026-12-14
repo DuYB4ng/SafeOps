@@ -461,7 +461,7 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** `feature/be-s3.4-alert-queue` · Chưa mở PR. Lint, build, typecheck và 3 test Playwright trên Chrome với API giả lập PASS.
+**Branch thực tế / PR / Evidence:** `feature/be-s3.4-alert-queue` · Chưa mở PR. `pnpm lint`, `pnpm build`, `pnpm typecheck` và 24 ca Playwright liên quan (3 ca hàng đợi với API giả lập) PASS sau đồng bộ `development` đến `7a4e23e`.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
@@ -480,9 +480,10 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
-- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+- [x] Kiểm thử Chrome với API thật và PostgreSQL 16 cô lập. Cảnh báo nhập tay xuất hiện đúng thứ tự, lọc được trạng thái và modal hiện các gợi ý trong phạm vi. Link mở đúng Incident. REPORTER thấy màn hình 403.
+- [x] Người dùng xác nhận các luồng hàng đợi và kiểm tra trùng hoạt động như mô tả trên frontend ngày 14/12/2026.
+- [x] Lint, typecheck, build và Playwright trên Chrome. Ba ca hàng đợi bao phủ gợi ý trùng, phân trang, lọc trạng thái, lỗi tải và thử lại.
+- [ ] Review và merge PR, nghiệm thu trên môi trường chung và xác nhận handoff.
 
 ### S3.5 — Confirm / Dismiss / Merge
 

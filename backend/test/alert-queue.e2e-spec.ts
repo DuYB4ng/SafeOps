@@ -185,4 +185,30 @@ describe('Alert queue on PostgreSQL', () => {
       .set('Authorization', operator)
       .expect(404);
   });
+
+  it('finds nearby alerts when the bounding box crosses the antimeridian', async () => {
+    const type = await db.manager.save(
+      db.manager.create(IncidentType, { code: 'S34_BOUNDARY', name: 'Boundary' }),
+    );
+    const base = {
+      source: AlertSource.AUTOMATED,
+      status: AlertStatus.NEW,
+      description: 'Boundary alert',
+      latitude: 0,
+      incidentTypeId: type.id,
+      receivedAt: new Date(),
+    };
+    const [reference, nearby] = await db.manager.save(
+      db.manager.create(Alert, [
+        { ...base, longitude: 179.9998 },
+        { ...base, longitude: -179.9998 },
+        { ...base, longitude: -179.998 },
+      ]),
+    );
+    const response = await request(server)
+      .get(`${url}/${reference.id}/check-duplicate`)
+      .set('Authorization', await authorization(UserRole.OPERATOR))
+      .expect(200);
+    expect(response.body).toMatchObject({ data: { alerts: [{ id: nearby.id }], incidents: [] } });
+  });
 });
