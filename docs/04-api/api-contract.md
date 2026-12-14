@@ -146,9 +146,9 @@ Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng 
 | `GET`       | `/api/v1/alerts`                     | OPERATOR, COMMANDER                              | Lấy hàng đợi cảnh báo (chờ xác nhận)          |
 | `GET`       | `/api/v1/alerts/my-reports`          | REPORTER                                         | Lấy danh sách báo cáo do tài khoản tự gửi     |
 | `GET`       | `/api/v1/alerts/:id`                 | OPERATOR, COMMANDER, REPORTER (chỉ xem của mình) | Chi tiết cảnh báo                             |
-| `POST`      | `/api/v1/alerts/:id/confirm`         | OPERATOR, COMMANDER                              | Xác nhận cảnh báo -> Tạo sự cố (Incident)     |
-| `POST`      | `/api/v1/alerts/:id/dismiss`         | OPERATOR, COMMANDER                              | Loại bỏ cảnh báo (bắt buộc kèm lý do)         |
-| `POST`      | `/api/v1/alerts/:id/merge`           | OPERATOR, COMMANDER                              | Gộp cảnh báo vào sự cố đang hoạt động         |
+| `POST`      | `/api/v1/alerts/:id/confirm`         | OPERATOR                                         | Xác nhận cảnh báo -> Tạo sự cố (Incident)     |
+| `POST`      | `/api/v1/alerts/:id/dismiss`         | OPERATOR                                         | Loại bỏ cảnh báo (bắt buộc kèm lý do)         |
+| `POST`      | `/api/v1/alerts/:id/merge`           | OPERATOR                                         | Gộp cảnh báo vào sự cố đang hoạt động         |
 | `GET`       | `/api/v1/alerts/:id/check-duplicate` | OPERATOR, COMMANDER                              | Kiểm tra các sự cố tương đồng lân cận         |
 
 ---
@@ -341,6 +341,7 @@ Hàng đợi dành cho `OPERATOR` và `COMMANDER` dùng Bearer JWT. Thiếu phi�
 - Query nhận `status` (`NEW` mặc định, `CONFIRMED`, `DISMISSED`, `MERGED`) và `page`, `limit` theo §2.2. Query không hợp lệ trả `400 VALIDATION_FAILED`.
 - Kết quả `200` dùng envelope phân trang §2.2. Mỗi phần tử gồm `id`, `source`, `description`, `status`, `priority`, `incidentType` (`{ id, code, name }`), `locationDescription`, `receivedAt`, `handledAt`. Phân loại, ưu tiên, mô tả vị trí và thời điểm xử lý có thể là `null`. Thời điểm dùng ISO 8601. Danh sách bỏ qua cảnh báo đã xóa mềm và không trả thông tin liên hệ.
 - Thứ tự là `CRITICAL`, `HIGH`, `MEDIUM`, `LOW` rồi chưa phân mức. Trong cùng mức, cảnh báo nhận trước đứng trước. Khi trùng thời điểm, sắp theo `id` tăng dần để phân trang ổn định. FE tính thời gian chờ từ `receivedAt` đến thời điểm hiện tại hoặc `handledAt` nếu đã xử lý.
+- Mỗi phần tử trả `allowedActions`. Với OPERATOR và cảnh báo `NEW`, mảng gồm `CONFIRM`, `DISMISS`, `MERGE`. Với COMMANDER hoặc cảnh báo đã xử lý, mảng rỗng. UI dùng trường này để hiển thị nút xử lý. Quyền xem hàng đợi và kiểm tra trùng vẫn dành cho cả hai vai trò.
 
 #### `GET /api/v1/alerts/:id/check-duplicate`
 
@@ -426,7 +427,7 @@ Thành công trả `201 Created` theo định dạng §2 với `data` gồm `id`
 
 #### `POST /api/v1/alerts/:id/confirm`
 
-Xác nhận cảnh báo và chuyển thành sự cố:
+JWT bắt buộc. OPERATOR xác nhận Alert `NEW` thành Incident `CONFIRMED`. Request yêu cầu `title`. Loại, ưu tiên và vị trí mặc định lấy từ Alert. Muốn sửa tọa độ phải gửi cả `latitude` và `longitude`. Backend tạo Incident, liên kết Alert, sao chép metadata ảnh và ghi audit trong một transaction rồi phát sự kiện sau commit.
 
 - **Request Body:**
 
@@ -457,6 +458,8 @@ Xác nhận cảnh báo và chuyển thành sự cố:
 
 #### `POST /api/v1/alerts/:id/dismiss`
 
+JWT bắt buộc và chỉ `OPERATOR` được gọi. Chuyển Alert từ `NEW` sang `DISMISSED`, lưu lý do đã bỏ khoảng trắng đầu/cuối và thời điểm xử lý. Backend phát sự kiện nội bộ `alert.resolved` sau commit.
+
 - **Request Body:**
 
 ```json
@@ -464,6 +467,24 @@ Xác nhận cảnh báo và chuyển thành sự cố:
   "reason": "Báo nhầm, khói do công nhân hàn xì có giấy phép."
 }
 ```
+
+Thành công trả `200 OK` với `data` gồm `alertId`, `status: "DISMISSED"`, `dismissReason` và `handledAt` (ISO 8601).
+
+| Tình huống                                    | Phản hồi                                     |
+| --------------------------------------------- | -------------------------------------------- |
+| Thiếu phiên hoặc sai vai trò                  | `401 UNAUTHORIZED` hoặc `403 FORBIDDEN_ROLE` |
+| UUID hoặc DTO không hợp lệ                    | `400 VALIDATION_FAILED`                      |
+| Alert không tồn tại hoặc đã xóa mềm           | `404 NOT_FOUND`                              |
+| Alert đã rời trạng thái `NEW`                 | `409 INVALID_TRANSITION`                     |
+| Thiếu lý do, `null`, hoặc chỉ có khoảng trắng | `422 REASON_REQUIRED`                        |
+
+#### `POST /api/v1/alerts/:id/merge`
+
+JWT bắt buộc. OPERATOR gửi `{ "targetIncidentId": "UUID" }` để gộp Alert `NEW` vào Incident ở `NEW`, `CONFIRMED`, `DISPATCHED` hoặc `IN_PROGRESS`. Backend liên kết Alert và ghi audit trong một transaction rồi phát sự kiện sau commit. Thành công trả `200` với `data` gồm `alertId`, `incidentId`, `incidentCode` và `status: "MERGED"`.
+
+Confirm và Merge trả `401` khi thiếu phiên hợp lệ, `403 FORBIDDEN_ROLE` khi sai vai trò, `400 VALIDATION_FAILED` khi UUID hoặc DTO sai, `404 NOT_FOUND` khi không tìm thấy bản ghi hoặc bản ghi đã xóa mềm, và `409 INVALID_TRANSITION` nếu Alert đã xử lý hoặc sự cố đích đã rời nhóm trạng thái mở. Confirm trả `422 MISSING_CLASSIFICATION` khi Alert vẫn thiếu loại hoặc ưu tiên sau khi áp dụng dữ liệu request.
+
+Quyền xử lý Alert đã có chốt ngày 14/12/2026 theo FR-ALERT-06 và TR-AL-01/02/03. COMMANDER vẫn có thể xác nhận ngay khi tạo cảnh báo nhập tay theo `POST /api/v1/alerts/manual`.
 
 ---
 
@@ -478,7 +499,7 @@ Xác nhận cảnh báo và chuyển thành sự cố:
 - Scope REPORTER gồm `incident.reporterId` hoặc Alert CONFIRMED/MERGED chưa soft-delete do mình gửi. Scope RESPONDER yêu cầu Dispatch active, chưa soft-delete thuộc `user.unitId`; hết lệnh active thì mất quyền xem. ADMIN chỉ đọc; scope sai `403 FORBIDDEN_SCOPE`, không tìm thấy/soft-deleted `404 NOT_FOUND`. List luôn áp scope trước phân trang; `startDate <= endDate`, search là chuỗi literal không mở wildcard.
 - Detail có attachments và tóm tắt dispatches; không trả raw User/Unit. `reporter.phone` chỉ cho OPERATOR/COMMANDER, không trả trên list. Timeline trả mảng tăng dần `createdAt`, rồi `id`; actor chỉ `id/fullName`. Các route logs sửa/xóa không tồn tại.
 - Số Incident theo ngày `Asia/Ho_Chi_Minh`, cấp trong transaction qua advisory lock theo ngày, lấy MAX cả bản ghi soft-delete; không thêm bảng thứ 13. Các producer tương lai dùng chung allocator. Hết 9999 số/ngày trả `409 INCIDENT_CODE_EXHAUSTED`.
-- Contract nội bộ A4 cho E3: `IncidentsService.createFromAlert(manager, dto, actor, {alertId, reporterId})` chỉ nhận actor OPERATOR và manager đang transaction. Caller E3 chịu trách nhiệm validate/lock Alert NEW, update Alert và attachments cùng manager; creator E4 tạo CONFIRMED + audit và trả `{item,event}`, không tự mở/commit transaction hoặc emit. Caller publish event chỉ sau outer COMMIT. Đây không phải endpoint Alert mới.
+- Contract nội bộ A4 cho E3 có đầu vào `IncidentsService.createFromAlert(manager, dto, actor, {alertId, reporterId, attachments?})` dành cho OPERATOR trong transaction của caller. E3 khóa và cập nhật Alert NEW, cung cấp metadata ảnh và ghi audit liên kết. E4 tạo Incident CONFIRMED, audit tạo sự cố và metadata ảnh cùng manager rồi trả `{item,event}`. E3 phát sự kiện sau commit.
 - Hủy là workflow E4: lock INCIDENT trước, tất cả Dispatch active theo id, sau đó Unit theo id; thu hồi cả ON_SCENE, giữ lệnh terminal và Unit còn lệnh active khác. Notification tối thiểu phục vụ E4: CLOSED → REPORT_UPDATED cho reporter liên quan; Dispatch bị hủy → DISPATCH_CANCELLED cho responder liên quan. Lưu notification trước emit `notification.created`; domain/socket chỉ sau commit. Không bổ sung CRUD E6/E8, SLA cron hoặc frontend.
 - Reopen xóa `resolvedAt`/`closedAt` nhưng giữ `confirmedAt`, các mốc lần đầu, cờ SLA và Dispatch cũ; không gọi derive ngay khi reopen. Socket là tín hiệu làm mới; không có outbox/replay bền vững trong phạm vi này. Lỗi listener sau commit không làm HTTP báo rollback một giao dịch đã commit; ghi log tổng quát để vận hành phát hiện và client đồng bộ lại bằng REST.
 

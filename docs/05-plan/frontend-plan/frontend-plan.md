@@ -487,30 +487,30 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S3.5 — Confirm / Dismiss / Merge
 
-**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s3.5-alert-actions`
+**Branch thực tế / PR / Evidence:** `feature/be-s3.5-alert-actions`. Lint, typecheck, build, 5 ca Playwright hồi quy và 4 luồng Chrome với Next.js, NestJS và PostgreSQL 16 cô lập PASS.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, S3.2-BE, S7.2-BE; S2.3-BE (FE danh mục).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Hàng đợi đã hiển thị nút theo `allowedActions` từ API §4.2 và làm mới dữ liệu sau khi xử lý. Chờ review, merge và nghiệm thu trên môi trường chung.
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
 **BE handoff cần kiểm tra:** S3.5, S2.3, S4.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] Action `Confirm` (chọn loại, priority, vị trí), `Dismiss` (bắt buộc `ReasonDialog`), `Merge` (chọn Incident mở).
-- [ ] Nối mutations tương ứng, hiển thị lỗi transition/reason/classification; không tự động merge.
+- [x] Action `Confirm` (chọn loại, priority, vị trí), `Dismiss` (bắt buộc `ReasonDialog`), `Merge` (chọn Incident mở).
+- [x] Nối mutations và hiển thị lỗi transition/reason/classification. `allowedActions` quyết định nút nào hiển thị. Việc gộp yêu cầu người dùng chọn sự cố và xác nhận.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
-- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+- [x] Chrome với API thật xác minh ba thao tác, link và nhật ký Incident, cùng giao diện COMMANDER.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm build` và 5 ca Playwright liên quan pass.
+- [ ] Review và merge PR, nghiệm thu trên môi trường chung và xác nhận handoff.
 
 ---
 
