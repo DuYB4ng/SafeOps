@@ -149,7 +149,7 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 | S6.3     | GET /dispatches/my-tasks; POST /dispatches/:id/accept, /decline                                     | FE2                      | PARTIAL        | development; bàn giao Git 14/12; scope Unit, lịch sử, nhận/từ chối và notification đã test                               |
 | S6.4     | POST /dispatches/:id/en-route, /on-scene, /done                                                     | FE2                      | PARTIAL        | development; bàn giao Git 14/12; tiến độ/derive, ảnh R2 giả lập, quyền đọc/rollback đã test; chờ bucket thật/FE          |
 | S7.1     | Socket handshake, rooms, expiry và ngắt phiên                                                       | BE/FE liên quan          | AVAILABLE      | `b0b5de1`, `a9fde83`; Socket.IO/PostgreSQL 16 (10 test)                                                                  |
-| S7.2     | 9 realtime events                                                                                   | BE/FE liên quan          | PENDING        | —                                                                                                                        |
+| S7.2     | 9 realtime events                                                                                   | BE/FE liên quan          | PARTIAL        | Local `development`, 15/12/2026: 11 routing tests Socket thật; 148 HTTP/Socket/PostgreSQL E2E PASS. Chưa commit/review/merge; SLA producer S8.3 chưa nghiệm thu. |
 | S8.1     | Notification producer / notification.created                                                        | BE/FE liên quan          | PENDING        | —                                                                                                                        |
 | S8.2     | GET /notifications, /unread-count; PATCH /notifications/:id/read; POST /notifications/mark-all-read | FE2 (đề xuất)            | PENDING        | —                                                                                                                        |
 | S8.3     | SLA cron / sla.breached                                                                             | FE2 (đề xuất)            | PENDING        | —                                                                                                                        |
@@ -848,23 +848,27 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 ### S7.2 — `RealtimeListener` & Event Routing (`P0`)
 
-**Owner tham chiếu:** BE4 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE4 · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** `b0b5de1`, `a9fde83`; listener phiên đã merge trong phạm vi S7.1. · **Branch gợi ý:** `feature/be-s7.2-realtime-listener`
+**Branch thực tế / PR / Evidence:** `development` / PR: —; tiếp tục Epic 7 theo yêu cầu 15/12/2026, chưa commit/review/merge. Nền S7.1: `b0b5de1`, `a9fde83`. · **Branch gợi ý:** `feature/be-s7.2-realtime-listener`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** S7.1-BE; producer tương ứng cho test E2E.
 
-**Blocker / owner / handoff:** Chờ producer nghiệp vụ tương ứng để kiểm tra routing 9 sự kiện chuẩn. Listener `user.sessions-invalidated` đã được tính ở S7.1.
+**Blocker / owner / handoff:** Routing đủ 9 sự kiện theo architecture realtime §4; không đổi schema/API/quyền. Handoff PARTIAL vì chưa review/merge. Producer Alert/Incident/Dispatch/Unit/Notification đã kiểm chứng qua HTTP thật; `sla.breached` kiểm bằng domain event với Socket.IO thật, còn producer cron S8.3 (BE4). Listener phiên vẫn thuộc S7.1. FE cần nghiệm thu browser ↔ backend thật cùng môi trường; không tính test transport giả lập FE là tích hợp thật.
 
-- [ ] `events/socket-events.ts`: Định nghĩa đủ 9 sự kiện chuẩn kèm `BaseEventPayload` (`eventId`, `occurredAt`).
-- [ ] `realtime.listener.ts`: Lắng nghe `@OnEvent(...)` sau commit, phát payload tối giản (không SĐT/mô tả dài/ảnh) bằng `.to(...).emit(...)`.
+- [x] `events/socket-events.ts`: Định nghĩa đủ 9 sự kiện chuẩn, tái sử dụng `BaseEventPayload` (`eventId`, `occurredAt`) và domain types sẵn có; giữ alias cho consumer E4.
+- [x] `realtime.listener.ts`: Bổ sung `alert.created`, `alert.resolved`, `sla.breached`; giữ các handler hiện có, whitelist payload và giữ routing metadata nội bộ. Phát một lần cho hợp các room; chỉ producer phát sau commit.
+
+**Evidence 15/12/2026:** Node.js 24.12.0, pnpm 10.34.9. PASS `pnpm lint`, `pnpm build`, `pnpm test` (13 suites / 66 tests, gồm 11 ca `realtime.listener.spec.ts` dùng Socket.IO thật, event giả lập; không dùng DB/handshake thật ở suite này). PASS `pnpm test:e4:isolated` (12 suites / 148 tests): migration thật, PostgreSQL 16 tạm, JWT/HTTP/Socket thật; container đã dọn. `test/realtime-workflow.e2e-spec.ts` thêm 3 ca: luồng Alert → Confirm → Dispatch → Accept → En-route → On-scene → Done → Close; scope/reporters/units, notification đã lưu; audit lỗi rollback không có socket event; dismiss không lộ lý do. Các suite E4/E5/S7.1 hiện có tiếp tục kiểm post-commit, rollback và JWT/rooms/expiry/revoke. Không dùng bucket R2 thật, không coi đây là nghiệm thu UI/cron SLA hoặc toàn bộ gate G3/G4. Môi trường ban đầu thiếu dependency, Docker Engine và Chromium; đã cài theo lockfile/khởi động Docker để chạy các kiểm tra trên.
+
+**Bàn giao Git 15/12/2026:** Người dùng yêu cầu commit/push trực tiếp lên `development`. Đã đồng bộ `origin/development` tại `fbcd000` (PR #31); chạy lại `pnpm lint`, `pnpm test` (66/66), `pnpm build` PASS trước push. Commit bàn giao: xem Git log `feat(realtime): complete E7 event routing and map synchronization`; không tạo PR riêng, chưa có review/nghiệm thu đầy đủ nên giữ IN_PROGRESS và handoff PARTIAL.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; phần SLA kiểm riêng theo contract, chưa nghiệm thu producer S8.3.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event theo evidence ở trên.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---

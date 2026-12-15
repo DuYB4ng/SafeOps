@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { clusterMapIncidents } from '@/lib/map/geometry';
 import type { MapIncident, MapUnit } from '@/types/map';
-import { mapCenter } from '../fixtures';
+import { mapCenter } from '../config';
 
 type LeafletCanvasProps = {
   incidents: readonly MapIncident[];

@@ -936,15 +936,15 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S7.3 — SocketProvider & đồng bộ
 
-**Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+**Owner tham chiếu:** FE2 · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** `2b385d9`, `b0b5de1`; test event handlers, session lifecycle FE và Socket.IO E2E của BE. · **Branch gợi ý:** `feature/fe-s7.3-execution`
+**Branch thực tế / PR / Evidence:** `development` / PR: —; tiếp tục Epic 7 ngày 15/12/2026, chưa commit/review/merge; nền provider `2b385d9`, `b0b5de1`. · **Branch gợi ý:** `feature/fe-s7.3-execution`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** S7.1-BE, S7.2-BE; S1.2-BE, S1.3-BE.
 
-**Blocker / owner / handoff:** Còn nghiệm thu browser ↔ Socket.IO thật với các sự kiện nghiệp vụ từ S7.2.
+**Blocker / owner / handoff:** Backend S7.2 đã có routing/test local, handoff PARTIAL. Browser đã kiểm bằng API và frame Engine.IO/Socket.IO giả lập qua Playwright; backend kiểm JWT/HTTP/Socket/PostgreSQL thật riêng. Còn nghiệm thu browser ↔ backend thật trên cùng môi trường và review/merge; không nâng Integration Status VERIFIED.
 
 **UI Status:** DONE — code provider/handler theo plan · **Integration Status:** IN_PROGRESS
 
@@ -954,27 +954,32 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 - [x] Tạo `src/lib/socket.ts` & `src/providers/SocketProvider.tsx` kết nối bằng access token, cập nhật trạng thái kết nối vào `ui.store.ts`.
 - [x] Implement `src/lib/realtime/event-handlers.ts`: khử trùng lặp Set 50 `eventId`, debounce 300ms khi `invalidateQueries`, tự động refetch toàn bộ khi reconnect (`NFR-06`).
+- [x] Gộp khóa cha/con để detail không refetch hai lần trong cùng đợt, giữ timer theo từng nhóm dữ liệu để sự kiện Unit liên tục không trì hoãn Alert; invalidate danh sách Dispatch liên quan, xóa invalidation chờ khi connect trước refetch toàn bộ.
 - [ ] Kiểm tra handshake, reconnect, dedupe/debounce, refetch và disconnect với BE thật; không coi code provider là nghiệm thu.
+
+**Evidence 15/12/2026 (chung S7.3/S7.4):** Windows, Node.js 24.12.0, pnpm 10.34.9; production Next build, Chromium Playwright, port 3100. PASS `pnpm lint`, `pnpm typecheck`, `pnpm build`. `pnpm test` toàn bộ PASS 150/150; sau hoàn thiện timer theo từng nhóm và thêm ca Unit stream, chạy lại lint/typecheck/build và `pnpm exec playwright test test/map-realtime.spec.ts test/realtime-and-permissions.spec.ts test/socket-session.spec.ts` PASS 15/15. `map-realtime` kiểm 101 bản ghi qua 2 trang, loading/error/empty/retry không fallback fixture, link hồ sơ, nhận trùng 10 lần chỉ tải lại một đợt, bỏ marker CLOSED, reconnect refetch cập nhật bị lỡ và `unit.updated`. Toàn bộ 150 ca gồm map Operator, report/GPS, area map Reporter, responsive và route guard. API/phiên/tile/frame socket giả lập ở browser; không khẳng định đã nối browser với DB thật. Các lần đầu không khởi chạy được Chromium do thiếu browser; đã cài browser đúng phiên bản và chạy lại. Backend độc lập: 148/148 E2E PostgreSQL/HTTP/Socket thật, tham chiếu S7.2-BE.
+
+**Bàn giao Git 15/12/2026 (chung S7.3/S7.4):** Người dùng yêu cầu commit/push lên `development`. Đã đồng bộ `origin/development` tại `fbcd000` (PR #31); chạy lại `pnpm lint`, `pnpm typecheck`, `pnpm build` và toàn bộ `pnpm test` PASS 156/156 trên production build port 3100. Commit bàn giao: xem Git log `feat(realtime): complete E7 event routing and map synchronization`; không có PR riêng hoặc review/nghiệm thu tích hợp thật, giữ Story/Integration Status IN_PROGRESS. File `frontend/package-lock.json` ngoài phạm vi không đưa vào commit.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency; kiểm phần độc lập, giới hạn tích hợp thật ghi ở evidence.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`; Playwright theo evidence 15/12/2026.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S7.4 — Leaflet Map
 
-**Owner tham chiếu:** FE2 (map), FE1 (report) · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+**Owner tham chiếu:** FE2 (map), FE1 (report) · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** `feature/fe-operator-ui` / PR: —; xem Evidence UI Operator. · **Branch gợi ý:** `feature/fe-s7.4-execution`
+**Branch thực tế / PR / Evidence:** `development` / PR: —; tiếp tục Epic 7 ngày 15/12/2026, chưa commit/review/merge; xem evidence S7.3 và lịch sử UI bên dưới. · **Branch gợi ý:** `feature/fe-s7.4-execution`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** S4.2-BE, S5.1-BE, S7.3, S7.2-BE.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Code `/map` dùng các API scoped hiện có, không tạo endpoint hoặc thay quyền. Còn nghiệm thu browser ↔ backend thật cùng môi trường, tile qua mạng thực và review/merge; phụ thuộc handoff S7.2/S4.2/S5.1. Không sửa luồng fixture `/map?preview=1`.
 
-**UI Status:** DONE_FIXTURE · **Integration Status:** PENDING
+**UI Status:** DONE — luồng thường gọi API, có loading/error/empty/success · **Integration Status:** IN_PROGRESS
 
 **UI Operator — 10/12/2026:** /map?preview=1: Leaflet/OSM, marker sự cố/lực lượng, lọc và đồng bộ chọn ghim/danh sách; map cũ giữ ở chế độ thường. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
 
@@ -984,18 +989,21 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **Điều chỉnh nền bản đồ — 14/12/2026:** Theo yêu cầu người dùng, `/map` chỉ còn hai lựa chọn Đường phố (mặc định, OpenStreetMap) và Vệ tinh (Esri World Imagery); bỏ Chiến thuật/Tối giản và CSS liên quan. Khi tải tile lỗi, hiển thị thông báo và nút chuyển sang nền còn lại. Nhánh `feature/fe-operator-ui`, chưa commit/PR. PASS: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`; 4/4 Playwright chọn lọc (chuyển nền, lỗi tile, chọn ghim/danh sách, mobile 320/390px) trên production build port 3103, phiên OPERATOR và tile mock. Lượt đầu 3/4 do ảnh đường phố đã tải được tái sử dụng; sửa test lỗi tile để reload sau khi chặn mạng, chạy lại 4/4 PASS. Chưa nghiệm thu ảnh vệ tinh qua mạng thực hoặc API nghiệp vụ; giữ nguyên trạng thái Story.
 
+**Tích hợp Epic 7 — 15/12/2026:** `/map` tải đủ các trang `GET /incidents` và `GET /units`, loại CLOSED/CANCELLED và Unit thiếu tọa độ, truyền AbortSignal, giữ bộ lọc/ghim khi dữ liệu cập nhật; phân trang hiển thị co về trang hợp lệ khi danh sách giảm. Dùng query keys thuộc Incidents/Units để nhận invalidation hiện có; lấy `allowedActions` từ detail Backend, giữ summary theo list mới để không hiện trạng thái cũ. Bổ sung link `/incidents/[id]` và ConnectionBanner; tách cấu hình map khỏi fixture. Không đổi tâm mặc định TP.HCM và ngoại lệ UTH của Reporter. Evidence chung tại S7.3; browser dùng API/transport giả lập, chưa nghiệm thu browser–backend thật.
+
 **Technical / UI / API Checklist:**
 
 - [x] Bản đồ Leaflet `/map` (dynamic `ssr: false`, tâm TP.HCM `[10.7625, 106.6600]`, gom cụm marker, bộ lọc cục bộ).
 - [x] `/map` thường: chọn ghim/danh sách, gom/tách cụm, zoom/fit, bật/tắt lực lượng; Đường phố/Vệ tinh và lỗi tile; đóng/mở giám sát giữ bộ lọc, sidebar Lực lượng mở `/units`. 11 ca `operator-map.spec.ts` PASS ngày 14/12/2026 với Auth/tile giả lập.
 - [x] `/map?preview=1` lọc/chọn ghim đồng bộ danh sách; Reporter `/area-map` GPS/chọn vùng/về UTH và lỗi tile; ca responsive và `reporter-area-map` PASS ngày 14/12/2026.
-- [ ] Nối `/map` với dữ liệu thật từ API (`incidents` mở + `units`) và tự cập nhật qua Socket.IO.
-- [ ] Kiểm tra scope, marker/popup/link chi tiết; xác minh chọn vị trí/GPS trên report theo AC.
+- [x] Nối code `/map` với API `incidents` mở + `units`, tự refetch qua SocketProvider; kiểm ở browser bằng API/transport giả lập theo evidence S7.3.
+- [x] Marker/popup có link hồ sơ thật; kiểm Reporter GPS/chọn vị trí, responsive và route guards bằng Playwright.
+- [ ] Nghiệm thu scope, marker/popup/link chi tiết và report/GPS trên browser nối backend thật trong cùng môi trường theo AC.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency; kiểm phần độc lập, còn scope/API/Socket thật ở cùng môi trường.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`; Playwright theo evidence S7.3 ngày 15/12/2026.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---
@@ -1207,8 +1215,8 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 | S6.2      | Dialog recall theo đơn vị/lệnh đang chọn, lý do bắt buộc trong source; ca detail mở đúng dialog.                                                        | API cancel, ReasonDialog dùng chung và refetch; chưa nghiệm thu toàn bộ submit qua browser.                                                                                                    |
 | S6.3      | `/my-tasks` chỉ có landing báo chưa sẵn sàng và logout; `route-guard.spec.ts`.                                                                          | Chưa có list/detail nhiệm vụ, accept/decline và scope unit.                                                                                                                                    |
 | S6.4      | Chưa có UI thực thi tiến độ/hoàn thành.                                                                                                                 | En-route/on-scene/done, resultNote/upload ảnh và refresh trạng thái đều chưa triển khai.                                                                                                       |
-| S7.3      | Provider, session lifecycle, invalidation/dedupe/debounce và reconnect code; `socket-session`, `realtime-and-permissions`.                              | Browser–Socket thật, producer/sự kiện nghiệp vụ và refetch dữ liệu thật.                                                                                                                       |
-| S7.4      | Cả map thường và preview; 11 ca map, ca map preview, area map Reporter, responsive.                                                                     | Map thường còn fixture và trạng thái Socket hiển thị cố định; map preview có UI khác map thường. Scope/API/Socket, link hồ sơ thật và tile mạng thực chưa nghiệm thu.                          |
+| S7.3      | Provider/session/dedupe và debounce theo nhóm, refetch khi reconnect; browser `map-realtime`, handler/session tests PASS 15/12/2026, xem S7.3.             | Browser ↔ backend thật trên cùng môi trường và review/merge; browser transport giả lập, backend Socket thật kiểm riêng.                                                                        |
+| S7.4      | Map thường gọi API đủ trang, marker/popup/link hồ sơ, trạng thái Socket thật từ store; 101 bản ghi, report/GPS/responsive; xem evidence S7.3/S7.4.          | Scope/API/Socket ở cùng môi trường browser–backend và tile mạng thực chưa nghiệm thu; preview opt-in có UI riêng.                                                                                |
 | S8.2      | Chuông mở trang, notifications preview có unread filter/pagination/mark read local; ca notifications.                                                   | Header count mặc định 0, chưa dropdown/API/persistence/scope own. Các vai trò khác Operator chưa có UI notifications đầy đủ.                                                                   |
 | S8.3      | Badge/SLA mẫu, source handler toast/store và banner trong AppShell.                                                                                     | Chưa có âm báo; chưa nghiệm thu event SLA thật hoặc dữ liệu quá hạn thật. Statistics đã gỡ.                                                                                                    |
 | S9.1      | `/dashboard` fixture, KPI/list/map/filter/export/modal; 6 ca dashboard PASS.                                                                            | API KPI/charts/SLA theo role và bỏ fixture.                                                                                                                                                    |

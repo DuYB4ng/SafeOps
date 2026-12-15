@@ -72,7 +72,14 @@ test('getInvalidationKeys maps socket events to the documented TanStack Query ke
       status: 'ON_SCENE',
       previousStatus: 'EN_ROUTE',
     }),
-  ).toEqual([['incidents', 'inc-99'], ['my-tasks'], ['units'], ['map'], ['statistics']]);
+  ).toEqual([
+    ['incidents', 'inc-99'],
+    ['dispatches', 'incident', 'inc-99'],
+    ['my-tasks'],
+    ['units'],
+    ['map'],
+    ['statistics'],
+  ]);
 });
 
 test('incident.updated refetches active suggestions after E4 changes location or classification', async () => {
@@ -134,6 +141,47 @@ test('createDebouncedInvalidator collapses rapid bursts per query key into one i
 
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(calls).toEqual([['alerts'], ['dashboard']]);
+});
+
+test('one incident burst refetches an active detail once when list and detail keys overlap', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  });
+  let fetches = 0;
+  const observer = new QueryObserver(client, {
+    queryKey: queryKeys.incidents.detail('inc-99'),
+    queryFn: async () => {
+      fetches++;
+      return { version: fetches };
+    },
+  });
+  const unsubscribe = observer.subscribe(() => {});
+  const invalidator = createQueryClientInvalidator(client, 20);
+  try {
+    await observer.refetch();
+    const before = fetches;
+    for (let index = 0; index < 5; index++) {
+      invalidator.schedule([queryKeys.incidents.detail('inc-99'), queryKeys.incidents.all]);
+    }
+    await expect.poll(() => fetches).toBe(before + 1);
+  } finally {
+    invalidator.clear();
+    unsubscribe();
+    client.clear();
+  }
+});
+
+test('a stream of unit events does not postpone an unrelated alert refresh', async () => {
+  const calls: unknown[] = [];
+  const invalidator = createDebouncedInvalidator((key) => calls.push(key), 30);
+  const stream = setInterval(() => invalidator.schedule([queryKeys.units.all]), 5);
+  try {
+    invalidator.schedule([queryKeys.alerts.all]);
+    await expect.poll(() => calls, { timeout: 1000 }).toContainEqual(['alerts']);
+  } finally {
+    clearInterval(stream);
+    invalidator.clear();
+  }
 });
 
 test('permissions enforce RBAC routes, BR-09 reporter phone masking, and response-time visibility', () => {

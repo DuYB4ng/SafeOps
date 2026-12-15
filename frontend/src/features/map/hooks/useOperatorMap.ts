@@ -3,13 +3,13 @@
 import { useCallback, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
-import { unitsApi } from '@/services/units.service';
+import { mapDataApi } from '@/services/map-data.service';
 import { incidentsReadApi } from '@/services/incidents-read.service';
 import type { IncidentDetail, IncidentSummary } from '@/types/incidents';
 import type { MapIncident, MapUnit, MapIncidentType } from '@/types/map';
 import { normalizeVietnameseSearch } from '@/lib/search';
 import { distanceMeters } from '@/lib/map/geometry';
-const mapCenter = { latitude: 10.7625, longitude: 106.66 };
+import { mapCenter } from '../config';
 function incidentView(item: IncidentSummary | IncidentDetail): MapIncident {
   const categories = ['FIRE', 'SECURITY', 'INFRASTRUCTURE', 'MEDICAL', 'OTHER'];
   return {
@@ -42,20 +42,20 @@ export function useOperatorMap() {
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const incidentQuery = useQuery({
-    queryKey: queryKeys.incidents.list({ limit: 100 }),
-    queryFn: incidentsReadApi.list,
+    queryKey: queryKeys.incidents.list({ view: 'map', scope: 'open' }),
+    queryFn: ({ signal }) => mapDataApi.incidents(signal),
   });
   const unitsQuery = useQuery({
-    queryKey: queryKeys.units.list({ limit: 100 }),
-    queryFn: () => unitsApi.list({ limit: 100 }),
+    queryKey: queryKeys.units.list({ view: 'map' }),
+    queryFn: ({ signal }) => mapDataApi.units(signal),
   });
   const detailQuery = useQuery({
     queryKey: queryKeys.incidents.detail(selectedId ?? ''),
-    queryFn: () => incidentsReadApi.detail(selectedId!),
+    queryFn: ({ signal }) => incidentsReadApi.detail(selectedId!, { signal }),
     enabled: !!selectedId,
   });
-  const mapIncidents = incidentQuery.data?.data.map(incidentView) ?? [];
-  const mapUnits: MapUnit[] = (unitsQuery.data?.data ?? []).flatMap((item) =>
+  const mapIncidents = incidentQuery.data?.map(incidentView) ?? [];
+  const mapUnits: MapUnit[] = (unitsQuery.data ?? []).flatMap((item) =>
     item.latitude === null || item.longitude === null
       ? []
       : [
@@ -85,7 +85,11 @@ export function useOperatorMap() {
     normalizeVietnameseSearch(`${item.name} ${item.code} ${item.assignment}`).includes(query),
   );
   const baseSelected = incidents.find((item) => item.id === selectedId) ?? null;
-  const selected = baseSelected && detailQuery.data ? incidentView(detailQuery.data) : baseSelected;
+  const selected = baseSelected
+    ? { ...baseSelected, allowedActions: detailQuery.data?.allowedActions ?? [] }
+    : null;
+  const pageCount = Math.max(1, Math.ceil(incidents.length / 4));
+  const visiblePage = Math.min(page, pageCount);
   const selectIncident = useCallback(
     (id: string | null) => {
       setSelectedId(id);
@@ -122,8 +126,8 @@ export function useOperatorMap() {
       void unitsQuery.refetch();
       if (selectedId) void detailQuery.refetch();
     },
-    totalIncidents: incidentQuery.data?.meta.total ?? 0,
-    totalUnits: unitsQuery.data?.meta.total ?? 0,
+    totalIncidents: mapIncidents.length,
+    totalUnits: unitsQuery.data?.length ?? 0,
     search,
     priority,
     status,
@@ -131,7 +135,7 @@ export function useOperatorMap() {
     radius,
     tab,
     setTab,
-    page,
+    page: visiblePage,
     setPage,
     mobileView,
     setMobileView,
@@ -143,7 +147,7 @@ export function useOperatorMap() {
     selectIncident,
     updateFilter,
     resetFilters,
-    pageItems: incidents.slice((page - 1) * 4, page * 4),
-    pageCount: Math.max(1, Math.ceil(incidents.length / 4)),
+    pageItems: incidents.slice((visiblePage - 1) * 4, visiblePage * 4),
+    pageCount,
   };
 }

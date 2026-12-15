@@ -1,6 +1,7 @@
 'use client';
 
 import { Clock3, MapPin, X } from 'lucide-react';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
@@ -11,12 +12,10 @@ import { mapStatusLabels } from '../presentation';
 export function MapIncidentSummary({
   incident,
   onClose,
-  onDetails,
   onDispatch,
 }: {
   incident: MapIncident;
   onClose: () => void;
-  onDetails: () => void;
   onDispatch: (trigger: HTMLButtonElement) => void;
 }) {
   const status = mapStatusLabels[incident.status];
@@ -70,8 +69,8 @@ export function MapIncidentSummary({
         </p>
       </div>
       <footer>
-        <Button variant="outline" onClick={onDetails}>
-          Xem chi tiết
+        <Button variant="outline" asChild>
+          <Link href={`/incidents/${encodeURIComponent(incident.id)}`}>Xem chi tiết</Link>
         </Button>
         {incident.allowedActions.includes('DISPATCH') && (
           <Button onClick={(event) => onDispatch(event.currentTarget)}>Gợi ý lực lượng</Button>

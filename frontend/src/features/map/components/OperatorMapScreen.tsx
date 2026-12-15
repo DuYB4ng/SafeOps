@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
@@ -22,9 +23,9 @@ import { toast } from 'sonner';
 import { buildRoleSidebarItems } from '@/components/layout/AppShell';
 import { DashboardSidebar, DashboardSidebarFooter } from '@/components/layout/DashboardSidebar';
 import { ConnectionBadge } from '@/components/layout/ConnectionBadge';
+import { ConnectionBanner } from '@/components/common/ConnectionBanner';
 import { UnitSuggestionsDialog } from '@/components/common/UnitSuggestionsDialog';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
-import { IncidentStatusBadge } from '@/components/common/IncidentStatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -47,7 +48,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useUiStore } from '@/stores/ui.store';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
 import { isImplementedRoute } from '@/lib/permissions';
-import { mapCategories } from '../fixtures';
+import { mapCategories } from '../config';
 import { mapStatusLabels, mapUnitLabels } from '../presentation';
 import { useOperatorMap } from '../hooks/useOperatorMap';
 import { MapIncidentSummary } from './MapIncidentSummary';
@@ -73,7 +74,6 @@ export function OperatorMapScreen() {
   const [alarmOpen, setAlarmOpen] = useState(true);
   const [dispatchOpen, setDispatchOpen] = useState(false);
   const [dispatchTrigger, setDispatchTrigger] = useState<HTMLButtonElement | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [unitId, setUnitId] = useState<string | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -130,7 +130,6 @@ export function OperatorMapScreen() {
         footer={
           <DashboardSidebarFooter
             role={role}
-            preview
             onHelp={() => setHelpOpen(true)}
             onLogout={() => void logout().catch(() => undefined)}
           />
@@ -183,6 +182,7 @@ export function OperatorMapScreen() {
               <ChevronLeft size={16} />
             </Button>
           </div>
+          <ConnectionBanner status={connectionStatus} />
           <div className="operator-map-search">
             <Search size={14} />
             <Input
@@ -271,8 +271,10 @@ export function OperatorMapScreen() {
                         <MapPin size={11} />
                         Đang ghim trên bản đồ
                       </span>
-                      <Button variant="link" size="sm" onClick={() => setDetailOpen(true)}>
-                        Xem chi tiết
+                      <Button variant="link" size="sm" asChild>
+                        <Link href={`/incidents/${encodeURIComponent(incident.id)}`}>
+                          Xem chi tiết
+                        </Link>
                       </Button>
                     </footer>
                   )}
@@ -472,7 +474,7 @@ export function OperatorMapScreen() {
             </div>
             <button
               type="button"
-              aria-label="Đóng cảnh báo mẫu"
+              aria-label="Đóng cảnh báo gần nhất"
               onClick={() => setAlarmOpen(false)}
             >
               <X size={13} />
@@ -483,7 +485,6 @@ export function OperatorMapScreen() {
           <MapIncidentSummary
             incident={state.selected}
             onClose={() => state.selectIncident(null)}
-            onDetails={() => setDetailOpen(true)}
             onDispatch={(trigger) => {
               setDispatchTrigger(trigger);
               setDispatchOpen(true);
@@ -520,7 +521,7 @@ export function OperatorMapScreen() {
             <MapPin size={11} />
             TP.HCM
           </span>
-          <span>Tối đa 100 sự cố mới nhất / {state.totalIncidents} · Lực lượng có tọa độ</span>
+          <span>{state.totalIncidents} sự cố đang mở · Lực lượng có tọa độ</span>
         </div>
       </main>
       {state.selected && (
@@ -532,32 +533,6 @@ export function OperatorMapScreen() {
           returnFocusTo={dispatchTrigger}
         />
       )}
-      <Dialog open={detailOpen && Boolean(state.selected)} onOpenChange={setDetailOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Chi tiết #{state.selected?.code}</DialogTitle>
-            <DialogDescription>Thông tin sự cố từ trung tâm điều hành.</DialogDescription>
-          </DialogHeader>
-          {state.selected && (
-            <div className="operator-map-detail">
-              <h3>{state.selected.title}</h3>
-              <div>
-                <SeverityBadge priority={state.selected.priority} />
-                <IncidentStatusBadge status={state.selected.status} />
-              </div>
-              <p>{state.selected.description}</p>
-              <dl>
-                <dt>Vị trí</dt>
-                <dd>{state.selected.location}</dd>
-                <dt>Tọa độ</dt>
-                <dd>
-                  {state.selected.latitude.toFixed(5)}, {state.selected.longitude.toFixed(5)}
-                </dd>
-              </dl>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
       <Dialog
         open={Boolean(selectedUnit)}
         onOpenChange={(open) => {
@@ -578,7 +553,9 @@ export function OperatorMapScreen() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Bản đồ điều hành OPERATOR</DialogTitle>
-            <DialogDescription>Leaflet tương tác với sự cố và lực lượng mẫu.</DialogDescription>
+            <DialogDescription>
+              Theo dõi sự cố và lực lượng trong phạm vi của bạn.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 text-sm leading-6">
             <p>
@@ -586,10 +563,9 @@ export function OperatorMapScreen() {
               để tìm kiếm.
             </p>
             <p>
-              Nền chiến thuật/tối giản là sơ đồ cục bộ; nền đường phố dùng OpenStreetMap và cần
-              mạng. Gợi ý lực lượng ưu tiên chuyên môn trước, sau đó khoảng cách đường chim bay. Bản
-              đồ hiển thị tối đa 100 sự cố mới nhất và 100 lực lượng có trong trang dữ liệu đầu
-              tiên; lực lượng thiếu tọa độ vẫn có trong danh bạ.
+              Nền Đường phố và Vệ tinh cần kết nối mạng. Gợi ý lực lượng ưu tiên chuyên môn trước,
+              sau đó khoảng cách đường chim bay. Bản đồ hiển thị sự cố chưa đóng hoặc hủy; lực lượng
+              thiếu tọa độ vẫn có trong danh bạ.
             </p>
           </div>
         </DialogContent>

@@ -169,7 +169,7 @@ test('filters without accents, by radius and status, and handles empty results',
 
 test('expands real clusters, zooms and fits all visible incidents', async ({ page }) => {
   await page.getByRole('button', { name: 'Đóng tóm tắt sự cố' }).click();
-  await page.getByRole('button', { name: 'Đóng cảnh báo mẫu' }).click();
+  await page.getByRole('button', { name: 'Đóng cảnh báo gần nhất' }).click();
   await expect(page.getByRole('button', { name: 'Mở cụm 5 sự cố', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Mở cụm 5 sự cố', exact: true }).click();
   await expect(page.getByTestId('map-zoom-level')).toHaveText('Zoom 19');
