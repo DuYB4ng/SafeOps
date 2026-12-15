@@ -149,3 +149,23 @@ test('uses the shared AppShell sidebar and navigates to /incidents when clicking
   await nav.getByRole('link', { name: 'Quản lý sự cố', exact: true }).click();
   await expect(page).toHaveURL(/\/incidents$/);
 });
+
+test('header user avatar opens account dropdown for profile info and logout confirmation', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Mở menu tài khoản', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.getByRole('menuitem', { name: 'Thông tin tài khoản' }).click();
+  const profileDialog = page.getByRole('dialog');
+  await expect(profileDialog.getByRole('heading', { name: 'Thông tin tài khoản' })).toBeVisible();
+  await expect(profileDialog.getByText('ui@example.test')).toBeVisible();
+  await profileDialog.getByRole('button', { name: 'Đóng', exact: true }).click();
+  await expect(profileDialog).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Mở menu tài khoản', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Đăng xuất' }).click();
+  const confirmDialog = page.getByRole('dialog');
+  await expect(confirmDialog.getByRole('heading', { name: 'Xác nhận đăng xuất' })).toBeVisible();
+  await confirmDialog.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
