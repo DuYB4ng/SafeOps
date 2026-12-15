@@ -32,6 +32,19 @@ export class AlertIncidentLinksService {
       .getRawMany<{ id: string }>();
     return rows.map((row) => row.id);
   }
+
+  async reportLinks(manager: EntityManager, incidentId: string): Promise<Map<string, string>> {
+    const alerts = await manager.getRepository(Alert).find({
+      where: { incidentId },
+      select: { id: true, reporterId: true },
+      order: { createdAt: 'ASC', id: 'ASC' },
+    });
+    const links = new Map<string, string>();
+    for (const alert of alerts)
+      if (alert.reporterId && !links.has(alert.reporterId))
+        links.set(alert.reporterId, `/${alert.id}`);
+    return links;
+  }
 }
 
 @Module({ providers: [AlertIncidentLinksService], exports: [AlertIncidentLinksService] })

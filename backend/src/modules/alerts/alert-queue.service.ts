@@ -112,6 +112,7 @@ export class AlertQueueService {
         locationDescription: alert.locationDescription,
         receivedAt: alert.receivedAt,
         handledAt: alert.handledAt,
+        confirmSlaBreachedAt: alert.confirmSlaBreachedAt,
         allowedActions,
       })),
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },

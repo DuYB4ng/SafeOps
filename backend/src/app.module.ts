@@ -29,6 +29,7 @@ import { IncidentWorkflowsModule } from './modules/incident-workflows/incident-w
 import { IncidentNotificationsModule } from './modules/notifications/incident-notifications.module';
 import { UnitsModule } from './modules/units/units.module';
 import { DispatchModule } from './modules/dispatch/dispatch.module';
+import { SlaModule } from './modules/sla/sla.module';
 
 @Module({
   imports: [
@@ -77,6 +78,7 @@ import { DispatchModule } from './modules/dispatch/dispatch.module';
     IncidentNotificationsModule,
     UnitsModule,
     DispatchModule,
+    SlaModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

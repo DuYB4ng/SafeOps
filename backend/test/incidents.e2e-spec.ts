@@ -697,17 +697,29 @@ describe('E4 Incident HTTP, audit, concurrency and Socket.IO on PostgreSQL 16', 
     );
     expect(closed.status).toBe(I.CLOSED);
     expect(closed.closedAt).toBeTruthy();
+    const reportLink = async (reporterId: string) =>
+      `/${
+        (
+          await linkedAlerts.findOneOrFail({
+            where: { incidentId: item.id, reporterId },
+            order: { createdAt: 'ASC', id: 'ASC' },
+          })
+        ).id
+      }`;
+    const ownLink = await reportLink(pair(R.REPORTER).user.id);
+    const foreignLink = await reportLink(foreignReporter.user.id);
     const notices = await db
       .getRepository(Notification)
-      .findBy({ userId: pair(R.REPORTER).user.id, link: `/reports/${item.id}` });
+      .findBy({ userId: pair(R.REPORTER).user.id, link: ownLink });
     expect(notices).toHaveLength(1);
     expect(notices[0].type).toBe(NotificationType.REPORT_UPDATED);
     expect(
       await db
         .getRepository(Notification)
-        .countBy({ userId: foreignReporter.user.id, link: `/reports/${item.id}` }),
+        .countBy({ userId: foreignReporter.user.id, link: foreignLink }),
     ).toBe(1);
-    expect(await db.getRepository(Notification).countBy({ link: `/reports/${item.id}` })).toBe(2);
+    expect(await db.getRepository(Notification).countBy({ link: ownLink })).toBe(1);
+    expect(await db.getRepository(Notification).countBy({ link: foreignLink })).toBe(1);
     expect(notificationsCommitted.length).toBeGreaterThan(0);
     expect(notificationsCommitted.every(Boolean)).toBe(true);
     await http('post', `/incidents/${item.id}/close`, R.OPERATOR)

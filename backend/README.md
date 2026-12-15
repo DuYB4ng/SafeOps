@@ -1,5 +1,34 @@
 # SafeOps Base Backend
 
+## E8 — Personal notifications and SLA (15/12/2026)
+
+All five authenticated roles can use `GET /api/v1/notifications?page=1&limit=20&isRead=false`,
+`GET /api/v1/notifications/unread-count`, `PATCH /api/v1/notifications/:id/read`,
+and `POST /api/v1/notifications/mark-all-read`. Scope always comes from the current
+JWT user. Pagination is newest first; unread count returns `{count}`; mark-all
+returns `{updatedCount}`. See API Contract §4.7 for envelopes and errors.
+
+The existing notification listener now covers all seven notification types.
+SLA flags and their personal notifications commit together; only then are
+`sla.breached` (Operator/Commander rooms) and `notification.created` (user room)
+sent. Repeated/concurrent scans do not duplicate a breach, and failed INSERTs
+roll back the flag for retry. Reporter links point to owned Alert IDs.
+
+Set `SLA_CHECK_INTERVAL_SECONDS` (default 30) before starting the backend.
+The Nest cron scheduler wakes every second and scans only when that interval
+has elapsed, with overlapping ticks disabled. SLA limits are the two clocks
+in requirements §5.2: confirmation and first dispatch. Null Alert priority uses
+MEDIUM; soft-deleted/terminal/stopped clocks are excluded and reopen retains
+the original timestamps and flags. No migration is required. REST Alert/Incident
+lists expose their persisted breach timestamps for badges after reload.
+
+Run `pnpm lint`, `pnpm test`, `pnpm build`, and `pnpm test:e8:isolated` in backend.
+The last command creates/removes its own disposable PostgreSQL 16 container;
+it includes real JWT/HTTP/Socket.IO, transaction/concurrency and cron tests.
+Ordinary test apps disable automatic cron to keep business fixtures deterministic;
+the E8 scheduler test explicitly starts a real cron with a one-second interval.
+Frontend integration and review/merge remain separate acceptance steps.
+
 ## E6 — Dispatch engine (13/12/2026)
 
 S6.1–S6.4 adds the authenticated Dispatch API on the existing E4/E5 schema:

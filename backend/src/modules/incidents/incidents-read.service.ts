@@ -57,6 +57,7 @@ export class IncidentsReadService {
       data: items.map((item) => ({
         ...this.summary(item),
         activeDispatchesCount: counts.get(item.id) ?? 0,
+        dispatchSlaBreachedAt: item.dispatchSlaBreachedAt,
       })),
       meta: {
         total,

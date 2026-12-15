@@ -811,6 +811,20 @@ Gửi Access Token qua `Authorization: Bearer ...`. Thành công trả `200` và
 
 ---
 
+### 4.7 Module Notifications (E8 — 15/12/2026)
+
+Mọi endpoint §3.9 yêu cầu JWT của một trong 5 role, scope cá nhân lấy từ phiên Backend; không nhận `userId` do client truyền.
+
+- `GET /notifications`: `page=1`, `limit=20` (1–100); `isRead=true|false` tùy chọn, bỏ qua nghĩa là cả hai. Chỉ chấp nhận chuỗi boolean chính xác, query lạ/giá trị sai trả 400 `VALIDATION_FAILED`. Sắp xếp `createdAt DESC, id DESC`; trả envelope phân trang §2.2. Item có `id`, `type`, `title`, `body`, `link`, `isRead`, `createdAt`; không trả `userId` hay quan hệ User.
+- `GET /notifications/unread-count`: `data: { count: number }`, chỉ đếm thông báo chưa đọc của người hiện tại.
+- `PATCH /notifications/:id/read`: không cần body; UUID sai trả 400; không tồn tại trả 404 `NOT_FOUND`, của người khác trả 403 `FORBIDDEN_SCOPE`. Thành công 200, `data` là item đã đọc; gọi lại vẫn 200, không tạo thông báo/socket event mới.
+- `POST /notifications/mark-all-read`: không cần body; trả 200, `data: { updatedCount: number }`. UPDATE chỉ thông báo chưa đọc của phiên hiện tại; gọi lại trả 0 nếu không có bản ghi mới.
+- `link` là đường dẫn nội bộ: báo cáo Reporter dùng `/{alertId}`; sự cố liên quan dùng ID Alert của Reporter thay vì ID Incident, Operator dùng `/incidents/{id}`, nhiệm vụ dùng `/my-tasks/{dispatchId}`. FE vẫn kiểm tra route/role trước điều hướng.
+
+SLA dùng hai đồng hồ theo SRS/ERD: Alert NEW từ `receivedAt` (priority null dùng MEDIUM); Incident CONFIRMED từ `confirmedAt` tới `firstDispatchedAt`. Thời hạn phút CRITICAL 2/5, HIGH 5/10, MEDIUM 15/30, LOW 60/120. Chỉ breach khi thời gian hiện tại **lớn hơn** hạn; loại soft-delete/terminal, không reset cờ hoặc mốc đầu khi reopen. Cờ và notification ghi nguyên tử, có khóa row/SKIP LOCKED và kiểm lại trạng thái; không ghi audit vì không chuyển trạng thái nghiệp vụ. Không thêm endpoint cron/statistics hoặc schema. `sla.breached` theo role OPERATOR/COMMANDER, `notification.created` riêng từng user; đã được người dùng xác nhận 15/12/2026.
+
+Để badge tồn tại sau reload, `GET /alerts` bổ sung `confirmSlaBreachedAt: ISO8601|null`, `GET /incidents` bổ sung `dispatchSlaBreachedAt: ISO8601|null` (detail đã có). Giữ nguyên RBAC/scope và các trường hiện có. Scheduler đánh thức mỗi giây, chỉ quét DB khi đủ `SLA_CHECK_INTERVAL_SECONDS`; không chạy chồng một tick đang xử lý.
+
 ## 5. Danh mục mã lỗi nghiệp vụ
 
 | HTTP Code | Error Code                  | Ý nghĩa                                                                     |
