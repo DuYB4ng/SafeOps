@@ -70,3 +70,29 @@ for (const role of ['OPERATOR', 'COMMANDER', 'ADMIN'] as const) {
     ).toBeVisible();
   });
 }
+
+for (const [role, expectedHome] of [
+  ['OPERATOR', '/dashboard'],
+  ['COMMANDER', '/dashboard'],
+  ['ADMIN', '/dashboard'],
+  ['RESPONDER', '/my-tasks'],
+] as const) {
+  test(`${role} opening / redirects automatically to ${expectedHome}`, async ({ page }) => {
+    await mockSession(page, role);
+    if (role === 'RESPONDER') {
+      await page.route('**/dispatches/my-tasks', (route) => route.fulfill({ json: { data: [] } }));
+      await page.route('**/units/ui-unit', (route) =>
+        route.fulfill({
+          json: {
+            data: { id: 'ui-unit', name: 'Đội 1', status: 'AVAILABLE', allowedActions: [] },
+          },
+        }),
+      );
+    }
+    await page.goto('/');
+    await expect(page).toHaveURL(expectedHome);
+    await expect(
+      page.getByRole('heading', { name: 'Bạn không có quyền truy cập trang này' }),
+    ).toHaveCount(0);
+  });
+}

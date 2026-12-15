@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { Header } from '@/components/layout/Header';
 import type { SidebarItem } from '@/components/layout/Sidebar';
 import { DashboardSidebar, DashboardSidebarFooter } from '@/components/layout/DashboardSidebar';
+import { UserAccountMenu } from '@/components/layout/UserAccountMenu';
 import { ConnectionBanner } from '@/components/common/ConnectionBanner';
 import { useAuth } from '@/hooks/useAuth';
 import { useNotificationCount } from '@/hooks/useNotificationCount';
@@ -108,12 +109,11 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
         userName={user?.fullName ?? 'Người dùng SafeOps'}
         userSubtitle={user ? ROLE_LABELS[user.role] : undefined}
         onMenuClick={toggleSidebar}
+        menuExpanded={sidebarOpen}
         search={headerSearch}
         actions={headerActions}
         onNotificationsClick={() => router.push('/notifications')}
-        onUserClick={() => {
-          void logout().catch(() => undefined);
-        }}
+        userMenu={<UserAccountMenu />}
         brand={
           <Link href={homeHref} className="dashboard-brand">
             <span>
