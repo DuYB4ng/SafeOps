@@ -438,6 +438,8 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 ### S3.2 — Gửi báo cáo `REPORTER` (`POST /api/v1/alerts`) (`P0`)
 
+**Follow-up ảnh phục vụ Operator — 15/12/2026:** Theo yêu cầu người dùng trên `fix/fe-operator-ui`, chưa commit/PR/handoff merged. `GET /alerts/:id` bổ sung thực thi quyền OPERATOR/COMMANDER đã có trong API Contract, REPORTER vẫn chỉ xem own. `AlertEvidenceAccessService` trong domain Alerts xác định chủ ảnh qua AlertAttachment → Alert chưa xóa mềm; Uploads gọi service này để đọc ảnh Reporter đã liên kết cho OPERATOR/COMMANDER. Không cấp quyền upload chưa liên kết hoặc mở scope cho ADMIN/RESPONDER/REPORTER khác; giữ quyền Dispatch hiện hữu, không đổi schema. API Contract §3.4/§4.5 cập nhật trước code. PASS backend lint/build, 12 suites / 55 unit/HTTP tests; `pnpm --dir backend test:e4:isolated`: 11 suites / 146 HTTP/JWT/PostgreSQL 16 integration/E2E tests, gồm ca Operator/Commander detail + ảnh, chặn Reporter khác/Admin/upload chưa liên kết/Alert xóa mềm và vẫn cho uploader đọc ảnh của mình. Storage giả lập; container test đã dọn. FE 7 Alert Queue tests PASS, chưa nghiệm thu chuỗi trình duyệt → backend → R2 thật. Handoff chưa AVAILABLE và Story chưa DONE.
+
 **Owner tham chiếu:** BE3 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
 **Branch thực tế / PR / Evidence:** `feature/be-s3.2-reporter-alert` đồng bộ `development` tại `d75c5c0`. Lint, build, 52 test Jest và 3 HTTP E2E S3.2 trên PostgreSQL 16 tạm với R2 giả lập PASS. Môi trường Node.js 22.22.2. Chưa mở PR.

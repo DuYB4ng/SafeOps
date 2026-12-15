@@ -22,6 +22,7 @@ import type { AuthenticatedUser } from '../auth/types/authenticated-user';
 import { MAX_EVIDENCE_BYTES, type EvidenceFile } from './evidence-image';
 import { UploadsService } from './uploads.service';
 import { DispatchEvidenceAccessService } from '../dispatch/dispatch-evidence-access.service';
+import { AlertEvidenceAccessService } from '../alerts/alert-evidence-access.service';
 
 @Injectable()
 class EvidenceFileInterceptor extends FileInterceptor('file', {
@@ -50,6 +51,7 @@ export class UploadsController {
   constructor(
     private readonly uploads: UploadsService,
     private readonly dispatchEvidence: DispatchEvidenceAccessService,
+    private readonly alertEvidence: AlertEvidenceAccessService,
   ) {}
 
   @Post()
@@ -73,7 +75,9 @@ export class UploadsController {
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
   ): Promise<StreamableFile> {
     const canonical = id.toLowerCase();
-    const linkedOwner = await this.dispatchEvidence.ownerForRead(canonical, user);
+    const linkedOwner =
+      (await this.alertEvidence.ownerForRead(canonical, user)) ??
+      (await this.dispatchEvidence.ownerForRead(canonical, user));
     return this.uploads.read(linkedOwner ?? user.id, canonical);
   }
 }

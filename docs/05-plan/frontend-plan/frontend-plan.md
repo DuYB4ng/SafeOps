@@ -136,6 +136,8 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S0.4 — Nền móng UI & API Client
 
+**Follow-up Sonner — 15/12/2026:** Người dùng yêu cầu cải thiện màu sắc thông báo; phạm vi Toaster dùng chung, CSS và nút minh họa `/components`, nhánh `fix/fe-operator-ui`, chưa commit/PR. Bật `richColors`, đồng bộ theme sáng/tối, icon, typography, viền màu, khoảng cách và nút đóng; giữ các lời gọi toast nghiệp vụ hiện có. PASS: `corepack pnpm --dir frontend lint`, `typecheck`, `build`; Chromium kiểm tra 4 loại success/info/warning/error có màu nền riêng trên cả light/dark, đóng được và không tràn viewport 390px. 8/8 ca `components.spec.ts` đạt từng ca nhưng Playwright chưa thoát ở teardown trên Windows; không ghi toàn lệnh test PASS. Screenshot tại `output/sonner-*.png` (local). Chưa nghiệm thu lại API/Socket thật; không thay đổi trạng thái Story/G0 hoặc evidence cũ.
+
 **Owner tham chiếu:** FE1+FE2 · **Assignee thực tế:** — · **Status:** DONE
 
 **Branch thực tế / PR / Evidence:** nền tảng từ `2b385d9`, đã có trên `origin/development`. · **Branch gợi ý:** `feature/fe-s0.4-execution`
@@ -409,6 +411,10 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S3.2 — Báo cáo Reporter
 
+**Follow-up GPS → địa chỉ và cân bố cục — 15/12/2026:** Người dùng yêu cầu gợi ý địa chỉ theo GPS/ghim và chỉnh detail; nhánh `fix/fe-operator-ui`, chưa commit/PR. Dùng Photon `/reverse` theo tài liệu provider; endpoint `NEXT_PUBLIC_PLACE_REVERSE_URL` mặc định cùng instance với place search. TanStack Query cache theo endpoint/tọa độ, timeout 10s, hủy request cũ; tự điền địa chỉ gần đúng và gợi ý thay thế, giữ chỉnh sửa tay khi kết quả về chậm/refetch, giữ GPS nếu lỗi/rỗng, có retry. Tránh GPS cũ ghi đè ghim/UTH/bản nháp mới. Không đổi endpoint/schema nghiệp vụ; vẫn lưu `locationDescription` hiện hữu. Detail giới hạn 1120px, gộp nội dung/ảnh bên trái và bản đồ readonly/địa chỉ bên phải trong một khung; mobile một cột, ảnh rỗng có empty state. PASS: lint, typecheck, production build; 12/12 Playwright Reporter (12.3s, exit 0) bằng cấu hình tạm `output/reporter-review.config.cjs` không quản lý webServer, Next production 3107; gồm GPS → địa chỉ, chọn gợi ý không đổi tọa độ, manual vs slow response, lỗi/retry, đổi ghim → UTH không nhận địa chỉ cũ và regression upload/list/detail ở 1440/390px. Đã xem screenshot `output/reporter-detail-{1440,390}.png`; API/Auth/geocoder giả lập, tile thật không tải trong môi trường kiểm tra và fallback giữ ghim/tọa độ. NOT RUN: reverse provider trực tiếp và Nest/PostgreSQL/R2 thật; không nâng Story DONE. Config/server tạm được dọn.
+
+**Follow-up địa chỉ, ảnh và bố cục — 15/12/2026:** Theo yêu cầu người dùng trên `fix/fe-operator-ui`, chưa commit/PR. Form bổ sung địa chỉ đường/khu vực (mặc định địa chỉ UTH; xóa khi đổi ghim/GPS, cho người dùng xác nhận lại), lưu cùng vị trí chi tiết vào `locationDescription` hiện hữu, tối đa 500 ký tự; bản nháp cũ vẫn đọc được. Review hiển thị ảnh local và tiến độ tải ảnh khi gửi; giữ upload trước create và giữ ảnh khi upload lỗi. Detail/list dùng panel/card riêng, bỏ ảnh hưởng min-height 489/520px và grid của fixture cũ; thêm breadcrumb, metadata, vị trí/bản đồ và ảnh riêng. PASS: lint, typecheck, build; 8/8 Playwright Reporter với Auth/API/upload giả lập, gồm multipart → attachmentIds → đọc ảnh riêng tư, địa chỉ được gửi/hiển thị, upload lỗi không tạo report, detail → home và viewport 1440/390px. Lệnh chuẩn đạt 8 ca nhưng treo teardown webServer trên Windows; chạy lại `corepack pnpm --dir frontend test --config=../output/reporter-review.config.cjs test/reports.spec.ts` với cấu hình tạm không quản lý webServer và Next production cổng 3107: exit 0, 8 passed (10.1s). Config/server tạm được dọn; screenshot `output/reporter-{detail,home}-{1440,390}.png` local. NOT RUN: nghiệm thu lại Nest/PostgreSQL/R2 thật; không nâng Story DONE hoặc thay đổi contract/tiến độ Story khác.
+
 **Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
 **Branch thực tế / PR / Evidence:** `feature/be-s3.2-reporter-alert` đồng bộ `development` tại `d75c5c0`. Lint, typecheck, build và 20 test Playwright Reporter/RouteGuard trên Chrome với API giả lập PASS.
@@ -455,6 +461,23 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **BE handoff cần kiểm tra:** S3.3, S2.3 (Backend Plan §0.8).
 
+**Gợi ý địa điểm khi gõ — 14/12/2026:** Theo phản hồi người dùng, thay thao tác bấm Tìm kiếm bằng autocomplete: từ 2 ký tự, debounce 500ms rồi hiển thị tối đa 5 gợi ý trong dropdown phía dưới input, không đẩy bản đồ xuống. Chọn bằng click hoặc ↑/↓ và Enter; Escape đóng dropdown trước khi đóng dialog, bấm ngoài đóng gợi ý, nút xóa trả focus về input. Hỗ trợ nhập qua IME, hủy request cũ bằng signal/query key và không hiển thị kết quả của từ khóa trước. Chọn gợi ý chỉ thay tọa độ nháp; vẫn cần Xác nhận vị trí trước khi gửi cảnh báo. Có combobox/listbox/option và active descendant cho bàn phím.
+
+- [x] `manual-alert.spec.ts`: 5/5 PASS trên Chromium/Next production port 3109, Auth/API/Photon/tile giả lập; bao phủ tự gợi ý không Enter, không gọi từng phím liên tiếp, chọn bằng bàn phím/chuột, request cũ trả chậm, Escape không đóng dialog, xóa/bấm ngoài, empty/error/retry, payload tọa độ và hồi quy chọn/kéo ghim/mobile. Đã xem ảnh dropdown có nhiều gợi ý. Lượt đầu 4/5: phát hiện Escape bị Radix bắt trước input và đóng dialog; đã sửa `onEscapeKeyDown`, chạy lại đủ 5/5 PASS.
+- Lint/typecheck/build PASS; chưa commit/PR trên nhánh `development`. Giữ trạng thái Story và giới hạn dịch vụ Photon đã ghi bên dưới; chưa chạy toàn bộ E2E hoặc nghiệm thu mạng thật trong lượt autocomplete. Cấu hình kiểm thử tạm được dọn sau kiểm tra.
+
+**Tìm địa điểm trong bản đồ — 14/12/2026:** Thêm thanh tìm địa chỉ/tên đường/khu vực vào dialog chọn vị trí `/alerts/new`. Nhập tối thiểu 2 ký tự, bấm Enter/Tìm kiếm và chọn kết quả để di chuyển ghim/tọa độ nháp; vẫn cần Xác nhận vị trí trước khi lưu. Enter trong ô tìm kiếm không submit form cảnh báo. Có loading/empty/error/thử lại, chọn ghim trực tiếp khi dịch vụ lỗi; giữ tọa độ đã xác nhận nếu hủy. Component chung `PlaceSearch`, service I/O/type riêng và query key tập trung; kiểm tra tọa độ hợp lệ, không gửi Bearer/cookie ra ngoài, timeout 10 giây, không tự retry, cache query 10 phút và chỉ tìm theo thao tác người dùng.
+
+- [x] `manual-alert.spec.ts` và `units.spec.ts`: 13/13 PASS, gồm 4 ca manual location/search và 9 ca hồi quy Units; Chromium/Next production port 3108, Auth/API/tile/tìm kiếm giả lập. Lint/typecheck/build PASS. Truy vấn HTTP thật tới Photon với địa điểm công khai Bến Thành trả 200, tọa độ hợp lệ và CORS `*`; chưa nghiệm thu browser qua mạng thật hoặc API nghiệp vụ trong lượt này.
+- Nguồn: [Photon](https://github.com/komoot/photon), dữ liệu OpenStreetMap. `NEXT_PUBLIC_PLACE_SEARCH_URL` trong `frontend/.env.example` cấu hình endpoint tương thích Photon. Demo mặc định chỉ dành cho truy vấn thỉnh thoảng, không bảo đảm khả dụng theo tài liệu nhà cung cấp; vận hành thường xuyên cần dịch vụ tự quản lý/nhà cung cấp phù hợp. Không dùng Google Maps API hoặc thay đổi REST contract SafeOps.
+- Chưa commit/PR trên nhánh `development`; giữ thay đổi chọn vị trí của lượt trước, không nâng Story DONE. Cấu hình kiểm thử tạm được dọn sau kiểm tra.
+
+**Chọn vị trí trên bản đồ — 14/12/2026:** Theo yêu cầu người dùng, thay ô nhập vĩ độ/kinh độ trên màn hình thường `/alerts/new` bằng nút Chọn vị trí/Đổi vị trí. Dialog dùng `LocationPickerMap` có sẵn (Leaflet dynamic, tâm mặc định TP.HCM), chọn bằng click/kéo ghim và xác nhận rõ ràng; Hủy/đóng dialog giữ vị trí đã xác nhận trước đó. Chặn submit khi chưa chọn vị trí, gửi đúng cặp `latitude`/`longitude` dạng number theo contract hiện tại; không tự lấy tâm bản đồ làm vị trí sự cố. Thay đổi trên nhánh `development` theo workspace hiện tại; người thực hiện phần UI: Codex; chưa commit/PR, không thay đổi status Story hoặc metadata owner.
+
+- [x] Nút chọn/đổi vị trí, dialog bản đồ, hiển thị tọa độ đã chọn và validation thiếu vị trí; giữ form nhập mô tả vị trí và hai luồng Lưu/Lưu và xác nhận ngay.
+- [x] `manual-alert.spec.ts`: 2/2 Playwright PASS trên Chromium/Next production port 3107, Auth/API/tile giả lập; kiểm tra chọn và kéo ghim, payload tọa độ khi xác nhận ngay (COMMANDER), chặn submit thiếu vị trí, dialog vừa màn hình 390px, hủy chỉnh sửa giữ tọa độ/focus và lưu thường (OPERATOR). Lượt đầu test chưa chờ animation Leaflet và selector alert trùng route announcer; đã sửa test và chạy lại cả hai PASS.
+- [x] Lint, typecheck và production build PASS. Chưa nghiệm thu API/backend hoặc tile mạng thực trong lượt này; không nâng Story DONE. Cấu hình test tạm được dọn sau kiểm tra.
+
 **Technical / UI / API Checklist:**
 
 - [x] Tạo `/alerts/new`, nối manual API và tùy chọn lưu/xác nhận ngay theo contract.
@@ -471,6 +494,8 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S3.4 — Hàng đợi và kiểm tra trùng
+
+**Follow-up màu sắc hàng đợi — 15/12/2026:** Theo yêu cầu người dùng trên `fix/fe-operator-ui`, chưa commit/PR. Header nền primary, badge ưu tiên dùng semantic tokens, viền dòng theo ưu tiên, nguồn/thời gian có icon; nút xác nhận/loại bỏ/gộp có màu riêng và vẫn chỉ render từ `allowedActions`. Tổng kết quả dùng `meta.total`; số cao/khẩn cấp ghi rõ chỉ trong trang. PASS lint/typecheck/build; bộ Alert Queue 7/7 Playwright đạt trên Next production 3107, Auth/API giả lập; ảnh kiểm tra `output/alert-queue-{1440,390}.png`. Không thay đổi trạng thái Story/gate hoặc evidence cũ.
 
 **Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
@@ -505,6 +530,14 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 - [ ] Review và merge PR, nghiệm thu trên môi trường chung và xác nhận handoff.
 
 ### S3.5 — Confirm / Dismiss / Merge
+
+**Follow-up ghim vị trí trong modal xác nhận — 15/12/2026:** Theo yêu cầu người dùng trên `fix/fe-operator-ui`, chưa commit/PR. Thêm `LocationPickerMap` 260px dưới phần phân loại; lấy vị trí gốc từ query chi tiết dùng chung với review/ảnh, không hiển thị lại ô kinh/vĩ độ. Operator bấm/kéo ghim và khôi phục vị trí gốc; chỉ gửi cặp latitude/longitude khi đã chỉnh ghim, dùng DTO confirm hiện hữu, không thay đổi contract/backend. Ghim được giữ trong state của modal khi xem ảnh phóng to, map readonly lúc mutation pending. PASS frontend lint/typecheck/build; 8/8 Alert Queue Playwright (19.4s, exit 0) với cấu hình tạm không quản lý webServer, Next production 3107 và Auth/API giả lập. Ca mới kiểm tra ghim ban đầu, chọn ghim → payload có cặp tọa độ mới, reset → payload không override; các ca review ảnh/responsive/Esc/allowedActions vẫn đạt. Đã xem `output/alert-confirm-map.png`; tile thật không tải trong môi trường kiểm tra, fallback giữ ghim và thao tác chọn vị trí. Config/server tạm được dọn. Chưa nghiệm thu API/tile thật; không nâng Story DONE.
+
+**Follow-up kiểm tra ảnh Reporter — 15/12/2026:** Người dùng yêu cầu modal rộng và ảnh thật; nhánh `fix/fe-operator-ui`, chưa commit/PR. Confirm rộng tối đa 1120px, review/ảnh và form phân loại chia cột ở desktop, một cột trên mobile. Bỏ trường kinh/vĩ độ khỏi UI/request confirm để backend dùng vị trí gốc. Đọc `GET /alerts/:id` rồi ảnh blob qua `GET /uploads/:id` với Bearer JWT; query có scope user, có loading/error/empty/retry. Phóng to trong cùng dialog, Esc/quay lại giữ field đang sửa và trả focus về ảnh. PASS FE lint/typecheck/build, 7/7 Alert Queue Playwright (10.7s), chạy bổ sung ca preview/giữ field/focus ở 1440/390px PASS (5.6s); trước chỉnh preview có 19/19 Alert Queue + Reporter regression PASS. Sử dụng cấu hình tạm `output/operator-review.config.cjs` không quản lý webServer để tránh teardown Windows; config/server được dọn. BE access đã kiểm thử HTTP/JWT/PostgreSQL 16, storage giả lập; R2 thật chưa nghiệm thu. API Contract §3.4/§4.5 cập nhật trước code. Không nâng Story DONE.
+
+**Bổ sung ngày 14/12/2026 trên `development` (chưa commit):** Hộp thoại xác nhận hiển thị lại nội dung, mô tả vị trí, nguồn, thời gian tiếp nhận, phân loại và mức ưu tiên từ dữ liệu hàng đợi trước khi gửi xác nhận. API hàng đợi hiện chưa cung cấp tọa độ, ảnh và thông tin người báo cáo; cần thống nhất contract/quyền đọc với BE trước khi bổ sung các trường này. Không gọi endpoint own-report bằng phiên Operator.
+
+**Kiểm chứng bổ sung:** `pnpm lint`, `pnpm typecheck`, `pnpm build` PASS; 17 ca Playwright thuộc `alert-queue.spec.ts` và `units.spec.ts` PASS với API giả lập. Ca mới xác minh không gửi confirm khi chỉ mở hộp thoại; chỉ gửi sau bước xem báo cáo và bấm xác nhận. Chưa nghiệm thu dữ liệu báo cáo đầy đủ với backend thật.
 
 **Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
@@ -818,6 +851,10 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S6.1 — Giao lệnh
 
+**Bổ sung ngày 14/12/2026 trên `development` (chưa commit):** Incident detail có nút điều phối theo `allowedActions`, chọn một lực lượng, nhập chỉ dẫn và gọi `POST /dispatches` theo API Contract §3.7. Thành công làm mới incident/logs, lực lượng, map, dashboard và nhiệm vụ; lỗi `UNIT_NOT_AVAILABLE` / `INCIDENT_NOT_DISPATCHABLE` giữ hộp thoại và tải lại dữ liệu. Backend S6.1 chưa có controller tạo lệnh trong repository, nên tích hợp thật đang bị chặn (owner tham chiếu BE4 + BE1); chưa đánh dấu checklist nối cả detail/map hoàn tất.
+
+**Kiểm chứng bổ sung:** Lint, typecheck, build PASS; hai suite `units.spec.ts` và `alert-queue.spec.ts`: 17 ca PASS với API giả lập, bao gồm payload giao một đơn vị/chỉ dẫn, refetch hồ sơ sau thành công và hai lỗi xung đột nghiệp vụ. Chưa xác minh transaction, realtime hoặc giao lệnh với backend thật.
+
 **Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
 **Branch thực tế / PR / Evidence:** `feature/fe-operator-ui` / PR: —; xem Evidence UI Operator. · **Branch gợi ý:** `feature/fe-s6.1-dispatch-create`
@@ -964,6 +1001,8 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S7.4 — Leaflet Map
 
+**Follow-up dùng chung với Dashboard — 15/12/2026:** Theo yêu cầu tái sử dụng bản đồ thật ở S9.1, chuyển LeafletCanvas implementation/styles sang `components/common/OperationalMapCanvas.*`; wrapper cũ vẫn export component cho `/map`. Mapping Incident/Unit chuyển sang `lib/map/live-map.ts`, tâm bản đồ sang `lib/map/config.ts`; common không import fixture/feature CSS. Dashboard mới dùng cùng implementation với tùy chọn fitOnLoad, `/map` giữ hành vi cũ. Evidence: lint/typecheck/build và các ca Map regression (10/11 lượt chung + ca geometry chạy lại PASS), marker/cluster/units/basemap/fallback/mobile. Không đổi hợp đồng realtime hoặc trạng thái nghiệm thu Story.
+
 **Owner tham chiếu:** FE2 (map), FE1 (report) · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
 **Branch thực tế / PR / Evidence:** `feature/fe-operator-ui` / PR: —; xem Evidence UI Operator. · **Branch gợi ý:** `feature/fe-s7.4-execution`
@@ -1075,6 +1114,10 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 ## E9 — Dashboard & Statistics
 
 ### S9.1 — Dashboard KPI
+
+**Follow-up bảng/bản đồ dữ liệu thật — 15/12/2026:** Người dùng giao thay luồng sự cố mẫu, bỏ phân bố khu vực và dùng bản đồ đã tích hợp tại `/map`; nhánh `fix/fe-operator-ui`, chưa commit/PR. Bảng gọi `/incidents` theo page/limit/search/priority, count và pagination từ meta, trạng thái dùng enum thật, số lệnh hoạt động theo API (không dựng tên đơn vị khi list không trả), CSV chỉ xuất trang hiện tại và mở `/incidents/:id` thay dialog/action mẫu. `AreaSummary`/`TacticalMap`/dashboard fixture không còn trong production path của bảng/bản đồ. DashboardMap dùng cùng Leaflet canvas, mapping DTO và styles tự chủ đã tách lên common/lib; đọc tối đa 100 Incident/Unit theo scope API, gom cụm, bật/tắt lực lượng, fit lần đầu, click Incident mở tóm tắt/link chi tiết và chuyển `/map`. Không đổi endpoint/schema/event/permission. Bốn KPI vẫn là mẫu chờ BE S9.1/S9.2, đã gắn nhãn rõ trên UI; không tự tính SLA hoặc giả số tổng từ một trang dữ liệu.
+
+**Evidence follow-up:** PASS FE lint/typecheck/build; Playwright Next production 3107 với Auth/API/tile giả lập: 8 Dashboard + 11 Map scenarios. Lượt chung 18/19 đạt, ca geometry vướng timeout beforeEach khi tải tile; chạy lại riêng ca đó PASS (3.6s), không sửa/disable test hoặc tăng timeout. Chạy bổ sung 2 ca Dashboard desktop/mobile PASS (5.8s) và mobile sau chờ Leaflet PASS (3.8s); screenshot `output/dashboard-live-{desktop,mobile}.png`. Cấu hình tạm `output/dashboard-review.config.cjs` không quản lý webServer để tránh teardown Windows; config/server được dọn. Chưa nghiệm thu browser → Nest/PostgreSQL/Socket/tile thật; KPI/statistics còn dependency BE4. Không đánh dấu Story/gate DONE.
 
 **Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 

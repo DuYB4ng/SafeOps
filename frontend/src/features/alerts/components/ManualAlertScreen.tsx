@@ -3,12 +3,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
+import { MapPin } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
+import { LocationPickerMap } from '@/components/common/LocationPickerMap';
+import { PlaceSearch } from '@/components/common/PlaceSearch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { queryKeys } from '@/lib/query-keys';
 import { apiClient } from '@/services/auth.service';
+import type { GeoPoint } from '@/types/geo';
 
 type SavedAlert = {
   alertId: string;
@@ -21,6 +34,9 @@ const field = 'mt-1 min-h-9 w-full rounded-md border bg-background px-3 text-sm'
 export function ManualAlertScreen() {
   const queryClient = useQueryClient();
   const [formError, setFormError] = useState('');
+  const [location, setLocation] = useState<GeoPoint | null>(null);
+  const [draftLocation, setDraftLocation] = useState<GeoPoint | null>(null);
+  const [locationOpen, setLocationOpen] = useState(false);
   const types = useQuery({
     queryKey: queryKeys.incidentTypes.list({ manualAlert: true }),
     queryFn: ({ signal }) =>
@@ -55,6 +71,10 @@ export function ManualAlertScreen() {
     const title = get('title');
     const description = get('description');
     save.reset();
+    if (!location) {
+      setFormError('Vui lòng chọn vị trí sự cố trên bản đồ.');
+      return;
+    }
     if (!description || (confirmImmediately && (!incidentTypeId || !priority || !title))) {
       setFormError(
         !description
@@ -66,8 +86,8 @@ export function ManualAlertScreen() {
     setFormError('');
     save.mutate({
       description,
-      latitude: Number(get('latitude')),
-      longitude: Number(get('longitude')),
+      latitude: location.latitude,
+      longitude: location.longitude,
       locationDescription: get('locationDescription') || undefined,
       incidentTypeId: incidentTypeId || undefined,
       priority: priority || undefined,
@@ -84,31 +104,80 @@ export function ManualAlertScreen() {
           <label className="block text-sm font-medium">
             Mô tả <Textarea className="mt-1" name="description" required />
           </label>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm font-medium">
-              Vĩ độ{' '}
-              <Input
-                className="mt-1"
-                name="latitude"
-                type="number"
-                step="any"
-                min={-90}
-                max={90}
-                required
-              />
-            </label>
-            <label className="text-sm font-medium">
-              Kinh độ{' '}
-              <Input
-                className="mt-1"
-                name="longitude"
-                type="number"
-                step="any"
-                min={-180}
-                max={180}
-                required
-              />
-            </label>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Vị trí sự cố</p>
+            <Dialog open={locationOpen} onOpenChange={setLocationOpen}>
+              <DialogTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={save.isPending}
+                  onClick={() => setDraftLocation(location)}
+                >
+                  <MapPin size={16} />
+                  {location ? 'Đổi vị trí' : 'Chọn vị trí'}
+                </Button>
+              </DialogTrigger>
+              <DialogContent
+                className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl"
+                closeButtonLabel="Đóng bản đồ chọn vị trí"
+                onEscapeKeyDown={(event) => {
+                  const focused = document.activeElement;
+                  if (
+                    focused?.getAttribute('role') === 'combobox' &&
+                    focused.getAttribute('aria-expanded') === 'true'
+                  ) {
+                    event.preventDefault();
+                  }
+                }}
+              >
+                <DialogHeader>
+                  <DialogTitle>Chọn vị trí sự cố</DialogTitle>
+                  <DialogDescription>
+                    Bấm trên bản đồ hoặc kéo ghim đến vị trí sự cố, sau đó xác nhận.
+                  </DialogDescription>
+                </DialogHeader>
+                {locationOpen && <PlaceSearch center={draftLocation} onSelect={setDraftLocation} />}
+                {locationOpen && (
+                  <LocationPickerMap
+                    value={draftLocation}
+                    onChange={setDraftLocation}
+                    height={300}
+                  />
+                )}
+                <p className="text-sm text-muted-foreground" aria-live="polite">
+                  {draftLocation
+                    ? `Vĩ độ: ${draftLocation.latitude.toFixed(6)} · Kinh độ: ${draftLocation.longitude.toFixed(6)}`
+                    : 'Chưa chọn vị trí. Bấm vào bản đồ để đặt ghim.'}
+                </p>
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setLocationOpen(false)}>
+                    Hủy
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={!draftLocation}
+                    onClick={() => {
+                      if (!draftLocation) return;
+                      setLocation(draftLocation);
+                      setFormError('');
+                      setLocationOpen(false);
+                    }}
+                  >
+                    Xác nhận vị trí
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+            {location ? (
+              <output className="block text-sm text-muted-foreground" aria-label="Vị trí đã chọn">
+                Vĩ độ: {location.latitude.toFixed(6)} · Kinh độ: {location.longitude.toFixed(6)}
+              </output>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Chọn vị trí trên bản đồ để ghi nhận sự cố.
+              </p>
+            )}
           </div>
           <label className="block text-sm font-medium">
             Mô tả vị trí <Input className="mt-1" name="locationDescription" maxLength={500} />

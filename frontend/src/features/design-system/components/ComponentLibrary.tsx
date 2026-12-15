@@ -231,6 +231,38 @@ export function ComponentLibrary() {
                 Hiện thông báo
               </Button>
               <Button
+                variant="outline"
+                onClick={() =>
+                  toast.info('Có cập nhật mới', {
+                    description:
+                      'Mở chi tiết sự cố để xem thông tin mới nhất. Đây là thông báo mẫu.',
+                  })
+                }
+              >
+                Thông tin
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  toast.warning('Cần kiểm tra lại', {
+                    description:
+                      'Vui lòng kiểm tra thông tin trước khi tiếp tục. Đây là cảnh báo mẫu.',
+                  })
+                }
+              >
+                Cảnh báo
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  toast.error('Không thể hoàn tất thao tác', {
+                    description: 'Vui lòng thử lại sau. Đây là thông báo lỗi mẫu.',
+                  })
+                }
+              >
+                Thông báo lỗi
+              </Button>
+              <Button
                 variant="secondary"
                 onClick={() => {
                   setSearch('');

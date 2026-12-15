@@ -26,7 +26,8 @@ export class AlertsController {
   }
 
   @Get(':id')
+  @Roles(UserRole.REPORTER, UserRole.OPERATOR, UserRole.COMMANDER)
   detail(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.alerts.myReport(user.id, id);
+    return this.alerts.detail(user, id);
   }
 }

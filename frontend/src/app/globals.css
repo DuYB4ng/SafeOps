@@ -129,6 +129,45 @@
   }
 }
 
+/* Keep Sonner's semantic light/dark palettes and animation layout. */
+.safeops-toaster[data-sonner-toaster] {
+  font-family: var(--font-sans);
+}
+
+.safeops-toaster [data-sonner-toast][data-styled='true'] {
+  gap: 12px;
+  padding: 16px 18px;
+  border-inline-start: 4px solid currentColor;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+.safeops-toaster [data-sonner-toast] [data-icon] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.safeops-toaster [data-sonner-toast] [data-title] {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.safeops-toaster [data-sonner-toast][data-styled='true'] [data-description] {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.safeops-toaster [data-sonner-toast][data-styled='true'] [data-close-button] {
+  width: 24px;
+  height: 24px;
+}
+
 .safeops-sidebar {
   width: var(--sidebar-width);
   min-height: 900px;

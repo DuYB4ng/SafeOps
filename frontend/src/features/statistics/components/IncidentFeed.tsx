@@ -1,16 +1,6 @@
 'use client';
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  ClipboardList,
-  Download,
-  Eye,
-  Radio,
-  Search,
-  Send,
-} from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { ChevronLeft, ChevronRight, ClipboardList, Download, Eye, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -28,49 +18,56 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
-import type { DashboardIncident } from '@/types/incidents';
-import { downloadIncidentReport } from '@/services/incident-export.service';
-
-const displayStatuses = {
-  NEW: { variant: 'pending', label: 'PENDING' },
-  CONFIRMED: { variant: 'pending', label: 'PENDING' },
-  DISPATCHED: { variant: 'assigned', label: 'ASSIGNED' },
-  IN_PROGRESS: { variant: 'processing', label: 'PROCESSING' },
-  RESOLVED: { variant: 'resolved', label: 'RESOLVED' },
-  CLOSED: { variant: 'resolved', label: 'CLOSED' },
-  CANCELLED: { variant: 'canceled', label: 'CANCELED' },
-} as const;
+import { IncidentStatusBadge } from '@/components/common/IncidentStatusBadge';
+import type { IncidentSummary } from '@/types/incidents';
+import { downloadIncidentsCsv } from '@/services/incident-export.service';
+import { formatDateTimeVN } from '@/lib/datetime';
 
 type IncidentFeedProps = {
-  incidents: readonly DashboardIncident[];
+  incidents: readonly IncidentSummary[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  loading: boolean;
+  error: boolean;
   priority: string;
   onPriorityChange: (value: string) => void;
-  onDetails: (incident: DashboardIncident, trigger: HTMLButtonElement) => void;
-  onDispatch: (incident: DashboardIncident, trigger: HTMLButtonElement) => void;
+  onPageChange: (page: number) => void;
+  onDetails: (incident: IncidentSummary) => void;
   onReset: () => void;
+  onRetry: () => void;
 };
 
 export function IncidentFeed({
   incidents,
+  total,
+  page,
+  limit,
+  totalPages,
+  loading,
+  error,
   priority,
   onPriorityChange,
+  onPageChange,
   onDetails,
-  onDispatch,
   onReset,
+  onRetry,
 }: IncidentFeedProps) {
   return (
     <section
       className="dashboard-panel incident-feed"
       id="incident-feed"
       aria-labelledby="feed-title"
+      style={{ minHeight: 0 }}
     >
       <div className="feed-header">
         <div>
           <h2 id="feed-title">
             <ClipboardList size={17} />
-            Luồng sự cố &amp; điều phối trực tiếp<span className="feed-count">04</span>
+            Luồng sự cố &amp; điều phối trực tiếp<span className="feed-count">{total}</span>
           </h2>
-          <p>Giám sát, xác minh và điều phối xử lý sự cố tập trung.</p>
+          <p>Danh sách sự cố từ hệ thống. Mở chi tiết để kiểm tra và điều phối.</p>
         </div>
         <div className="feed-controls">
           <Select value={priority} onValueChange={onPriorityChange}>
@@ -88,144 +85,131 @@ export function IncidentFeed({
           </Select>
           <Button
             variant="outline"
-            onClick={() => downloadIncidentReport(incidents)}
-            disabled={!incidents.length}
+            title="Xuất các sự cố trên trang hiện tại"
+            onClick={() => downloadIncidentsCsv(incidents)}
+            disabled={loading || error || !incidents.length}
           >
             <Download size={14} />
             Xuất báo cáo
           </Button>
         </div>
       </div>
-      <Table className="dashboard-feed-table" aria-label="Luồng sự cố điều hành">
-        <colgroup>
-          <col style={{ width: '11.3%' }} />
-          <col style={{ width: '17.6%' }} />
-          <col style={{ width: '13%' }} />
-          <col style={{ width: '15.2%' }} />
-          <col style={{ width: '12.9%' }} />
-          <col style={{ width: '13%' }} />
-          <col style={{ width: '17%' }} />
-        </colgroup>
-        <TableHeader>
-          <TableRow>
-            <TableHead>MÃ SỰ CỐ</TableHead>
-            <TableHead>NỘI DUNG SỰ CỐ</TableHead>
-            <TableHead>MỨC ĐỘ</TableHead>
-            <TableHead>VỊ TRÍ / KHU VỰC</TableHead>
-            <TableHead>LỰC LƯỢNG</TableHead>
-            <TableHead>TRẠNG THÁI</TableHead>
-            <TableHead>THAO TÁC</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {incidents.length ? (
-            incidents.map((incident) => {
-              const visualStatus = displayStatuses[incident.status];
-              return (
-                <TableRow key={incident.id} data-priority={incident.priority}>
-                  <TableCell>
-                    <strong className="incident-code">#{incident.code}</strong>
-                    <time>{incident.time}</time>
-                    <small>{incident.date}</small>
-                  </TableCell>
-                  <TableCell>
-                    <strong className="incident-title">{incident.title}</strong>
-                    <small className="incident-source">
-                      <Radio size={11} />
-                      {incident.source}
-                    </small>
-                  </TableCell>
-                  <TableCell>
-                    <SeverityBadge priority={incident.priority} />
-                  </TableCell>
-                  <TableCell>
-                    <strong className="incident-location">{incident.location}</strong>
-                    <small>{incident.area}</small>
-                  </TableCell>
-                  <TableCell>
-                    {incident.unit ? (
-                      <div className="incident-unit">
-                        <span>
-                          {incident.unit
-                            .split(' ')
-                            .map((part) => part[0])
-                            .join('')}
-                        </span>
-                        <div>
-                          <strong>{incident.unit}</strong>
-                          <small>{incident.unitName}</small>
-                        </div>
-                      </div>
-                    ) : (
-                      <span className="incident-unassigned">Chưa phân công</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={visualStatus.variant}
-                      title={`Trạng thái API: ${incident.status}`}
-                    >
-                      {visualStatus.label}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="incident-actions">
-                      {incident.allowedActions.includes('DISPATCH') && (
-                        <Button
-                          size="sm"
-                          className="incident-dispatch"
-                          aria-label={`Điều phối ${incident.code}`}
-                          onClick={(event) => onDispatch(incident, event.currentTarget)}
-                        >
-                          <Send size={11} />
-                          {incident.status === 'CONFIRMED' ? 'Xác minh' : 'Điều phối'}
-                        </Button>
-                      )}
+      {loading ? (
+        <p role="status" className="p-5 text-sm text-muted-foreground">
+          Đang tải sự cố…
+        </p>
+      ) : error ? (
+        <div role="alert" className="flex items-center gap-3 p-5 text-sm">
+          <p>Không tải được danh sách sự cố.</p>
+          <Button variant="outline" onClick={onRetry}>
+            Thử lại sự cố
+          </Button>
+        </div>
+      ) : (
+        <>
+          <Table className="dashboard-feed-table" aria-label="Luồng sự cố điều hành">
+            <TableHeader>
+              <TableRow>
+                {[
+                  'MÃ SỰ CỐ',
+                  'NỘI DUNG SỰ CỐ',
+                  'MỨC ĐỘ',
+                  'VỊ TRÍ',
+                  'LỆNH HOẠT ĐỘNG',
+                  'TRẠNG THÁI',
+                  'THAO TÁC',
+                ].map((label) => (
+                  <TableHead key={label}>{label}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {incidents.length ? (
+                incidents.map((item) => (
+                  <TableRow key={item.id} data-priority={item.priority}>
+                    <TableCell>
+                      <strong className="incident-code">{item.code}</strong>
+                      <time dateTime={item.createdAt}>{formatDateTimeVN(item.createdAt)}</time>
+                    </TableCell>
+                    <TableCell>
+                      <strong className="incident-title">{item.title}</strong>
+                      <small>{item.incidentType?.name ?? 'Chưa phân loại'}</small>
+                    </TableCell>
+                    <TableCell>
+                      <SeverityBadge priority={item.priority} />
+                    </TableCell>
+                    <TableCell>
+                      <span className="whitespace-normal break-words">
+                        {item.locationDescription || 'Chưa có mô tả vị trí'}
+                      </span>
+                    </TableCell>
+                    <TableCell>{item.activeDispatchesCount ?? '—'}</TableCell>
+                    <TableCell>
+                      <IncidentStatusBadge status={item.status} />
+                    </TableCell>
+                    <TableCell>
                       <Button
                         size="icon"
                         variant="outline"
-                        aria-label={`Xem chi tiết ${incident.code}`}
-                        onClick={(event) => onDetails(incident, event.currentTarget)}
+                        aria-label={`Xem chi tiết ${item.code}`}
+                        onClick={() => onDetails(item)}
                       >
-                        <Eye size={13} />
+                        <Eye size={14} />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={7}>
+                    <div className="dashboard-empty">
+                      <Search size={24} />
+                      <p>Không tìm thấy sự cố phù hợp.</p>
+                      <Button variant="outline" onClick={onReset}>
+                        Xóa bộ lọc
                       </Button>
                     </div>
                   </TableCell>
                 </TableRow>
-              );
-            })
-          ) : (
-            <TableRow>
-              <TableCell colSpan={7}>
-                <div className="dashboard-empty">
-                  <Search size={24} />
-                  <p>Không tìm thấy sự cố phù hợp.</p>
-                  <Button variant="outline" onClick={onReset}>
-                    Xóa bộ lọc
-                  </Button>
-                </div>
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
-      <div className="feed-pagination">
-        <p>
-          Hiển thị <strong>{incidents.length ? `1–${incidents.length}` : '0'}</strong> trong{' '}
-          <strong>{incidents.length}</strong> sự cố mẫu
-        </p>
-        <div>
-          <Button variant="outline" size="icon" disabled aria-label="Trang trước">
-            <ChevronLeft size={14} />
-          </Button>
-          <Button size="icon" aria-label="Trang 1" aria-current="page">
-            1
-          </Button>
-          <Button variant="outline" size="icon" disabled aria-label="Trang sau">
-            <ChevronRight size={14} />
-          </Button>
-        </div>
-      </div>
+              )}
+            </TableBody>
+          </Table>
+          <div className="feed-pagination">
+            <p>
+              Hiển thị{' '}
+              <strong>
+                {incidents.length
+                  ? `${(page - 1) * limit + 1}–${(page - 1) * limit + incidents.length}`
+                  : '0'}
+              </strong>{' '}
+              trong <strong>{total}</strong> sự cố · Xuất báo cáo gồm trang hiện tại.
+            </p>
+            <div>
+              <Button
+                variant="outline"
+                size="icon"
+                disabled={page <= 1}
+                aria-label="Trang trước"
+                onClick={() => onPageChange(page - 1)}
+              >
+                <ChevronLeft size={14} />
+              </Button>
+              <span className="px-2 text-xs">
+                Trang {page} / {Math.max(1, totalPages)}
+              </span>
+              <Button
+                variant="outline"
+                size="icon"
+                disabled={page >= totalPages}
+                aria-label="Trang sau"
+                onClick={() => onPageChange(page + 1)}
+              >
+                <ChevronRight size={14} />
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
     </section>
   );
 }

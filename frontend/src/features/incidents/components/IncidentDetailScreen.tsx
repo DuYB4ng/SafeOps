@@ -85,7 +85,7 @@ export function IncidentDetailScreen({ id }: { id: string }) {
   const typesQuery = useActiveIncidentTypes(role === 'OPERATOR' || role === 'COMMANDER');
   const mutations = useIncidentMutations(id);
 
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [unitDialog, setUnitDialog] = useState<'suggestions' | 'dispatch' | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [priorityOpen, setPriorityOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -229,9 +229,19 @@ export function IncidentDetailScreen({ id }: { id: string }) {
                       </Button>
                     )}
                     {actions.includes('DISPATCH') && (
-                      <Button type="button" onClick={() => setSuggestionsOpen(true)}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setUnitDialog('suggestions')}
+                      >
                         <Send className="size-4" aria-hidden="true" />
                         Gợi ý lực lượng
+                      </Button>
+                    )}
+                    {actions.includes('DISPATCH') && (
+                      <Button type="button" onClick={() => setUnitDialog('dispatch')}>
+                        <Truck className="size-4" aria-hidden="true" />
+                        Điều phối lực lượng
                       </Button>
                     )}
                     {actions.includes('CLOSE') && (
@@ -494,6 +504,8 @@ export function IncidentDetailScreen({ id }: { id: string }) {
             </div>
 
             <UnitSuggestionsDialog
+              key={unitDialog ?? 'closed'}
+              mode={unitDialog ?? 'suggestions'}
               incident={{
                 id: incident.id,
                 code: incident.code,
@@ -501,8 +513,10 @@ export function IncidentDetailScreen({ id }: { id: string }) {
                   incident.locationDescription || `${incident.latitude}, ${incident.longitude}`,
                 allowedActions: actions,
               }}
-              open={suggestionsOpen}
-              onOpenChange={setSuggestionsOpen}
+              open={unitDialog !== null}
+              onOpenChange={(open) => {
+                if (!open) setUnitDialog(null);
+              }}
             />
 
             <IncidentFormDialog

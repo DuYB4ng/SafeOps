@@ -17,6 +17,7 @@ import { TransformInterceptor } from '../../common/interceptors/transform.interc
 import { MAX_EVIDENCE_BYTES } from './evidence-image';
 import { UploadsModule } from './uploads.module';
 import { DispatchEvidenceAccessService } from '../dispatch/dispatch-evidence-access.service';
+import { AlertEvidenceAccessService } from '../alerts/alert-evidence-access.service';
 
 const owner = '0193b515-7a00-7000-8000-000000000001';
 const otherUser = '0193b515-7a00-7000-8000-000000000002';
@@ -73,6 +74,8 @@ describe('Private evidence uploads over HTTP', () => {
       ],
     })
       .overrideProvider(DispatchEvidenceAccessService)
+      .useValue({ ownerForRead: () => Promise.resolve(null) })
+      .overrideProvider(AlertEvidenceAccessService)
       .useValue({ ownerForRead: () => Promise.resolve(null) })
       .compile();
     app = module.createNestApplication();

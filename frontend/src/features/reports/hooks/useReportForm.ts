@@ -15,6 +15,7 @@ import {
   saveReportDraft,
 } from '@/services/report-draft.service';
 import { locateReporter } from '@/services/geolocation.service';
+import { placeReverseEndpoint, reversePlaces } from '@/services/place-search.service';
 import { reportApi } from '../api';
 import { UTH_MAIN_CAMPUS } from '@/lib/locations';
 import { validateReportDraft } from '../validation';
@@ -29,16 +30,33 @@ export function useReportForm(initialUrgency?: string) {
     queryFn: ({ signal }) => reportApi.types(signal),
     enabled: Boolean(user),
   });
-  const [values, setValues] = useState<ReportDraft>({
+  const [draft, setValues] = useState<ReportDraft>({
     title: '',
     description: '',
     category: '',
     priority: initialUrgency === 'CRITICAL' ? 'CRITICAL' : null,
     building: UTH_MAIN_CAMPUS.id,
+    address: UTH_MAIN_CAMPUS.address,
     location: '',
     latitude: UTH_MAIN_CAMPUS.latitude,
     longitude: UTH_MAIN_CAMPUS.longitude,
   });
+  const [lookupPoint, setLookupPoint] = useState<GeoPoint | null>(null);
+  const [addressSource, setAddressSource] = useState<'manual' | 'lookup'>('manual');
+  const locationRequest = useRef(0);
+  const addressLookup = useQuery({
+    queryKey: queryKeys.places.reverse({ endpoint: placeReverseEndpoint, ...lookupPoint }),
+    queryFn: ({ signal }) => reversePlaces(lookupPoint!, signal),
+    enabled: lookupPoint !== null,
+    retry: false,
+    staleTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+  const values: ReportDraft = {
+    ...draft,
+    address: addressSource === 'lookup' ? (addressLookup.data?.[0]?.label ?? '') : draft.address,
+  };
+  const addressResolving = addressSource === 'lookup' && addressLookup.isFetching;
   const [errors, setErrors] = useState<ReportFormErrors>({});
   const [reviewOpen, setReviewOpen] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -47,15 +65,21 @@ export function useReportForm(initialUrgency?: string) {
   );
   const [gpsState, setGpsState] = useState<'idle' | 'locating' | 'success' | 'error'>('idle');
   const [result, setResult] = useState('');
+  const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(
+    null,
+  );
   const submission = useMutation({
     mutationFn: async (images: readonly ImageAttachment[]) => {
       const category = types.data?.find((type) => type.code === values.category);
       if (values.category && !category) throw new Error('Vui lòng chọn lại loại sự cố.');
       const ids: string[] = [];
+      setResult('');
+      setUploadProgress({ completed: 0, total: images.length });
       for (const image of images) {
         const id = uploaded.current.get(image.id) ?? (await reportApi.upload(image.file));
         uploaded.current.set(image.id, id);
         ids.push(id);
+        setUploadProgress({ completed: ids.length, total: images.length });
       }
       return reportApi.create(values, ids, category?.id);
     },
@@ -79,18 +103,25 @@ export function useReportForm(initialUrgency?: string) {
           : error.message,
       );
     },
+    onSettled: () => setUploadProgress(null),
   });
 
   function update<K extends keyof ReportDraft>(field: K, value: ReportDraft[K]) {
+    if (field === 'address') setAddressSource('manual');
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
     setResult('');
   }
   function selectBuilding(id: string, point?: GeoPoint) {
     if (!['uth', 'custom'].includes(id)) return;
+    locationRequest.current++;
+    setLocating(false);
+    setLookupPoint(id === 'custom' && point ? point : null);
+    setAddressSource(id === 'custom' && point ? 'lookup' : 'manual');
     setValues((current) => ({
       ...current,
       building: id,
+      address: id === 'uth' ? UTH_MAIN_CAMPUS.address : '',
       latitude: point?.latitude ?? (id === 'uth' ? UTH_MAIN_CAMPUS.latitude : current.latitude),
       longitude: point?.longitude ?? (id === 'uth' ? UTH_MAIN_CAMPUS.longitude : current.longitude),
     }));
@@ -103,19 +134,24 @@ export function useReportForm(initialUrgency?: string) {
     setResult('');
   }
   async function locate() {
+    const request = ++locationRequest.current;
     setLocating(true);
     setGpsState('locating');
     setGpsMessage('Đang yêu cầu vị trí từ trình duyệt...');
     try {
       const point = await locateReporter();
-      setValues((current) => ({ ...current, ...point, building: 'custom' }));
+      if (request !== locationRequest.current) return;
+      setValues((current) => ({ ...current, ...point, building: 'custom', address: '' }));
+      setLookupPoint(point);
+      setAddressSource('lookup');
       setGpsMessage('Đã lấy tọa độ GPS của thiết bị và cập nhật ghim trên bản đồ.');
       setGpsState('success');
     } catch (cause) {
+      if (request !== locationRequest.current) return;
       setGpsMessage(cause instanceof Error ? cause.message : 'Chưa lấy được vị trí.');
       setGpsState('error');
     } finally {
-      setLocating(false);
+      if (request === locationRequest.current) setLocating(false);
     }
   }
   function saveDraft() {
@@ -135,8 +171,13 @@ export function useReportForm(initialUrgency?: string) {
         toast.info('Chưa có bản nháp hợp lệ trong phiên này.');
         return;
       }
+      locationRequest.current++;
+      setLocating(false);
+      setLookupPoint(null);
+      setAddressSource('manual');
       setValues({
         ...draft,
+        address: draft.address ?? (draft.building === 'uth' ? UTH_MAIN_CAMPUS.address : ''),
         building: draft.building === UTH_MAIN_CAMPUS.id ? UTH_MAIN_CAMPUS.id : 'custom',
       });
       setGpsState('idle');
@@ -173,6 +214,9 @@ export function useReportForm(initialUrgency?: string) {
     locating,
     gpsMessage,
     gpsState,
+    addressLookup,
+    addressResolving,
+    addressSource,
     saveDraft,
     restoreDraft,
     handleSubmit,
@@ -180,6 +224,7 @@ export function useReportForm(initialUrgency?: string) {
     setReviewOpen,
     types,
     submission,
+    uploadProgress,
     result,
   };
 }
