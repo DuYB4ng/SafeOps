@@ -1,5 +1,33 @@
 # SafeOps Base Backend
 
+## E9 — Statistics, simulator and Golden Flow
+
+Read-only statistics endpoints are implemented under `/api/v1/statistics`:
+`overview`, `incidents-by-type`, `incidents-timeline`, `sla-breached` for
+OPERATOR/COMMANDER/ADMIN, and `response-times` for COMMANDER/ADMIN only.
+REPORTER/RESPONDER are denied. Overview is point-in-time; other endpoints accept
+`period=day|week|month` (default week, 1/7/30 Vietnam calendar days including today).
+Empty averages/rates are null, daily timeline includes zero days, and deleted
+business rows are excluded. See API Contract §4.6 for exact cohorts, two SLA clocks,
+backlog flags and false-alarm proxy; these endpoints never mutate SLA or emit events.
+
+From this directory on a demo/test backend with ALERT_API_KEY configured:
+
+```powershell
+pnpm.cmd simulate --help
+pnpm.cmd simulate --base-url http://localhost:3001 --count 10 --interval-ms 1000 --mode sequential
+pnpm.cmd simulate --base-url http://localhost:3001 --count 5 --interval-ms 1000 --mode random
+pnpm.cmd test:e9:isolated
+```
+
+The simulator writes synthetic AUTOMATED Alerts over the API, never logs the key,
+does not retry failed POSTs or auto-dispatch, and stops on 401/429/non-201. It does
+not clean up committed demo data. The isolated runner uses only disposable
+PostgreSQL 16 and runs real migrations/HTTP/Socket regressions, including E9
+statistics, the full report-to-close workflow and the actual simulator CLI.
+It does not remove development volumes. Full acceptance matrix, safety guards and
+remaining FE/review handoff: [E9 verification](../docs/07-testing/epic9.md).
+
 ## E8 — Personal notifications and SLA (15/12/2026)
 
 All five authenticated roles can use `GET /api/v1/notifications?page=1&limit=20&isRead=false`,

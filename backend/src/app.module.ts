@@ -30,6 +30,7 @@ import { IncidentNotificationsModule } from './modules/notifications/incident-no
 import { UnitsModule } from './modules/units/units.module';
 import { DispatchModule } from './modules/dispatch/dispatch.module';
 import { SlaModule } from './modules/sla/sla.module';
+import { StatisticsModule } from './modules/statistics/statistics.module';
 
 @Module({
   imports: [
@@ -79,6 +80,7 @@ import { SlaModule } from './modules/sla/sla.module';
     UnitsModule,
     DispatchModule,
     SlaModule,
+    StatisticsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

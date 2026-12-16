@@ -153,8 +153,8 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 | S8.1     | Notification producer / notification.created                                                        | BE/FE liên quan          | PARTIAL        | Local development 15/12/2026; đủ 7 loại notification, lưu trước emit; 216 PostgreSQL/HTTP/Socket E2E PASS. Chờ review/merge, FE nghiệm thu.                                        |
 | S8.2     | GET /notifications, /unread-count; PATCH /notifications/:id/read; POST /notifications/mark-all-read | FE2 (đề xuất)            | PARTIAL        | Local development; API Contract §4.7, JWT 5 role, own scope/400/401/403/404, pagination/isRead/idempotency đã test. Chưa review/merge.                                             |
 | S8.3     | SLA cron / sla.breached                                                                             | FE2 (đề xuất)            | PARTIAL        | Local development; 2 đồng hồ, cron thật, flag+notification atomic, SKIP LOCKED/concurrency/rollback/reopen/batch đã test; cờ SLA trong REST list. Chờ review/merge, FE nghiệm thu. |
-| S9.1     | GET /statistics/overview, /sla-breached                                                             | FE2                      | PENDING        | —                                                                                                                                                                                  |
-| S9.2     | GET /statistics/incidents-by-type, /incidents-timeline, /response-times                             | FE2                      | PENDING        | —                                                                                                                                                                                  |
+| S9.1     | GET /statistics/overview, /sla-breached                                                             | FE2                      | PARTIAL        | Local development 16/12/2026; §4.6, 213 E2E PostgreSQL PASS; KPI/backlog/role/soft-delete đã kiểm thật. Chưa commit/PR/review/merge hoặc nghiệm thu FE.                            |
+| S9.2     | GET /statistics/incidents-by-type, /incidents-timeline, /response-times                             | FE2                      | PARTIAL        | Local development 16/12/2026; §4.6 period/null/rate, 29 statistics E2E PASS; OPERATOR response-times 403. Chờ review/merge và FE consumer nghiệm thu.                              |
 
 Reporter dùng `GET /alerts/my-reports` và `GET /alerts/:id` theo API Contract §3.4 và §4.2.
 
@@ -946,66 +946,75 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 
 ## E9 — Thống kê, Giả lập & Kiểm thử E2E (`statistics`, `scripts`, `test`)
 
+### Evidence backend E9 — 16/12/2026
+
+- Phạm vi được giao: S9.1–S9.3 backend trên `development`, base `5ff3cdf`; chưa commit/PR, không tự push/merge. Không sửa frontend hoặc schema/migration; không nâng bảng tổng hợp Epic hay gate G3/G4 thành DONE.
+- Đã đối chiếu các API/producer E3–E8 hiện có. API §3.10 bổ sung endpoint timeline đã có trong Master Plan; §4.6 ghi rõ period 1/7/30 ngày Việt Nam, cohorts, mẫu số hai SLA clock, null/zero và false-alarm proxy trước code.
+- PASS: `pnpm lint`, `pnpm test` (16 suites / 86 tests; 17 mới E9), `pnpm build`, `pnpm exec tsc --project scripts/tsconfig.json`, `pnpm simulate --help`.
+- PASS: `pnpm test:e9:isolated` — 15 suites / 213 tests; 29 statistics + 7 Golden Flow/simulator E9, 177 hồi quy. PostgreSQL 16/migration/HTTP/JWT/Socket thật; container test được dọn, không xóa volume/data dev.
+- Golden Flow: API report → confirm → suggestions (không auto-dispatch) → dispatch → accept → en-route → on-scene → done → close; vào ca Unit qua API thật. Kiểm BR-09, BR-03, audit, scope unit, cạnh tranh cùng Unit và rollback khi audit lỗi. Actual simulator CLI chạy sequential/random với key đúng, 401 với key sai và không ghi/retry.
+- Lượt đầu sửa fixture theo schema/contract thật (catalog không có deleted_at; RESPONDER cần Unit; Unit tạo OFFLINE và suggestions data lồng), không sửa các epic khác để ép test pass. Kết quả trên là lượt chạy lại đầy đủ sau sửa.
+
 ### S9.1 — API KPI Tổng quan & SLA Breached (`P1`)
 
-**Owner tham chiếu:** BE4 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE4 · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s9.1-statistics-overview`
+**Branch thực tế / PR / Evidence:** `development` / PR: —; evidence E9 ở trên và API §4.6. · **Branch gợi ý:** `feature/be-s9.1-statistics-overview`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S3.2-BE, S4.2-BE, S5.1-BE; S8.3-BE (SLA thật).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Backend đã kiểm thật; FE2 nhận snapshot KPI/backlog và schema §4.6. Còn review/merge và nghiệm thu consumer, không tự đổi trạng thái FE.
 
-- [ ] `GET /api/v1/statistics/overview` & `GET /api/v1/statistics/sla-breached` (`OPERATOR`, `COMMANDER`, `ADMIN`).
+- [x] `GET /api/v1/statistics/overview` & `GET /api/v1/statistics/sla-breached` (`OPERATOR`, `COMMANDER`, `ADMIN`).
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; §4.6, KPI/read-only snapshot/empty/soft-delete/backlog.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; 5 role/JWT/query validation/DB error đã kiểm qua HTTP/PostgreSQL.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S9.2 — API Biểu đồ & Thời gian phản hồi (`P1`)
 
-**Owner tham chiếu:** BE4 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE4 · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s9.2-statistics-charts`
+**Branch thực tế / PR / Evidence:** `development` / PR: —; evidence E9 ở trên và API §4.6. · **Branch gợi ý:** `feature/be-s9.2-statistics-charts`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S4.2-BE, S6.4-BE; S8.3-BE (SLA metrics).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** FE2 đối chiếu period=day|week|month, timeline zero-fill, null không có mẫu và schema tỷ lệ §4.6. Chưa nghiệm thu browser/review/merge.
 
-- [ ] `GET /api/v1/statistics/incidents-by-type` & `GET /api/v1/statistics/incidents-timeline` (`OPERATOR`, `COMMANDER`, `ADMIN`).
-- [ ] `GET /api/v1/statistics/response-times` (chỉ `COMMANDER`, `ADMIN`; trả `403` với `OPERATOR`).
+- [x] `GET /api/v1/statistics/incidents-by-type` & `GET /api/v1/statistics/incidents-timeline` (`OPERATOR`, `COMMANDER`, `ADMIN`).
+- [x] `GET /api/v1/statistics/response-times` (chỉ `COMMANDER`, `ADMIN`; trả `403` với `OPERATOR`).
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; §4.6, ngày Việt Nam, mốc thiếu/âm/tương lai, đúng hạn và hai SLA clock.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; role matrix/403 OPERATOR, SQL aggregate thật, no-PII và null/zero đã kiểm.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S9.3 — Script Giả lập & E2E Golden Flow (`P0`)
 
-**Owner tham chiếu:** BE1 (đề xuất điều phối), BE3+BE4 (hỗ trợ) · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** BE1 (đề xuất điều phối), BE3+BE4 (hỗ trợ) · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/be-s9.3-golden-flow`
+**Branch thực tế / PR / Evidence:** `development` / PR: —; evidence E9 ở trên, `golden-flow.e2e-spec.ts` và CLI thật. · **Branch gợi ý:** `feature/be-s9.3-golden-flow`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** S3.3-BE (simulator); G3 (Golden Flow).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Backend Golden Flow đã kiểm thật với identity/catalog/unit qua API; review/merge và nghiệm thu liên team G3/G4 còn riêng. Không coi các flag gate chung đã được xác nhận thay team.
 
-- [ ] `scripts/simulate-alerts.ts` (`pnpm simulate`): Bắn cảnh báo tự động qua `POST /api/v1/alerts/automated` kèm `x-api-key`.
-- [ ] E2E Test (`test/`): Kiểm thử toàn bộ **Luồng Vàng MVP** (Alert → Confirm → Suggest & Dispatch → Accept → En-route → On-scene → Done → Close), kiểm tra che SĐT (`BR-09`) và Soft Delete (`BR-03`).
+- [x] `scripts/simulate-alerts.ts` (`pnpm simulate`): Bắn cảnh báo tự động qua `POST /api/v1/alerts/automated` kèm `x-api-key`; count/interval/mode giới hạn, không log key, không retry POST.
+- [x] E2E Test (`test/`): Kiểm thử toàn bộ **Luồng Vàng MVP** (Alert → Confirm → Suggest & Dispatch → Accept → En-route → On-scene → Done → Close), kiểm tra che SĐT (`BR-09`) và Soft Delete (`BR-03`).
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm test`, `pnpm build`; RBAC/scope, transaction/event khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; source/API E3–E8 đã có, không mock bước tiến độ nghiệp vụ của Golden Flow.
+- [x] `pnpm lint`, `pnpm test`, `pnpm build`; 213 E2E gồm actual simulator, cạnh tranh Unit/rollback, BR-09/BR-03 và hồi quy Socket/E8.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ## 10. Integration gates & open decisions
