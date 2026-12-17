@@ -32,6 +32,7 @@ export type ReportDraft = GeoPoint & {
   priority: IncidentPriority | null;
   description: string;
   building: string;
+  address?: string;
   location: string;
 };
 

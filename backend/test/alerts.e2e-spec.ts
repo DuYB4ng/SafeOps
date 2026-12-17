@@ -1,4 +1,5 @@
-import { NotFoundException, type INestApplication } from '@nestjs/common';
+import { NotFoundException, StreamableFile, type INestApplication } from '@nestjs/common';
+import { Readable } from 'node:stream';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -49,6 +50,12 @@ describe('Reporter alerts on PostgreSQL', () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(UploadsService)
       .useValue({
+        read: (ownerId: string, id: string) => {
+          if (uploaded.get(id) !== ownerId) throw new NotFoundException();
+          return Promise.resolve(
+            new StreamableFile(Readable.from([Buffer.from('test-image')]), { type: 'image/png' }),
+          );
+        },
         describeOwned: (ownerId: string, id: string) => {
           if (uploaded.get(id) !== ownerId) throw new NotFoundException();
           return Promise.resolve({
@@ -143,6 +150,64 @@ describe('Reporter alerts on PostgreSQL', () => {
         .expect(400);
     }
     expect(await db.manager.countBy(Alert, { reporterId: owner.id })).toBe(0);
+  });
+
+  it('lets Operator/Commander review linked Reporter photos without exposing other or unlinked uploads', async () => {
+    const owner = await user();
+    const other = await user();
+    const operator = await user(UserRole.OPERATOR);
+    const commander = await user(UserRole.COMMANDER);
+    const admin = await user(UserRole.ADMIN);
+    const image = uuid();
+    const unlinked = uuid();
+    uploaded.set(image, owner.id);
+    uploaded.set(unlinked, owner.id);
+    const created = await request(server)
+      .post(path)
+      .set('Authorization', owner.auth)
+      .send({ ...input, attachmentIds: [image] })
+      .expect(201);
+    const id = (created.body as { data: { id: string } }).data.id;
+    for (const actor of [operator, commander]) {
+      const detail = await request(server)
+        .get(`${path}/${id}`)
+        .set('Authorization', actor.auth)
+        .expect(200);
+      expect(detail.body).toMatchObject({
+        data: { id, attachments: [{ id: image, originalName: 'smoke.png' }] },
+      });
+      expect(JSON.stringify(detail.body)).not.toContain('passwordHash');
+      const picture = await request(server)
+        .get(`/api/v1/uploads/${image}`)
+        .set('Authorization', actor.auth)
+        .expect(200);
+      expect(picture.headers['cache-control']).toBe('private, no-store');
+      await request(server)
+        .get(`/api/v1/uploads/${unlinked}`)
+        .set('Authorization', actor.auth)
+        .expect(404);
+    }
+    await request(server).get(`${path}/${id}`).set('Authorization', other.auth).expect(404);
+    await request(server).get(`${path}/${id}`).set('Authorization', admin.auth).expect(403);
+    await request(server)
+      .get(`/api/v1/uploads/${image}`)
+      .set('Authorization', other.auth)
+      .expect(404);
+    await request(server)
+      .get(`/api/v1/uploads/${image}`)
+      .set('Authorization', admin.auth)
+      .expect(404);
+    await request(server).get(`/api/v1/uploads/${image}`).expect(401);
+    await db.manager.softDelete(Alert, id);
+    await request(server).get(`${path}/${id}`).set('Authorization', operator.auth).expect(404);
+    await request(server)
+      .get(`/api/v1/uploads/${image}`)
+      .set('Authorization', operator.auth)
+      .expect(404);
+    await request(server)
+      .get(`/api/v1/uploads/${image}`)
+      .set('Authorization', owner.auth)
+      .expect(200);
   });
 
   it('serializes submissions so a reporter cannot exceed five reports in one minute', async () => {

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -18,6 +19,7 @@ import type { CreateReporterAlertDto } from './dto/create-reporter-alert.dto';
 import type { MyReportsQueryDto } from './dto/my-reports-query.dto';
 import { Alert } from './entities/alert.entity';
 import { AlertAttachment } from './entities/alert-attachment.entity';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user';
 
 @Injectable()
 export class AlertsService {
@@ -160,9 +162,16 @@ export class AlertsService {
     };
   }
 
-  async myReport(reporterId: string, id: string) {
+  async detail(actor: AuthenticatedUser, id: string) {
+    if (![UserRole.REPORTER, UserRole.OPERATOR, UserRole.COMMANDER].includes(actor.role))
+      throw new ForbiddenException();
     const report = await this.db.getRepository(Alert).findOne({
-      where: { id, reporterId, source: AlertSource.REPORTER },
+      where: {
+        id,
+        ...(actor.role === UserRole.REPORTER
+          ? { reporterId: actor.id, source: AlertSource.REPORTER }
+          : {}),
+      },
       relations: { incidentType: true },
     });
     if (!report) throw new NotFoundException('Report not found.');

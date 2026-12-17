@@ -138,6 +138,8 @@ Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng 
 
 ### 3.4 Tiếp nhận cảnh báo (`/api/v1/alerts`)
 
+**Bổ sung phục vụ kiểm tra ảnh cảnh báo (15/12/2026, theo yêu cầu người dùng):** `GET /alerts/:id` thực thi quyền đã nêu trong bảng: OPERATOR/COMMANDER đọc cảnh báo chưa xóa mềm; REPORTER chỉ đọc cảnh báo của mình. Chi tiết trả metadata `attachments` (id, filePath, originalName, fileSize, mimeType), không trả thông tin liên hệ nội bộ. `GET /uploads/:id` bổ sung đọc ảnh Reporter đã liên kết với Alert chưa xóa mềm cho OPERATOR/COMMANDER; backend tra chủ sở hữu từ quan hệ Alert–Attachment, không nhận owner từ client. Không mở quyền này cho ADMIN, RESPONDER hoặc REPORTER khác; upload chưa liên kết vẫn chỉ người tải được đọc. Ảnh trả `Cache-Control: private, no-store`; các quyền ảnh Dispatch hiện hữu giữ nguyên. Không thêm endpoint hoặc schema.
+
 | Phương thức | Đường dẫn                            | Vai trò                                          | Mô tả                                         |
 | ----------- | ------------------------------------ | ------------------------------------------------ | --------------------------------------------- |
 | `POST`      | `/api/v1/alerts`                     | REPORTER                                         | Gửi báo cáo của chính mình                    |
@@ -218,10 +220,10 @@ Giao lệnh chỉ cho Incident CONFIRMED/DISPATCHED/IN_PROGRESS và Unit AVAILAB
 
 ### 3.8 Đính kèm & Tải file (`/api/v1/uploads`)
 
-| Phương thức | Đường dẫn             | Vai trò                   | Mô tả                                    |
-| ----------- | --------------------- | ------------------------- | ---------------------------------------- |
-| `POST`      | `/api/v1/uploads`     | Authenticated             | Tải lên 1 ảnh hiện trường (giới hạn 5MB) |
-| `GET`       | `/api/v1/uploads/:id` | Authenticated (người tải) | Đọc ảnh đã tải qua backend               |
+| Phương thức | Đường dẫn             | Vai trò                                   | Mô tả                                    |
+| ----------- | --------------------- | ----------------------------------------- | ---------------------------------------- |
+| `POST`      | `/api/v1/uploads`     | Authenticated                             | Tải lên 1 ảnh hiện trường (giới hạn 5MB) |
+| `GET`       | `/api/v1/uploads/:id` | Authenticated (theo phạm vi ảnh tại §4.5) | Đọc ảnh đã tải qua backend               |
 
 ---
 
@@ -768,6 +770,8 @@ Lấy danh sách lực lượng phù hợp (đúng loại, đang `AVAILABLE`, s�
 MIME khai báo phải khớp chữ ký của ảnh. Dữ liệu multipart không hợp lệ trả `400 VALIDATION_FAILED`. Khi R2 chưa cấu hình hoặc không phục vụ được yêu cầu, API trả `503 SERVICE_UNAVAILABLE`.
 
 #### `GET /api/v1/uploads/:id`
+
+Ngoài người tải, OPERATOR/COMMANDER đọc được ảnh Reporter đã liên kết với Alert chưa xóa mềm theo §3.4. Quyền đọc ảnh Dispatch theo §3.7 giữ nguyên. Upload chưa liên kết không được mở cho người khác. Việc xác định người sở hữu ảnh thực hiện hoàn toàn tại backend; client chỉ gửi ID ảnh.
 
 Gửi Access Token qua `Authorization: Bearer ...`. Thành công trả `200` và nội dung ảnh với `Content-Type` tương ứng. Nếu ID không tồn tại trong phạm vi người tải, trả `404 NOT_FOUND`. `filePath` trỏ về API này. Backend đọc từ bucket R2 riêng tư và trả `Cache-Control: private, no-store`. Các Story gắn ảnh vào tài nguyên nghiệp vụ chịu trách nhiệm cấp quyền đọc cho người được phép xem tài nguyên.
 

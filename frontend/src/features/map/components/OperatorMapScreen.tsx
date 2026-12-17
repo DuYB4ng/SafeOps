@@ -484,6 +484,8 @@ export function OperatorMapScreen() {
         {state.selected && (
           <MapIncidentSummary
             incident={state.selected}
+            detail={state.selectedDetail}
+            loading={state.detailLoading}
             onClose={() => state.selectIncident(null)}
             onDispatch={(trigger) => {
               setDispatchTrigger(trigger);

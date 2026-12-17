@@ -5,33 +5,10 @@ import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 import { mapDataApi } from '@/services/map-data.service';
 import { incidentsReadApi } from '@/services/incidents-read.service';
-import type { IncidentDetail, IncidentSummary } from '@/types/incidents';
-import type { MapIncident, MapUnit, MapIncidentType } from '@/types/map';
+import { incidentMapView, unitMapViews } from '@/lib/map/live-map';
 import { normalizeVietnameseSearch } from '@/lib/search';
 import { distanceMeters } from '@/lib/map/geometry';
-import { mapCenter } from '../config';
-function incidentView(item: IncidentSummary | IncidentDetail): MapIncident {
-  const categories = ['FIRE', 'SECURITY', 'INFRASTRUCTURE', 'MEDICAL', 'OTHER'];
-  return {
-    id: item.id,
-    code: item.code,
-    title: item.title,
-    latitude: item.latitude,
-    longitude: item.longitude,
-    description: 'description' in item ? (item.description ?? '') : '',
-    location: item.locationDescription ?? `${item.latitude}, ${item.longitude}`,
-    category: (categories.includes(item.incidentType?.code ?? '')
-      ? item.incidentType!.code
-      : 'OTHER') as MapIncidentType,
-    status: item.status,
-    priority: item.priority,
-    receivedAt: item.createdAt,
-    clusterable: true,
-    allowedActions: 'allowedActions' in item ? item.allowedActions : [],
-    suggestions: [],
-  };
-}
-
+import { OPERATOR_MAP_CENTER as mapCenter } from '@/lib/map/config';
 export function useOperatorMap() {
   const [search, setSearch] = useState('');
   const [priority, setPriority] = useState('ALL');
@@ -54,22 +31,8 @@ export function useOperatorMap() {
     queryFn: ({ signal }) => incidentsReadApi.detail(selectedId!, { signal }),
     enabled: !!selectedId,
   });
-  const mapIncidents = incidentQuery.data?.map(incidentView) ?? [];
-  const mapUnits: MapUnit[] = (unitsQuery.data ?? []).flatMap((item) =>
-    item.latitude === null || item.longitude === null
-      ? []
-      : [
-          {
-            id: item.id,
-            name: item.name,
-            code: item.type,
-            assignment: item.area ?? 'Chưa có khu vực',
-            status: item.status,
-            latitude: item.latitude,
-            longitude: item.longitude,
-          },
-        ],
-  );
+  const mapIncidents = incidentQuery.data?.map(incidentMapView) ?? [];
+  const mapUnits = unitMapViews(unitsQuery.data ?? []);
   const [mobileView, setMobileView] = useState('map');
   const [showUnits, setShowUnits] = useState(true);
   const query = normalizeVietnameseSearch(search);
@@ -85,9 +48,8 @@ export function useOperatorMap() {
     normalizeVietnameseSearch(`${item.name} ${item.code} ${item.assignment}`).includes(query),
   );
   const baseSelected = incidents.find((item) => item.id === selectedId) ?? null;
-  const selected = baseSelected
-    ? { ...baseSelected, allowedActions: detailQuery.data?.allowedActions ?? [] }
-    : null;
+  const selected =
+    baseSelected && detailQuery.data ? incidentMapView(detailQuery.data) : baseSelected;
   const pageCount = Math.max(1, Math.ceil(incidents.length / 4));
   const visiblePage = Math.min(page, pageCount);
   const selectIncident = useCallback(
@@ -144,6 +106,8 @@ export function useOperatorMap() {
     incidents,
     units,
     selected,
+    selectedDetail: baseSelected ? detailQuery.data : undefined,
+    detailLoading: detailQuery.isFetching,
     selectIncident,
     updateFilter,
     resetFilters,

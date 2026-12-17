@@ -10,31 +10,41 @@ import {
   Loader2Icon,
 } from 'lucide-react';
 
-const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = 'system' } = useTheme();
+const Toaster = ({ className, style, toastOptions, ...props }: ToasterProps) => {
+  const { resolvedTheme } = useTheme();
 
   return (
     <Sonner
-      theme={theme as ToasterProps['theme']}
-      className="toaster group"
+      theme={(resolvedTheme ?? 'light') as ToasterProps['theme']}
+      className={['toaster group safeops-toaster', className].filter(Boolean).join(' ')}
+      richColors
+      closeButton
+      duration={5000}
+      gap={12}
+      offset={24}
+      mobileOffset={16}
+      containerAriaLabel="Thông báo hệ thống"
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
+        success: <CircleCheckIcon className="size-5" aria-hidden="true" />,
+        info: <InfoIcon className="size-5" aria-hidden="true" />,
+        warning: <TriangleAlertIcon className="size-5" aria-hidden="true" />,
+        error: <OctagonXIcon className="size-5" aria-hidden="true" />,
+        loading: <Loader2Icon className="size-5 animate-spin" aria-hidden="true" />,
       }}
       style={
         {
           '--normal-bg': 'var(--popover)',
           '--normal-text': 'var(--popover-foreground)',
           '--normal-border': 'var(--border)',
-          '--border-radius': 'var(--radius)',
+          '--border-radius': '0.875rem',
+          ...style,
         } as React.CSSProperties
       }
       toastOptions={{
+        ...toastOptions,
         classNames: {
           toast: 'cn-toast',
+          ...toastOptions?.classNames,
         },
       }}
       {...props}

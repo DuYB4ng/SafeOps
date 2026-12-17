@@ -9,5 +9,7 @@ export function validateReportDraft(values: ReportDraft): ReportFormErrors {
   else if (values.description.length > 3000) errors.description = 'Mô tả tối đa 3000 ký tự.';
   if (!values.location.trim()) errors.location = 'Vui lòng nhập vị trí chi tiết.';
   else if (values.location.length > 300) errors.location = 'Vị trí tối đa 300 ký tự.';
+  if ((values.address?.trim().length ?? 0) + values.location.trim().length + 3 > 500)
+    errors.location = 'Địa chỉ và vị trí chi tiết tối đa 500 ký tự.';
   return errors;
 }

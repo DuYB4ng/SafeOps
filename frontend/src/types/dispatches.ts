@@ -1,4 +1,5 @@
 import type { DispatchStatus, IncidentPriority } from '@/types/enums';
+import type { IncidentAttachmentItem } from '@/types/incidents';
 
 export type ResponderAction = 'ACCEPT' | 'DECLINE' | 'EN_ROUTE' | 'ON_SCENE' | 'DONE';
 
@@ -22,6 +23,8 @@ export type DispatchTask = {
   declineReason?: string | null;
   cancelReason?: string | null;
   resultNote?: string | null;
+  doneAt?: string | null;
+  attachments?: IncidentAttachmentItem[];
   allowedActions?: readonly ResponderAction[];
   incident?: DispatchTaskIncident | null;
 };

@@ -37,6 +37,7 @@ const cors = {
 
 test.beforeEach(async ({ page }) => {
   await mockSession(page, 'REPORTER');
+  await page.route('**/reverse?**', (route) => route.fulfill({ json: { features: [] } }));
   await page.route('**/api/v1/incident-types', (route) =>
     route.fulfill({ headers: cors, json: { data: [{ id, code: 'FIRE', name: 'Cháy' }] } }),
   );
@@ -80,6 +81,10 @@ test('sends one multipart upload then submits its ID and reads the private image
   page,
 }) => {
   const writes: string[] = [];
+  const submittedReport = {
+    ...report,
+    locationDescription: 'Số 2 Võ Oanh, TP. Hồ Chí Minh · Sảnh chính',
+  };
   await page.route(/\/api\/v1\/uploads(?:\/[^?]+)?$/, async (route) => {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ headers: cors, status: 204 });
@@ -97,23 +102,95 @@ test('sends one multipart upload then submits its ID and reads the private image
     writes.push('report');
     expect(route.request().postDataJSON()).toMatchObject({
       attachmentIds: [imageId],
-      locationDescription: 'Sảnh chính',
+      locationDescription: submittedReport.locationDescription,
       description: report.description,
     });
-    await route.fulfill({ headers: cors, status: 201, json: { data: report } });
+    await route.fulfill({ headers: cors, status: 201, json: { data: submittedReport } });
   });
   await page.route(`**/api/v1/alerts/${id}`, (route) =>
-    route.fulfill({ headers: cors, json: { data: report } }),
+    route.fulfill({ headers: cors, json: { data: submittedReport } }),
   );
   await page.goto('/new');
   await page
     .getByLabel('Chọn ảnh minh chứng', { exact: true })
     .setInputFiles({ name: 'smoke.png', mimeType: 'image/png', buffer: png });
   await enterReport(page);
+  const review = page.getByRole('dialog');
+  await expect(review.getByText('Số 2 Võ Oanh, TP. Hồ Chí Minh', { exact: true })).toBeVisible();
+  await expect(review.getByRole('img', { name: 'smoke.png', exact: true })).toBeVisible();
+  expect(writes).toEqual([]);
   await page.getByRole('button', { name: 'Gửi báo cáo', exact: true }).click();
   await expect(page).toHaveURL(`/${id}`);
   await expect(page.getByRole('img', { name: 'smoke.png' })).toBeVisible();
+  await expect(page.getByText(submittedReport.locationDescription, { exact: true })).toBeVisible();
+  await expect(page.locator('.reporter-live-detail > header')).toHaveCSS('min-height', '0px');
   expect(writes).toEqual(['upload', 'report']);
+});
+
+test('keeps the selected photo and does not create a report when upload fails', async ({
+  page,
+}) => {
+  let reportWrites = 0;
+  await page.route('**/api/v1/uploads', (route) => {
+    if (route.request().method() === 'OPTIONS')
+      return route.fulfill({ headers: cors, status: 204 });
+    return route.fulfill({
+      headers: cors,
+      status: 503,
+      json: { message: 'Kho ảnh tạm thời không khả dụng' },
+    });
+  });
+  await page.route('**/api/v1/alerts', (route) => {
+    if (route.request().method() !== 'OPTIONS') reportWrites++;
+    return route.fulfill({ headers: cors, status: 500 });
+  });
+  await page.goto('/new');
+  await page
+    .getByLabel('Chọn ảnh minh chứng', { exact: true })
+    .setInputFiles({ name: 'smoke.png', mimeType: 'image/png', buffer: png });
+  await enterReport(page);
+  await page.getByRole('button', { name: 'Gửi báo cáo', exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+  await expect(
+    page.getByRole('dialog').getByRole('img', { name: 'smoke.png', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gửi báo cáo', exact: true })).toBeEnabled();
+  expect(reportWrites).toBe(0);
+  await expect(page).toHaveURL('/new');
+});
+
+test('keeps live report detail compact and returns to the home list on desktop and mobile', async ({
+  page,
+}) => {
+  await page.route(`**/api/v1/alerts/${id}`, (route) =>
+    route.fulfill({ headers: cors, json: { data: { ...report, attachments: [] } } }),
+  );
+  await page.route(/\/api\/v1\/alerts\/my-reports\?/, (route) =>
+    route.fulfill({ headers: cors, json: { data: [report], meta: { total: 1, totalPages: 1 } } }),
+  );
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto(`/${id}`);
+    await expect(
+      page.getByRole('heading', { name: 'Khói gần lối vào', exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('.reporter-live-detail .leaflet-container')).toBeVisible();
+    const header = await page.locator('.reporter-live-detail > header').boundingBox();
+    expect(header!.height).toBeLessThan(350);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    await page.screenshot({ path: `../output/reporter-detail-${width}.png`, fullPage: true });
+    await page
+      .getByRole('navigation', { name: 'Đường dẫn' })
+      .getByRole('link', { name: 'Báo cáo của tôi' })
+      .click();
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('link', { name: 'Khói gần lối vào', exact: true })).toBeVisible();
+    const card = await page.locator('.reporter-live-card').boundingBox();
+    expect(card!.height).toBeLessThan(400);
+    await page.screenshot({ path: `../output/reporter-home-${width}.png`, fullPage: true });
+  }
 });
 
 test('reports a rate limit and keeps the form available for another attempt', async ({ page }) => {
@@ -170,4 +247,131 @@ test('restores an unclassified draft and requests GPS on demand', async ({ page,
   await expect(title).toHaveValue('Bản nháp kiểm tra rò rỉ nước');
   await page.getByRole('button', { name: 'Lấy vị trí hiện tại của tôi', exact: true }).click();
   await expect(page.locator('.reporter-map-coordinates')).toContainText('10.76000, 106.66000');
+});
+
+const addressFeatures = {
+  features: [
+    {
+      geometry: { type: 'Point', coordinates: [106.66, 10.76] },
+      properties: { housenumber: '12', street: 'Nguyễn Gia Trí', city: 'TP. Hồ Chí Minh' },
+    },
+    {
+      geometry: { type: 'Point', coordinates: [106.6601, 10.7601] },
+      properties: { name: 'Gần cổng trường', street: 'Võ Oanh', city: 'TP. Hồ Chí Minh' },
+    },
+  ],
+};
+
+test('fills a GPS address and lets the reporter choose a nearby suggestion without moving the pin', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 10.76, longitude: 106.66 });
+  await page.route('**/reverse?**', (route) => {
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get('lat')).toBe('10.76');
+    expect(url.searchParams.get('lon')).toBe('106.66');
+    expect(route.request().headers().authorization).toBeUndefined();
+    return route.fulfill({ json: addressFeatures });
+  });
+  await page.goto('/new');
+  await page.getByRole('button', { name: 'Lấy vị trí hiện tại của tôi', exact: true }).click();
+  await expect(page.getByLabel('Địa chỉ đường / khu vực')).toHaveValue(
+    '12 Nguyễn Gia Trí, TP. Hồ Chí Minh',
+  );
+  await page
+    .getByRole('button', { name: 'Gần cổng trường, Võ Oanh, TP. Hồ Chí Minh', exact: true })
+    .click();
+  await expect(page.getByLabel('Địa chỉ đường / khu vực')).toHaveValue(
+    'Gần cổng trường, Võ Oanh, TP. Hồ Chí Minh',
+  );
+  await expect(page.locator('.reporter-map-coordinates')).toContainText('10.76000, 106.66000');
+  await page.screenshot({ path: '../output/reporter-gps-address.png', fullPage: true });
+});
+
+test('does not overwrite a manual address with a slow lookup response', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 10.76, longitude: 106.66 });
+  let release!: () => void;
+  const responseReady = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/reverse?**', async (route) => {
+    await responseReady;
+    await route.fulfill({ json: addressFeatures });
+  });
+  await page.goto('/new');
+  await page.getByRole('button', { name: 'Lấy vị trí hiện tại của tôi', exact: true }).click();
+  await expect(
+    page.getByText('Đang tìm địa chỉ gần vị trí đã chọn…', { exact: true }),
+  ).toBeVisible();
+  await page.getByLabel('Địa chỉ đường / khu vực').fill('Địa chỉ đã được tôi xác nhận');
+  release();
+  await expect(
+    page.getByText('Địa chỉ gần đúng từ bản đồ. Kiểm tra hoặc sửa lại trước khi gửi.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Địa chỉ đường / khu vực')).toHaveValue(
+    'Địa chỉ đã được tôi xác nhận',
+  );
+});
+
+test('keeps GPS and manual input available when geocoding fails and retries on demand', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 10.76, longitude: 106.66 });
+  await page.route('**/reverse?**', (route) => route.fulfill({ status: 503, body: 'unavailable' }));
+  await page.goto('/new');
+  await page.getByRole('button', { name: 'Lấy vị trí hiện tại của tôi', exact: true }).click();
+  await expect(
+    page.getByText('Chưa tra được địa chỉ. Tọa độ vẫn được giữ, bạn có thể nhập địa chỉ.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator('.reporter-map-coordinates')).toContainText('10.76000, 106.66000');
+  await page.getByLabel('Địa chỉ đường / khu vực').fill('Địa chỉ nhập tay');
+  await page.route('**/reverse?**', (route) => route.fulfill({ json: addressFeatures }));
+  await page.getByRole('button', { name: 'Thử tra lại địa chỉ', exact: true }).click();
+  await expect(
+    page.getByText('Địa chỉ gần đúng từ bản đồ. Kiểm tra hoặc sửa lại trước khi gửi.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Địa chỉ đường / khu vực')).toHaveValue('Địa chỉ nhập tay');
+});
+
+test('looks up an address for a map pin and ignores it after returning to UTH', async ({
+  page,
+}) => {
+  let release!: () => void;
+  const responseReady = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let requested = false;
+  await page.route('**/reverse?**', async (route) => {
+    requested = true;
+    await responseReady;
+    await route.fulfill({ json: addressFeatures }).catch(() => undefined);
+  });
+  await page.goto('/new');
+  const map = page.locator('.reporter-location-map .leaflet-container');
+  await expect(map).toBeVisible();
+  await map.click({ position: { x: 180, y: 170 } });
+  await expect.poll(() => requested).toBe(true);
+  await page.getByRole('button', { name: 'Về vị trí UTH', exact: true }).click();
+  release();
+  await expect(page.getByLabel('Địa chỉ đường / khu vực')).toHaveValue(
+    'Số 2 Võ Oanh, TP. Hồ Chí Minh',
+  );
+  await expect(page.locator('.reporter-map-coordinates')).toContainText('10.80460, 106.71650');
+  await expect(page.getByText('Đang tìm địa chỉ gần vị trí đã chọn…', { exact: true })).toHaveCount(
+    0,
+  );
 });

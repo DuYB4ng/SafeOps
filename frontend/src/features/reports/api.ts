@@ -1,5 +1,6 @@
 import { apiClient } from '@/services/auth.service';
 import type { LiveReport, ReportDraft } from '@/types/reports';
+import { UTH_MAIN_CAMPUS } from '@/lib/locations';
 
 export type ReportIncidentType = { id: string; code: string; name: string };
 
@@ -38,7 +39,12 @@ export const reportApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         description: `${draft.title.trim()}\n\n${draft.description.trim()}`,
-        locationDescription: draft.location.trim(),
+        locationDescription: [
+          draft.address?.trim() ?? (draft.building === 'uth' ? UTH_MAIN_CAMPUS.address : ''),
+          draft.location.trim(),
+        ]
+          .filter(Boolean)
+          .join(' · '),
         latitude: draft.latitude,
         longitude: draft.longitude,
         priority: draft.priority ?? undefined,
