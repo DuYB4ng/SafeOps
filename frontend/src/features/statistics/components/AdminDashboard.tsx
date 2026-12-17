@@ -67,7 +67,7 @@ export function AdminDashboard() {
         </div>
       }
       headerActions={
-        <Button className="dashboard-sos" size="sm" onClick={() => router.push('/alerts/new')}>
+        <Button className="dashboard-sos" size="sm" onClick={() => router.push('/alerts?manual=1')}>
           <Siren size={14} />
           SOS
         </Button>

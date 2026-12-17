@@ -14,6 +14,7 @@ import {
   type AlertResolution,
 } from './AlertActionDialog';
 import { AlertDuplicatesDialog } from './AlertDuplicatesDialog';
+import { ManualAlertDialog } from './ManualAlertDialog';
 import {
   Table,
   TableBody,
@@ -129,23 +130,26 @@ export function AlertQueueScreen() {
               </p>
             </div>
           </div>
-          <label className="grid gap-1 text-sm font-medium">
-            Trạng thái
-            <select
-              className="h-10 rounded-lg border border-primary/20 bg-card px-3 text-foreground shadow-sm"
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value as AlertStatus);
-                setPage(1);
-              }}
-            >
-              {Object.entries(statusLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-wrap items-end gap-3">
+            <ManualAlertDialog />
+            <label className="grid gap-1 text-sm font-medium">
+              Trạng thái
+              <select
+                className="h-10 rounded-lg border border-primary/20 bg-card px-3 text-foreground shadow-sm"
+                value={status}
+                onChange={(event) => {
+                  setStatus(event.target.value as AlertStatus);
+                  setPage(1);
+                }}
+              >
+                {Object.entries(statusLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
         {queue.isSuccess && (
           <div className="flex flex-wrap items-center gap-3 text-sm">

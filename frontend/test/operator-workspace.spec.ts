@@ -61,30 +61,29 @@ test('alert filters and selection update the verification panel; dismiss needs a
   expect(businessWrites).toBe(0);
 });
 
-test('manual form validates map position and classification before confirmation', async ({
+test('legacy manual route opens the form in the queue and is absent from navigation', async ({
   page,
 }) => {
+  await page.route('**/api/v1/alerts?*', (route) =>
+    route.fulfill({
+      json: {
+        data: [],
+        meta: { page: 1, limit: 20, total: 0, totalPages: 1 },
+      },
+    }),
+  );
+  await page.route('**/incident-types', (route) => route.fulfill({ json: { data: [] } }));
   await page.goto('/alerts/new?preview=1');
-  await page.getByLabel('Tóm tắt sự việc *', { exact: true }).fill('Có mùi khét ở hành lang');
-  await page.getByLabel('Diễn biến chi tiết *').fill('Người gọi phát hiện khói nhẹ tại tủ điện.');
-  await page.getByLabel('Tòa nhà / Khu vực *').fill('Tòa B');
-  await page.getByRole('button', { name: 'Lưu & xác nhận', exact: true }).click();
-  await expect(page.locator('.op-content').getByRole('alert')).toContainText(
-    'Vui lòng chọn vị trí',
-  );
-  await page.locator('.leaflet-container').click({ position: { x: 100, y: 150 } });
-  await page.getByRole('button', { name: 'Lưu & xác nhận', exact: true }).click();
-  await expect(page.locator('.op-content').getByRole('alert')).toContainText(
-    'Vui lòng chọn loại sự cố',
-  );
-  await page.getByRole('combobox', { name: 'Loại sự cố', exact: true }).click();
-  await page.getByRole('option', { name: 'Hỏa hoạn', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Mức độ ưu tiên', exact: true }).click();
-  await page.getByRole('option', { name: 'HIGH', exact: true }).click();
-  await page.getByRole('button', { name: 'Lưu & xác nhận', exact: true }).click();
+  await expect(page).toHaveURL('/alerts?manual=1');
   await expect(
-    page.getByText('Nội dung hợp lệ trong bản xem thử.', { exact: false }),
+    page.getByRole('dialog', { name: 'Nhập cảnh báo thủ công', exact: true }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Đóng nhập cảnh báo', exact: true }).click();
+  await expect(page).toHaveURL('/alerts');
+  await expect(page.getByRole('heading', { name: 'Hàng đợi cảnh báo', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('navigation').getByRole('link', { name: 'Nhập cảnh báo', exact: true }),
+  ).toHaveCount(0);
 });
 
 test('incident list supports empty search, filters and actual pagination', async ({ page }) => {
@@ -193,7 +192,6 @@ for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const path of [
       '/alerts',
-      '/alerts/new',
       '/incidents',
       '/incidents/new',
       '/incidents/demo-8924',

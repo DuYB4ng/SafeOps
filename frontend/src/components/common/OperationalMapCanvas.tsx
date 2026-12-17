@@ -6,6 +6,15 @@ import 'leaflet/dist/leaflet.css';
 import { Crosshair, Expand, Layers3, LocateFixed, Minus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { SeverityBadge } from '@/components/common/SeverityBadge';
+import { IncidentStatusBadge } from '@/components/common/IncidentStatusBadge';
 import { clusterMapIncidents } from '@/lib/map/geometry';
 import type { MapIncident, MapUnit } from '@/types/map';
 import { OPERATOR_MAP_CENTER as mapCenter } from '@/lib/map/config';
@@ -53,6 +62,8 @@ export default function LeafletCanvas({
   const [zoom, setZoom] = useState(16);
   const [tileFailed, setTileFailed] = useState(false);
   const fitted = useRef(false);
+  const [clusterIds, setClusterIds] = useState<string[]>([]);
+  const clusterIncidents = incidents.filter((item) => clusterIds.includes(item.id));
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -151,15 +162,7 @@ export default function LeafletCanvas({
             .getElement()
             ?.setAttribute('aria-label', `Mở cụm ${cluster.incidents.length} sự cố`);
           marker.on('click', () => {
-            onSelect(null);
-            map.fitBounds(
-              L.latLngBounds(
-                cluster.incidents.map(
-                  (item) => [item.latitude, item.longitude] as [number, number],
-                ),
-              ),
-              { padding: [90, 110], maxZoom: 19, animate: false },
-            );
+            setClusterIds(cluster.incidents.map((item) => item.id));
           });
         } else {
           const incident = cluster.incidents[0];
@@ -213,6 +216,113 @@ export default function LeafletCanvas({
       map.removeLayer(layer);
     };
   }, [incidents, units, showUnits, selectedId, grouped, onSelect, onUnitSelect]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const layer = L.layerGroup().addTo(map);
+    const summary = map
+      .getContainer()
+      .closest('.operator-map-stage')
+      ?.querySelector('.operator-map-summary');
+    function drawEdgeIndicators() {
+      if (!map) return;
+      layer.clearLayers();
+      const size = map.getSize();
+      if (size.x < 100 || size.y < 180) return;
+      const bounds = map.getContainer().getBoundingClientRect();
+      const summaryBounds = summary?.getBoundingClientRect();
+      const mobile = window.matchMedia('(max-width: 767px)').matches;
+      const left = 28;
+      let right = size.x - 60;
+      const top = 90;
+      let bottom = size.y - 120;
+      if (summaryBounds) {
+        if (mobile) bottom = Math.min(bottom, summaryBounds.top - bounds.top - 28);
+        else if (summaryBounds.left - bounds.left > 110)
+          right = Math.min(right, summaryBounds.left - bounds.left - 28);
+        else bottom = Math.min(bottom, summaryBounds.top - bounds.top - 24);
+      }
+      bottom = Math.max(top, bottom);
+      right = Math.max(left + 44, right);
+      const center = L.point((left + right) / 2, (top + bottom) / 2);
+      const groups: { x: number; y: number; angle: number; incidents: MapIncident[] }[] = [];
+      for (const incident of incidents) {
+        const point = map.latLngToContainerPoint([incident.latitude, incident.longitude]);
+        if (point.x >= 0 && point.x <= size.x && point.y >= 0 && point.y <= size.y) continue;
+        const dx = point.x - center.x;
+        const dy = point.y - center.y;
+        const scale = Math.min(
+          dx === 0 ? Infinity : (right - left) / 2 / Math.abs(dx),
+          dy === 0 ? Infinity : (bottom - top) / 2 / Math.abs(dy),
+        );
+        const x = center.x + dx * scale;
+        const y = center.y + dy * scale;
+        const existing = groups.find((group) => Math.hypot(group.x - x, group.y - y) < 48);
+        if (existing) existing.incidents.push(incident);
+        else groups.push({ x, y, angle: Math.atan2(dy, dx), incidents: [incident] });
+      }
+      for (const group of groups) {
+        const incident =
+          group.incidents.find((item) => item.priority === 'CRITICAL') ??
+          group.incidents.find((item) => item.priority === 'HIGH') ??
+          group.incidents[0];
+        const content = markerContent(
+          `operator-map-edge-dot priority-${incident.priority.toLowerCase()}`,
+          group.incidents.length > 1 ? String(group.incidents.length) : '•',
+        );
+        const arrow = document.createElement('span');
+        arrow.className = 'operator-map-edge-arrow';
+        arrow.textContent = '➜';
+        arrow.style.transform = `rotate(${group.angle}rad)`;
+        content.appendChild(arrow);
+        const label =
+          group.incidents.length > 1
+            ? `Đến ${group.incidents.length} sự cố ngoài khung hình`
+            : `Đến sự cố ${incident.code} ngoài khung hình`;
+        const marker = L.marker(map.containerPointToLatLng([group.x, group.y]), {
+          icon: L.divIcon({
+            html: content,
+            className: 'operator-map-icon',
+            iconSize: [40, 40],
+            iconAnchor: [20, 20],
+          }),
+          keyboard: true,
+          title: label,
+          zIndexOffset: 2000,
+        }).addTo(layer);
+        marker.getElement()?.setAttribute('aria-label', label);
+        marker.bindTooltip(`${group.incidents.length} sự cố ngoài khung hình · Bấm để định vị`, {
+          direction: 'auto',
+        });
+        marker.on('click', () => {
+          if (group.incidents.length === 1) {
+            map.setView([incident.latitude, incident.longitude], Math.max(16, map.getZoom()), {
+              animate: false,
+            });
+            onSelect(incident.id);
+          } else {
+            map.fitBounds(
+              L.latLngBounds(
+                group.incidents.map((item) => [item.latitude, item.longitude] as [number, number]),
+              ),
+              { padding: [70, 130], maxZoom: 17, animate: false },
+            );
+            setClusterIds(group.incidents.map((item) => item.id));
+          }
+        });
+      }
+    }
+    drawEdgeIndicators();
+    map.on('zoomend moveend resize', drawEdgeIndicators);
+    const observer = new ResizeObserver(drawEdgeIndicators);
+    if (summary) observer.observe(summary);
+    return () => {
+      observer.disconnect();
+      map.off('zoomend moveend resize', drawEdgeIndicators);
+      map.removeLayer(layer);
+    };
+  }, [incidents, selectedId, onSelect]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -281,6 +391,43 @@ export default function LeafletCanvas({
 
   return (
     <div className="operator-map-leaflet-wrapper" data-basemap={basemap}>
+      <Dialog
+        open={clusterIncidents.length > 0}
+        onOpenChange={(open) => {
+          if (!open) setClusterIds([]);
+        }}
+      >
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{clusterIncidents.length} sự cố tại khu vực này</DialogTitle>
+            <DialogDescription>Chọn một sự cố để xem tóm tắt trên bản đồ.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            {clusterIncidents.map((incident) => (
+              <button
+                key={incident.id}
+                type="button"
+                className="grid min-w-0 gap-2 rounded-lg border bg-card p-4 text-left text-card-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                aria-label={`Xem sự cố ${incident.code}`}
+                onClick={() => {
+                  setClusterIds([]);
+                  onSelect(incident.id);
+                }}
+              >
+                <span className="break-words text-xs text-muted-foreground">#{incident.code}</span>
+                <span className="break-words font-semibold">{incident.title}</span>
+                <span className="flex flex-wrap gap-2">
+                  <SeverityBadge priority={incident.priority} />
+                  <IncidentStatusBadge status={incident.status} />
+                </span>
+                <span className="break-words text-sm text-muted-foreground">
+                  {incident.location}
+                </span>
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
       <div
         ref={containerRef}
         className="operator-map-leaflet"

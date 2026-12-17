@@ -55,6 +55,7 @@ import { ChangePriorityDialog } from './ChangePriorityDialog';
 import { CloseIncidentDialog } from './CloseIncidentDialog';
 import { IncidentFormDialog } from './IncidentFormDialog';
 import { IncidentTimeline } from './IncidentTimeline';
+import { ResponderEvidence } from './ResponderEvidence';
 
 const DISPATCH_STATUS_LABELS: Record<DispatchStatus, string> = {
   ASSIGNED: 'Đã giao lệnh',
@@ -388,6 +389,13 @@ export function IncidentDetailScreen({ id }: { id: string }) {
                   )}
                 </section>
 
+                {(role === 'OPERATOR' || role === 'COMMANDER') && (
+                  <ResponderEvidence
+                    key={`${user?.id}:${id}`}
+                    incidentId={id}
+                    dispatches={dispatches}
+                  />
+                )}
                 {showTimeline && (
                   <IncidentTimeline
                     logs={logsQuery.data ?? []}

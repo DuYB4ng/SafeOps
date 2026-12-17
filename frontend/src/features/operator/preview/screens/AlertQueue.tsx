@@ -39,7 +39,7 @@ export function AlertQueue() {
         description="Đối chiếu hiện trường, kiểm tra trùng lặp và ra quyết định ngay."
       >
         <Button asChild>
-          <Link href={previewHref('/alerts/new')}>
+          <Link href="/alerts?manual=1">
             <PhoneIncoming size={17} />
             Nhập cuộc gọi
           </Link>

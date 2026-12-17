@@ -104,6 +104,8 @@ export function useOperatorMap() {
     incidents,
     units,
     selected,
+    selectedDetail: baseSelected ? detailQuery.data : undefined,
+    detailLoading: detailQuery.isFetching,
     selectIncident,
     updateFilter,
     resetFilters,

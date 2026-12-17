@@ -104,12 +104,6 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   },
   { id: 'alerts', label: 'Hàng đợi cảnh báo', href: '/alerts', roles: ['OPERATOR', 'COMMANDER'] },
   {
-    id: 'alert-intake',
-    label: 'Nhập cảnh báo',
-    href: '/alerts/new',
-    roles: ['OPERATOR', 'COMMANDER'],
-  },
-  {
     id: 'incidents',
     label: 'Quản lý sự cố',
     href: '/incidents',
