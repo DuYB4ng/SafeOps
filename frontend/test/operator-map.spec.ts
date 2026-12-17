@@ -159,7 +159,7 @@ test('summary shows API description, classification, reporter and dispatch detai
   const bounds = (await summary.boundingBox())!;
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
-  await expect(summary.getByRole('button', { name: 'Xem chi tiết', exact: true })).toBeVisible();
+  await expect(summary.getByRole('link', { name: 'Xem chi tiết', exact: true })).toBeVisible();
 });
 
 test('edge dots locate incidents outside the viewport and follow current filters on desktop and mobile', async ({
@@ -268,7 +268,7 @@ test('filters without accents, by radius and status, and handles empty results',
 
 test('opens cluster incident list, zooms and fits all visible incidents', async ({ page }) => {
   await page.getByRole('button', { name: 'Đóng tóm tắt sự cố' }).click();
-  await page.getByRole('button', { name: 'Đóng cảnh báo mẫu' }).click();
+  await page.getByRole('button', { name: 'Đóng cảnh báo gần nhất' }).click();
   await expect(page.getByRole('button', { name: 'Mở cụm 5 sự cố', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Mở cụm 5 sự cố', exact: true }).click();
   const dialog = page.getByRole('dialog');

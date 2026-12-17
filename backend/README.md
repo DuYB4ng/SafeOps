@@ -1,5 +1,62 @@
 # SafeOps Base Backend
 
+## E9 — Statistics, simulator and Golden Flow
+
+Read-only statistics endpoints are implemented under `/api/v1/statistics`:
+`overview`, `incidents-by-type`, `incidents-timeline`, `sla-breached` for
+OPERATOR/COMMANDER/ADMIN, and `response-times` for COMMANDER/ADMIN only.
+REPORTER/RESPONDER are denied. Overview is point-in-time; other endpoints accept
+`period=day|week|month` (default week, 1/7/30 Vietnam calendar days including today).
+Empty averages/rates are null, daily timeline includes zero days, and deleted
+business rows are excluded. See API Contract §4.6 for exact cohorts, two SLA clocks,
+backlog flags and false-alarm proxy; these endpoints never mutate SLA or emit events.
+
+From this directory on a demo/test backend with ALERT_API_KEY configured:
+
+```powershell
+pnpm.cmd simulate --help
+pnpm.cmd simulate --base-url http://localhost:3001 --count 10 --interval-ms 1000 --mode sequential
+pnpm.cmd simulate --base-url http://localhost:3001 --count 5 --interval-ms 1000 --mode random
+pnpm.cmd test:e9:isolated
+```
+
+The simulator writes synthetic AUTOMATED Alerts over the API, never logs the key,
+does not retry failed POSTs or auto-dispatch, and stops on 401/429/non-201. It does
+not clean up committed demo data. The isolated runner uses only disposable
+PostgreSQL 16 and runs real migrations/HTTP/Socket regressions, including E9
+statistics, the full report-to-close workflow and the actual simulator CLI.
+It does not remove development volumes. Full acceptance matrix, safety guards and
+remaining FE/review handoff: [E9 verification](../docs/07-testing/epic9.md).
+
+## E8 — Personal notifications and SLA (15/12/2026)
+
+All five authenticated roles can use `GET /api/v1/notifications?page=1&limit=20&isRead=false`,
+`GET /api/v1/notifications/unread-count`, `PATCH /api/v1/notifications/:id/read`,
+and `POST /api/v1/notifications/mark-all-read`. Scope always comes from the current
+JWT user. Pagination is newest first; unread count returns `{count}`; mark-all
+returns `{updatedCount}`. See API Contract §4.7 for envelopes and errors.
+
+The existing notification listener now covers all seven notification types.
+SLA flags and their personal notifications commit together; only then are
+`sla.breached` (Operator/Commander rooms) and `notification.created` (user room)
+sent. Repeated/concurrent scans do not duplicate a breach, and failed INSERTs
+roll back the flag for retry. Reporter links point to owned Alert IDs.
+
+Set `SLA_CHECK_INTERVAL_SECONDS` (default 30) before starting the backend.
+The Nest cron scheduler wakes every second and scans only when that interval
+has elapsed, with overlapping ticks disabled. SLA limits are the two clocks
+in requirements §5.2: confirmation and first dispatch. Null Alert priority uses
+MEDIUM; soft-deleted/terminal/stopped clocks are excluded and reopen retains
+the original timestamps and flags. No migration is required. REST Alert/Incident
+lists expose their persisted breach timestamps for badges after reload.
+
+Run `pnpm lint`, `pnpm test`, `pnpm build`, and `pnpm test:e8:isolated` in backend.
+The last command creates/removes its own disposable PostgreSQL 16 container;
+it includes real JWT/HTTP/Socket.IO, transaction/concurrency and cron tests.
+Ordinary test apps disable automatic cron to keep business fixtures deterministic;
+the E8 scheduler test explicitly starts a real cron with a one-second interval.
+Frontend integration and review/merge remain separate acceptance steps.
+
 ## E6 — Dispatch engine (13/12/2026)
 
 S6.1–S6.4 adds the authenticated Dispatch API on the existing E4/E5 schema:

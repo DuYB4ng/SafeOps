@@ -240,12 +240,13 @@ Giao lệnh chỉ cho Incident CONFIRMED/DISPATCHED/IN_PROGRESS và Unit AVAILAB
 
 ### 3.10 Thống kê & Dashboard (`/api/v1/statistics`)
 
-| Phương thức | Đường dẫn                              | Vai trò                    | Mô tả                                      |
-| ----------- | -------------------------------------- | -------------------------- | ------------------------------------------ |
-| `GET`       | `/api/v1/statistics/overview`          | OPERATOR, COMMANDER, ADMIN | Số liệu tổng quan (thẻ card dashboard)     |
-| `GET`       | `/api/v1/statistics/incidents-by-type` | OPERATOR, COMMANDER, ADMIN | Biểu đồ sự cố theo phân loại               |
-| `GET`       | `/api/v1/statistics/response-times`    | COMMANDER, ADMIN           | Chỉ số thời gian phản hồi trung bình & SLA |
-| `GET`       | `/api/v1/statistics/sla-breached`      | OPERATOR, COMMANDER, ADMIN | Danh sách các sự cố / cảnh báo vi phạm SLA |
+| Phương thức | Đường dẫn                               | Vai trò                    | Mô tả                                      |
+| ----------- | --------------------------------------- | -------------------------- | ------------------------------------------ |
+| `GET`       | `/api/v1/statistics/overview`           | OPERATOR, COMMANDER, ADMIN | Số liệu tổng quan (thẻ card dashboard)     |
+| `GET`       | `/api/v1/statistics/incidents-by-type`  | OPERATOR, COMMANDER, ADMIN | Biểu đồ sự cố theo phân loại               |
+| `GET`       | `/api/v1/statistics/incidents-timeline` | OPERATOR, COMMANDER, ADMIN | Số sự cố theo ngày trong kỳ                |
+| `GET`       | `/api/v1/statistics/response-times`     | COMMANDER, ADMIN           | Chỉ số thời gian phản hồi trung bình & SLA |
+| `GET`       | `/api/v1/statistics/sla-breached`       | OPERATOR, COMMANDER, ADMIN | Danh sách các sự cố / cảnh báo vi phạm SLA |
 
 ---
 
@@ -778,6 +779,18 @@ Gửi Access Token qua `Authorization: Bearer ...`. Thành công trả `200` và
 
 ### 4.6 Module Statistics
 
+#### Quy ước E9 (16/12/2026)
+
+- Module chỉ đọc, không ghi cờ SLA/audit/notification và không emit socket. Mỗi request đọc trên một snapshot PostgreSQL `REPEATABLE READ`, read-only; loại bản ghi nghiệp vụ soft-delete, không join User hoặc trả SĐT.
+- Bốn endpoint ngoài overview nhận `period=day|week|month`, mặc định `week`. Đây là cửa sổ **1/7/30 ngày lịch gồm hôm nay**, bắt đầu 00:00 `Asia/Ho_Chi_Minh` và kết thúc tại thời điểm request (bao gồm). Query khác, period sai/rỗng/lặp trả 400. Overview không nhận filter: KPI là trạng thái hiện tại trên toàn bộ dữ liệu chưa soft-delete.
+- Overview: `activeIncidentsCount` gồm NEW/CONFIRMED/DISPATCHED/IN_PROGRESS/RESOLVED (chưa CLOSED/CANCELLED); `criticalIncidentsCount` là phần CRITICAL trong tập đang mở. Alert chờ là NEW, Unit đếm AVAILABLE/BUSY. `slaBreachedCount` là tổng ca cần chú ý: Alert NEW đã có `confirmSlaBreachedAt`, Incident CONFIRMED chưa có `firstDispatchedAt` đã có `dispatchSlaBreachedAt`. Cờ tồn tại sau close/reopen không có nghĩa vẫn là backlog; không đếm terminal. Danh sách/counter dùng cờ E8 đã commit nên có thể chậm tối đa một chu kỳ cron.
+- `incidents-by-type`: cohort Incident `createdAt` trong kỳ, trả `data: [{typeId,typeCode,typeName,count}]`, count là JSON number. Giữ loại cũ kể cả inactive để không mất thống kê lịch sử (catalog không có deleted_at); sort count giảm rồi typeCode/typeId. Không nhân số Incident theo số Alert/Dispatch.
+- `incidents-timeline`: cùng cohort, đếm theo ngày Việt Nam; trả `data: [{date,count}]`, `date` dạng `YYYY-MM-DD`, tăng dần, có đủ 1/7/30 ngày kể cả count 0. Không phải chuỗi thời gian của sự kiện cập nhật status.
+- `sla-breached`: cùng điều kiện backlog như overview, thêm receivedAt (Alert) / confirmedAt (Incident) trong kỳ. Trả `data: [{kind,alertId?,incidentId?,dueAt,overdueMinutes}]`; kind CONFIRM/DISPATCH; dueAt ISO UTC = mốc bắt đầu + ngưỡng theo priority hiện tại (Alert null → MEDIUM). Sort dueAt tăng rồi kind/id; không trả nội dung báo cáo, reporter hoặc lý do nội bộ.
+- `response-times` chỉ COMMANDER/ADMIN; OPERATOR luôn 403. Thời gian phút: confirm = handledAt − receivedAt của Alert CONFIRMED (cohort receivedAt); dispatch = firstDispatchedAt − confirmedAt; on-scene = firstOnSceneAt − firstDispatchedAt; resolution = resolvedAt − firstOnSceneAt (ba cohort theo confirmedAt). Incident CANCELLED bị loại; chỉ lấy cặp mốc đủ, không âm, không ở tương lai; không có mẫu → `null`, không giả thành 0. Là mốc đầu tiên đang lưu, không dựng thêm đồng hồ cho từng vòng reopen.
+- `slaComplianceRatePercent`: đánh giá từng đồng hồ CONFIRM và DISPATCH, không đếm theo số notification. Cohort theo receivedAt/confirmedAt trong kỳ. Mẫu gồm đồng hồ đã hoàn tất hợp lệ hoặc đang chờ đã quá hạn; chưa hết hạn và chưa hoàn tất không tính đạt. Alert đã handled (kể cả dismiss/merge) kết thúc đồng hồ; Incident CANCELLED loại khỏi mẫu. Breach nếu có cờ E8 hoặc elapsed > ngưỡng (đúng hạn vẫn đạt). Compliance = 100 × (eligible − breached)/eligible; mẫu rỗng → null. Bổ sung `slaBreachRatePercent` là tỷ lệ ngược và `falseAlarmRatePercent` = 100 × Alert DISMISSED / Alert đã xử lý (CONFIRMED/DISMISSED/MERGED có handledAt hợp lệ); mẫu rỗng → null. Tỷ lệ báo nhầm là proxy của DISMISSED, không tự kết luận REPORTER gian lận.
+- Số phút/tỷ lệ làm tròn 2 chữ số thập phân; không đổi envelope §2. Không bổ sung schema, cache cố định hoặc endpoint dùng để chuẩn bị test.
+
 #### `GET /api/v1/statistics/overview`
 
 - **Response `200 OK`:**
@@ -814,6 +827,20 @@ Gửi Access Token qua `Authorization: Bearer ...`. Thành công trả `200` và
 ```
 
 ---
+
+### 4.7 Module Notifications (E8 — 15/12/2026)
+
+Mọi endpoint §3.9 yêu cầu JWT của một trong 5 role, scope cá nhân lấy từ phiên Backend; không nhận `userId` do client truyền.
+
+- `GET /notifications`: `page=1`, `limit=20` (1–100); `isRead=true|false` tùy chọn, bỏ qua nghĩa là cả hai. Chỉ chấp nhận chuỗi boolean chính xác, query lạ/giá trị sai trả 400 `VALIDATION_FAILED`. Sắp xếp `createdAt DESC, id DESC`; trả envelope phân trang §2.2. Item có `id`, `type`, `title`, `body`, `link`, `isRead`, `createdAt`; không trả `userId` hay quan hệ User.
+- `GET /notifications/unread-count`: `data: { count: number }`, chỉ đếm thông báo chưa đọc của người hiện tại.
+- `PATCH /notifications/:id/read`: không cần body; UUID sai trả 400; không tồn tại trả 404 `NOT_FOUND`, của người khác trả 403 `FORBIDDEN_SCOPE`. Thành công 200, `data` là item đã đọc; gọi lại vẫn 200, không tạo thông báo/socket event mới.
+- `POST /notifications/mark-all-read`: không cần body; trả 200, `data: { updatedCount: number }`. UPDATE chỉ thông báo chưa đọc của phiên hiện tại; gọi lại trả 0 nếu không có bản ghi mới.
+- `link` là đường dẫn nội bộ: báo cáo Reporter dùng `/{alertId}`; sự cố liên quan dùng ID Alert của Reporter thay vì ID Incident, Operator dùng `/incidents/{id}`, nhiệm vụ dùng `/my-tasks/{dispatchId}`. FE vẫn kiểm tra route/role trước điều hướng.
+
+SLA dùng hai đồng hồ theo SRS/ERD: Alert NEW từ `receivedAt` (priority null dùng MEDIUM); Incident CONFIRMED từ `confirmedAt` tới `firstDispatchedAt`. Thời hạn phút CRITICAL 2/5, HIGH 5/10, MEDIUM 15/30, LOW 60/120. Chỉ breach khi thời gian hiện tại **lớn hơn** hạn; loại soft-delete/terminal, không reset cờ hoặc mốc đầu khi reopen. Cờ và notification ghi nguyên tử, có khóa row/SKIP LOCKED và kiểm lại trạng thái; không ghi audit vì không chuyển trạng thái nghiệp vụ. Không thêm endpoint cron/statistics hoặc schema. `sla.breached` theo role OPERATOR/COMMANDER, `notification.created` riêng từng user; đã được người dùng xác nhận 15/12/2026.
+
+Để badge tồn tại sau reload, `GET /alerts` bổ sung `confirmSlaBreachedAt: ISO8601|null`, `GET /incidents` bổ sung `dispatchSlaBreachedAt: ISO8601|null` (detail đã có). Giữ nguyên RBAC/scope và các trường hiện có. Scheduler đánh thức mỗi giây, chỉ quét DB khi đủ `SLA_CHECK_INTERVAL_SECONDS`; không chạy chồng một tick đang xử lý.
 
 ## 5. Danh mục mã lỗi nghiệp vụ
 

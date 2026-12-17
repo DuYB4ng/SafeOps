@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import {
+  AlertCreatedEvent,
+  AlertResolvedEvent,
   DispatchUpdatedEvent,
   DispatchAssignedEvent,
   DomainEvents,
   IncidentCreatedEvent,
   IncidentUpdatedEvent,
+  SlaBreachedEvent,
   UnitUpdatedEvent,
   UserSessionsInvalidatedEvent,
 } from '../../common/events/domain-events';
@@ -16,6 +19,7 @@ import {
 } from '../notifications/incident-notifications.module';
 import { Rooms } from './rooms';
 import { RealtimeGateway } from './realtime.gateway';
+import { SOCKET_EVENTS } from './events/socket-events';
 
 @Injectable()
 export class RealtimeListener {
@@ -26,12 +30,67 @@ export class RealtimeListener {
     this.gateway.invalidateSessions(event);
   }
 
+  @OnEvent(DomainEvents.ALERT_CREATED, { suppressErrors: false })
+  alertCreated(event: AlertCreatedEvent): void {
+    const { eventId, occurredAt, alertId, source, type, priority, location, summary, receivedAt } =
+      event;
+    this.gateway.server
+      .to([Rooms.role(UserRole.OPERATOR), Rooms.role(UserRole.COMMANDER)])
+      .emit(SOCKET_EVENTS.ALERT_CREATED, {
+        eventId,
+        occurredAt,
+        alertId,
+        source,
+        type,
+        priority,
+        location,
+        summary,
+        receivedAt,
+      });
+  }
+
+  @OnEvent(DomainEvents.ALERT_RESOLVED, { suppressErrors: false })
+  alertResolved(event: AlertResolvedEvent): void {
+    const { eventId, occurredAt, alertId, resolution, incidentId } = event;
+    this.gateway.server
+      .to([
+        Rooms.role(UserRole.OPERATOR),
+        Rooms.role(UserRole.COMMANDER),
+        ...(event.reporterId ? [Rooms.user(event.reporterId)] : []),
+      ])
+      .emit(SOCKET_EVENTS.ALERT_RESOLVED, {
+        eventId,
+        occurredAt,
+        alertId,
+        resolution,
+        ...(incidentId ? { incidentId } : {}),
+      });
+  }
+
+  @OnEvent(DomainEvents.SLA_BREACHED, { suppressErrors: false })
+  slaBreached(event: SlaBreachedEvent): void {
+    const { eventId, occurredAt, kind, alertId, incidentId, priority, dueAt, overdueMinutes } =
+      event;
+    this.gateway.server
+      .to([Rooms.role(UserRole.OPERATOR), Rooms.role(UserRole.COMMANDER)])
+      .emit(SOCKET_EVENTS.SLA_BREACHED, {
+        eventId,
+        occurredAt,
+        kind,
+        alertId,
+        incidentId,
+        priority,
+        dueAt,
+        overdueMinutes,
+      });
+  }
+
   @OnEvent(DomainEvents.INCIDENT_CREATED, { suppressErrors: false })
   incidentCreated(event: IncidentCreatedEvent): void {
     const { eventId, occurredAt, incidentId, code, type, priority, status, location } = event;
     this.gateway.server
       .to([Rooms.role(UserRole.OPERATOR), Rooms.role(UserRole.COMMANDER)])
-      .emit('incident.created', {
+      .emit(SOCKET_EVENTS.INCIDENT_CREATED, {
         eventId,
         occurredAt,
         incidentId,
@@ -53,7 +112,7 @@ export class RealtimeListener {
         ...event.reporterIds.map(Rooms.user),
         ...event.activeUnitIds.map(Rooms.unit),
       ])
-      .emit('incident.updated', {
+      .emit(SOCKET_EVENTS.INCIDENT_UPDATED, {
         eventId,
         occurredAt,
         incidentId,
@@ -69,7 +128,7 @@ export class RealtimeListener {
     const { eventId, occurredAt, dispatchId, incidentId, unitId, status, previousStatus } = event;
     this.gateway.server
       .to([Rooms.role(UserRole.OPERATOR), Rooms.role(UserRole.COMMANDER), Rooms.unit(unitId)])
-      .emit('dispatch.updated', {
+      .emit(SOCKET_EVENTS.DISPATCH_UPDATED, {
         eventId,
         occurredAt,
         dispatchId,
@@ -94,7 +153,7 @@ export class RealtimeListener {
       location,
       instruction,
     } = event;
-    this.gateway.server.to(Rooms.unit(unitId)).emit('dispatch.assigned', {
+    this.gateway.server.to(Rooms.unit(unitId)).emit(SOCKET_EVENTS.DISPATCH_ASSIGNED, {
       eventId,
       occurredAt,
       dispatchId,
@@ -113,13 +172,20 @@ export class RealtimeListener {
     const { eventId, occurredAt, unitId, status, previousStatus, location } = event;
     this.gateway.server
       .to([Rooms.role(UserRole.OPERATOR), Rooms.role(UserRole.COMMANDER)])
-      .emit('unit.updated', { eventId, occurredAt, unitId, status, previousStatus, location });
+      .emit(SOCKET_EVENTS.UNIT_UPDATED, {
+        eventId,
+        occurredAt,
+        unitId,
+        status,
+        previousStatus,
+        location,
+      });
   }
 
   @OnEvent(NOTIFICATION_CREATED, { suppressErrors: false })
   notificationCreated(event: NotificationCreatedEvent): void {
     const { eventId, occurredAt, notificationId, type, title, body, link } = event;
-    this.gateway.server.to(Rooms.user(event.userId)).emit('notification.created', {
+    this.gateway.server.to(Rooms.user(event.userId)).emit(SOCKET_EVENTS.NOTIFICATION_CREATED, {
       eventId,
       occurredAt,
       notificationId,

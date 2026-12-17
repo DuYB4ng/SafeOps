@@ -656,7 +656,7 @@
   border-top: 1px solid #e2e8f0;
   background: #f8fafc;
 }
-.operator-map-summary > footer button {
+.operator-map-summary > footer :is(button, a) {
   flex: 1;
   height: 40px;
   padding-inline: 8px;
@@ -957,7 +957,7 @@
     font-size: 17px;
     line-height: 24px;
   }
-  .operator-map-summary > footer button {
+  .operator-map-summary > footer :is(button, a) {
     min-height: 34px;
   }
   .operator-map-statusbar {
