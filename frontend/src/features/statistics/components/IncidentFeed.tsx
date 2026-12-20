@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronLeft, ChevronRight, ClipboardList, Download, Eye, Search } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -145,7 +146,18 @@ export function IncidentFeed({
                     </TableCell>
                     <TableCell>{item.activeDispatchesCount ?? '—'}</TableCell>
                     <TableCell>
-                      <IncidentStatusBadge status={item.status} />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <IncidentStatusBadge status={item.status} />
+                        {item.dispatchSlaBreachedAt && (
+                          <Badge
+                            variant="critical"
+                            className="w-auto px-2"
+                            title={`Quá hạn SLA điều phối lúc ${formatDateTimeVN(item.dispatchSlaBreachedAt)}`}
+                          >
+                            Quá hạn SLA
+                          </Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <Button

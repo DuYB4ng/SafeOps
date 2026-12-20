@@ -246,10 +246,21 @@ for (const role of ['COMMANDER', 'OPERATOR'] as const) {
               averageOnSceneMinutes: 3,
               averageResolutionMinutes: 4,
               slaComplianceRatePercent: 90,
+              slaBreachRatePercent: 10,
+              falseAlarmRatePercent: 12.5,
             }
           : endpoint === 'incidents-by-type'
             ? [{ typeName: period === 'month' ? 'Sự cố trong tháng' : 'An ninh', count: 2 }]
-            : [];
+            : endpoint === 'sla-breached'
+              ? [
+                  {
+                    kind: 'CONFIRM',
+                    alertId: 'alert-sla-01',
+                    dueAt: '2026-12-16T08:00:00.000Z',
+                    overdueMinutes: 15,
+                  },
+                ]
+              : [];
       return route.fulfill({ json: { data } });
     });
 
@@ -260,12 +271,18 @@ for (const role of ['COMMANDER', 'OPERATOR'] as const) {
       .click();
     await expect(page).toHaveURL('/statistics');
     await expect(page.getByText('An ninh', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Cảnh báo alert-sl', exact: true }),
+    ).toHaveAttribute('href', '/alerts');
     await page.getByRole('button', { name: 'Tháng', exact: true }).click();
     await expect(page.getByText('Sự cố trong tháng', { exact: true })).toBeVisible();
     const responseHeading = page.getByRole('heading', { name: 'Thời gian phản hồi trung bình' });
     if (role === 'COMMANDER') {
       await expect(responseHeading).toBeVisible();
       await expect(page.getByText('4 phút', { exact: true })).toBeVisible();
+      await expect(page.getByText('90%', { exact: true })).toBeVisible();
+      await expect(page.getByText('10%', { exact: true })).toBeVisible();
+      await expect(page.getByText('12,5%', { exact: true })).toBeVisible();
       expect(requested).toContain('response-times:month');
     } else {
       await expect(responseHeading).toHaveCount(0);
