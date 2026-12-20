@@ -7,17 +7,11 @@ import type {
   CloseIncidentInput,
   CreateIncidentInput,
   IncidentReasonInput,
-  IncidentsQuery,
   UpdateIncidentInput,
 } from '@/types/incidents';
 import { incidentsApi } from '../api';
 
-export function useIncidents(filters: IncidentsQuery) {
-  return useQuery({
-    queryKey: queryKeys.incidents.list(filters as Record<string, unknown>),
-    queryFn: () => incidentsApi.list(filters),
-  });
-}
+export { useActiveIncidentTypes, useIncidents } from '@/hooks/useIncidentsRead';
 
 export function useIncident(id: string) {
   return useQuery({
@@ -33,15 +27,6 @@ export function useIncidentLogs(id: string, enabled = true) {
     queryFn: () => incidentsApi.logs(id),
     enabled: Boolean(id) && enabled,
     retry: false,
-  });
-}
-
-export function useActiveIncidentTypes(enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.incidentTypes.list({ isActive: true }),
-    queryFn: () => incidentsApi.activeIncidentTypes(),
-    enabled,
-    staleTime: 60_000,
   });
 }
 

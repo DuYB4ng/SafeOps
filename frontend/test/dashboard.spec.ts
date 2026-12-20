@@ -237,6 +237,9 @@ test('uses the shared AppShell sidebar and navigates to /incidents when clicking
 test('header user avatar opens account dropdown for profile info and logout confirmation', async ({
   page,
 }) => {
+  await expect(
+    page.locator('aside').getByRole('button', { name: 'Đăng xuất', exact: true }),
+  ).toHaveCount(0);
   await page.getByRole('button', { name: 'Mở menu tài khoản', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.getByRole('menuitem', { name: 'Thông tin tài khoản' }).click();

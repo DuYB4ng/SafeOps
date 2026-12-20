@@ -53,15 +53,34 @@ test('RESPONDER has a real landing route, mobile layout and logout', async ({ pa
   await expect(page.getByText('Chức năng nhiệm vụ chưa sẵn sàng', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Mở điều hướng' }).click();
-  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
+  await expect(
+    page.locator('aside').getByRole('button', { name: 'Đăng xuất', exact: true }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Mở menu tài khoản', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Đăng xuất' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Xác nhận đăng xuất', exact: true })
+    .click();
   await expect(page).toHaveURL('/login?next=%2Fmy-tasks');
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Mở menu tài khoản', exact: true })).toHaveCount(0);
 });
 
 for (const role of ['OPERATOR', 'COMMANDER', 'ADMIN'] as const) {
   test(`${role} can open dashboard but cannot open Reporter pages`, async ({ page }) => {
     await mockSession(page, role);
+    await page.route('**/api/v1/incidents**', (route) =>
+      route.fulfill({
+        json: { data: [], meta: { page: 1, limit: 10, total: 0, totalPages: 0 } },
+      }),
+    );
+    await page.route('**/api/v1/units**', (route) =>
+      route.fulfill({
+        json: { data: [], meta: { page: 1, limit: 100, total: 0, totalPages: 0 } },
+      }),
+    );
     await page.goto('/dashboard');
     await expect(page.getByRole('table')).toBeVisible();
     await page.goto('/new');

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  BarChart3,
   Bell,
   BellRing,
   ClipboardList,
@@ -44,6 +45,7 @@ const NAV_ICONS: Record<string, ReactNode> = {
   units: <UsersRound size={16} />,
   'my-tasks': <ClipboardList size={16} />,
   reports: <FileText size={16} />,
+  statistics: <BarChart3 size={16} />,
   notifications: <Bell size={16} />,
   'admin-users': <UserCog size={16} />,
   'admin-incident-types': <Tags size={16} />,
@@ -68,7 +70,7 @@ type AppShellProps = {
 };
 
 export function AppShell({ children, title, headerActions, headerSearch }: AppShellProps) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const unread = useNotificationCount(user?.id);
   const pathname = usePathname() ?? '/';
   const router = useRouter();
@@ -186,7 +188,6 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
               onHelp={() =>
                 toast.info('SafeOps', { description: 'Chọn chức năng trong menu để tiếp tục.' })
               }
-              onLogout={() => void logout().catch(() => undefined)}
             />
           }
         />
