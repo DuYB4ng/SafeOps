@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
+import { dispatchesApi } from '@/services/dispatches.service';
 import type {
   ChangeIncidentPriorityInput,
   CloseIncidentInput,
@@ -43,8 +44,10 @@ export function useIncidentMutations(incidentId?: string) {
             queryClient.invalidateQueries({ queryKey: queryKeys.incidents.logs(targetId) }),
           ]
         : []),
+      queryClient.invalidateQueries({ queryKey: queryKeys.dispatches.all }),
       queryClient.invalidateQueries({ queryKey: queryKeys.map.all }),
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.statistics.all }),
       queryClient.invalidateQueries({ queryKey: queryKeys.units.all }),
       queryClient.invalidateQueries({ queryKey: queryKeys.myTasks.all }),
     ]);
@@ -105,6 +108,14 @@ export function useIncidentMutations(incidentId?: string) {
     },
   });
 
+  const cancelDispatch = useMutation({
+    mutationFn: ({ dispatchId, reason }: { dispatchId: string; reason: string }) =>
+      dispatchesApi.cancel(dispatchId, { reason }),
+    onSettled: () => {
+      void invalidateRelated(incidentId);
+    },
+  });
+
   return {
     createIncident,
     updateIncident,
@@ -113,5 +124,6 @@ export function useIncidentMutations(incidentId?: string) {
     closeIncident,
     cancelIncident,
     reopenIncident,
+    cancelDispatch,
   };
 }

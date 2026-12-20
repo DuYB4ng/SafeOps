@@ -1,49 +1,105 @@
-import { Activity, Clock3, ShieldAlert, UsersRound, TrendingDown, TrendingUp } from 'lucide-react';
+'use client';
 
-const metrics = [
-  {
-    label: 'SỰ CỐ ĐANG HOẠT ĐỘNG',
-    value: '24',
-    unit: 'sự cố',
-    icon: Activity,
-    tone: 'blue',
-    trend: '+12%',
-    note: 'so với ca trực trước',
-    bars: [25, 40, 30, 55, 45, 65, 48, 75, 60, 90, 73, 100],
-  },
-  {
-    label: 'CẢNH BÁO NGHIÊM TRỌNG',
-    value: '08',
-    unit: 'cảnh báo',
-    icon: ShieldAlert,
-    tone: 'red',
-    trend: 'Ưu tiên xử lý',
-    note: '03 sự cố cần xác minh',
-    bars: [30, 35, 60, 40, 70, 50, 60, 90, 60, 75, 100, 85],
-  },
-  {
-    label: 'LỰC LƯỢNG SẴN SÀNG',
-    value: '18',
-    unit: '/ 24 đội',
-    icon: UsersRound,
-    tone: 'green',
-    trend: '75% khả dụng',
-    note: '06 đội đang làm nhiệm vụ',
-    bars: [55, 65, 60, 80, 65, 85, 75, 80, 90, 85, 95, 90],
-  },
-  {
-    label: 'THỜI GIAN PHẢN HỒI TB',
-    value: '04:32',
-    unit: 'phút',
-    icon: Clock3,
-    tone: 'amber',
-    trend: '−18%',
-    note: 'nhanh hơn ca trực trước',
-    bars: [90, 85, 75, 80, 70, 60, 65, 50, 55, 40, 45, 30],
-  },
-] as const;
+import { Activity, Clock3, ShieldAlert, UsersRound } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import type { StatisticsOverview } from '../api';
 
-export function DashboardMetrics() {
+const numberFormat = new Intl.NumberFormat('vi-VN');
+
+export function DashboardMetrics({
+  data,
+  loading,
+  error,
+  onRetry,
+}: {
+  data?: StatisticsOverview;
+  loading: boolean;
+  error: boolean;
+  onRetry: () => void;
+}) {
+  if (error) {
+    return (
+      <section
+        className="rounded-xl border border-destructive/30 bg-card p-4 text-sm"
+        aria-label="Tổng quan ca trực"
+        role="alert"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="font-medium text-destructive">Không tải được chỉ số tổng quan ca trực.</p>
+          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+            Thử lại
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
+  if (loading || !data) {
+    return (
+      <section className="dashboard-metrics" aria-label="Tổng quan ca trực" aria-busy="true">
+        {['Sự cố đang hoạt động', 'Cảnh báo chờ xử lý', 'Lực lượng sẵn sàng', 'Vi phạm SLA'].map(
+          (label) => (
+            <article className="dashboard-metric" key={label} data-tone="blue">
+              <div className="metric-heading">
+                <span>{label.toUpperCase()}</span>
+              </div>
+              <div className="metric-value text-muted-foreground">…</div>
+              <div className="metric-bottom">
+                <p>Đang tải dữ liệu…</p>
+              </div>
+            </article>
+          ),
+        )}
+      </section>
+    );
+  }
+
+  const totalOnDutyUnits = data.availableUnitsCount + data.busyUnitsCount;
+  const availableRatio =
+    totalOnDutyUnits > 0 ? Math.round((data.availableUnitsCount / totalOnDutyUnits) * 100) : 0;
+
+  const metrics = [
+    {
+      label: 'SỰ CỐ ĐANG HOẠT ĐỘNG',
+      value: numberFormat.format(data.activeIncidentsCount),
+      unit: 'sự cố',
+      icon: Activity,
+      tone: 'blue',
+      highlight:
+        data.criticalIncidentsCount > 0
+          ? `${numberFormat.format(data.criticalIncidentsCount)} nguy cấp`
+          : 'Không có ca nguy cấp',
+      note: 'Trạng thái chưa đóng / hủy',
+    },
+    {
+      label: 'CẢNH BÁO CHỜ XỬ LÝ',
+      value: numberFormat.format(data.pendingAlertsCount),
+      unit: 'cảnh báo',
+      icon: ShieldAlert,
+      tone: 'red',
+      highlight: data.pendingAlertsCount > 0 ? 'Cần xác minh' : 'Hàng đợi trống',
+      note: 'Đang ở trạng thái PENDING',
+    },
+    {
+      label: 'LỰC LƯỢNG SẴN SÀNG',
+      value: numberFormat.format(data.availableUnitsCount),
+      unit: `/ ${numberFormat.format(totalOnDutyUnits)} đội trực`,
+      icon: UsersRound,
+      tone: 'green',
+      highlight: `${availableRatio}% khả dụng`,
+      note: `${numberFormat.format(data.busyUnitsCount)} đội đang làm nhiệm vụ`,
+    },
+    {
+      label: 'VI PHẠM SLA',
+      value: numberFormat.format(data.slaBreachedCount),
+      unit: 'trường hợp',
+      icon: Clock3,
+      tone: 'amber',
+      highlight: data.slaBreachedCount > 0 ? 'Ưu tiên xử lý' : 'Đang đạt chuẩn SLA',
+      note: 'Quá hạn xác nhận hoặc điều phối',
+    },
+  ] as const;
+
   return (
     <section className="dashboard-metrics" aria-label="Tổng quan ca trực">
       {metrics.map(({ icon: Icon, ...metric }) => (
@@ -60,20 +116,8 @@ export function DashboardMetrics() {
           </div>
           <div className="metric-bottom">
             <div>
-              <strong>
-                {metric.tone === 'amber' ? (
-                  <TrendingDown size={12} />
-                ) : metric.tone === 'blue' ? (
-                  <TrendingUp size={12} />
-                ) : null}
-                {metric.trend}
-              </strong>
+              <strong>{metric.highlight}</strong>
               <p>{metric.note}</p>
-            </div>
-            <div className="metric-sparkline" aria-hidden="true">
-              {metric.bars.map((height, index) => (
-                <span key={index} style={{ height: `${height}%` }} />
-              ))}
             </div>
           </div>
         </article>

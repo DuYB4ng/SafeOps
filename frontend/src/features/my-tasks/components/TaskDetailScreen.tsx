@@ -1,7 +1,10 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { Camera, Expand } from 'lucide-react';
 import { DispatchStatusBadge } from '@/components/common/DispatchStatusBadge';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EvidenceUploader } from '@/components/common/EvidenceUploader';
@@ -10,16 +13,25 @@ import { ReasonDialog } from '@/components/common/ReasonDialog';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useImageAttachments } from '@/hooks/useImageAttachments';
 import { useAuth } from '@/hooks/useAuth';
 import { formatDateTimeVN } from '@/lib/datetime';
+import { queryKeys } from '@/lib/query-keys';
 import { ApiError } from '@/services/api-client';
-import { authService } from '@/services/auth.service';
+import { apiClient, authService } from '@/services/auth.service';
 import type { TaskUpdate } from '@/services/dispatches.service';
 import { uploadEvidence } from '@/services/uploads.service';
 import type { ResponderAction } from '@/types/dispatches';
+import type { IncidentAttachmentItem } from '@/types/incidents';
 import { useTaskDetail, useUpdateTask } from '../hooks/useMyTasks';
 import { resultNoteSchema } from '../schemas';
 
@@ -115,12 +127,100 @@ function CompletionForm({
   );
 }
 
+type PhotoPreview = { src: string; name: string };
+
+function SubmittedTaskPhoto({
+  taskId,
+  file,
+  onPreview,
+}: {
+  taskId: string;
+  file: IncidentAttachmentItem;
+  onPreview: (preview: PhotoPreview) => void;
+}) {
+  const { user } = useAuth();
+  const [src, setSrc] = useState<string>();
+  const image = useQuery({
+    queryKey: [...queryKeys.myTasks.detail(taskId), 'photo', file.filePath, user?.id],
+    queryFn: ({ signal }) => {
+      // DispatchAttachment.id khác uploadId — tách uploadId từ filePath do máy chủ trả về.
+      const match = /^\/api\/v1\/uploads\/([^/?#]+)$/.exec(file.filePath);
+      if (!match) throw new Error('Đường dẫn ảnh minh chứng không hợp lệ.');
+      return apiClient.requestBlob(`/uploads/${encodeURIComponent(match[1])}`, {
+        signal,
+        notify: false,
+      });
+    },
+    enabled: Boolean(user),
+    retry: false,
+  });
+
+  useEffect(() => {
+    if (!image.data) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setSrc(reader.result);
+    };
+    reader.readAsDataURL(image.data);
+    return () => {
+      reader.onload = null;
+      if (reader.readyState === FileReader.LOADING) reader.abort();
+    };
+  }, [image.data]);
+
+  return (
+    <figure className="min-w-0 overflow-hidden rounded-lg border border-border">
+      {image.isError ? (
+        <div role="alert" className="space-y-2 p-3 text-sm">
+          <p>Không tải được ảnh minh chứng.</p>
+          <Button type="button" size="sm" variant="outline" onClick={() => void image.refetch()}>
+            Thử lại ảnh
+          </Button>
+        </div>
+      ) : src ? (
+        <button
+          type="button"
+          className="relative block w-full bg-muted"
+          aria-label={`Phóng to ảnh minh chứng ${file.originalName}`}
+          onClick={() => onPreview({ src, name: file.originalName })}
+        >
+          <Image
+            src={src}
+            alt={file.originalName}
+            width={480}
+            height={320}
+            unoptimized
+            className="h-44 w-full object-contain"
+          />
+          <span className="absolute bottom-2 right-2 rounded-md bg-card/90 p-1.5">
+            <Expand size={15} />
+          </span>
+        </button>
+      ) : (
+        <p
+          role="status"
+          className="grid h-44 place-items-center bg-muted text-sm text-muted-foreground"
+        >
+          Đang tải ảnh…
+        </p>
+      )}
+      <figcaption
+        className="truncate p-2.5 text-xs text-muted-foreground"
+        title={file.originalName}
+      >
+        {file.originalName}
+      </figcaption>
+    </figure>
+  );
+}
+
 export function TaskDetailScreen({ id }: { id: string }) {
   const { user } = useAuth();
   const detail = useTaskDetail(id, user?.unitId);
   const update = useUpdateTask(id);
   const [declineOpen, setDeclineOpen] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [photoPreview, setPhotoPreview] = useState<PhotoPreview | null>(null);
   const status = detail.error instanceof ApiError ? detail.error.statusCode : 500;
   const task = detail.data?.task;
   const incident = detail.data?.incident;
@@ -167,6 +267,24 @@ export function TaskDetailScreen({ id }: { id: string }) {
                 <div>
                   <h2 className="font-medium">Kết quả xử lý</h2>
                   <p className="whitespace-pre-wrap break-words">{task.resultNote}</p>
+                </div>
+              )}
+              {Boolean(task.attachments?.length) && (
+                <div className="grid gap-2">
+                  <h2 className="flex items-center gap-2 font-medium">
+                    <Camera className="size-4 text-primary" aria-hidden="true" />
+                    Ảnh minh chứng đã gửi ({task.attachments?.length ?? 0})
+                  </h2>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {task.attachments?.map((file) => (
+                      <SubmittedTaskPhoto
+                        key={file.id}
+                        taskId={task.id}
+                        file={file}
+                        onPreview={setPhotoPreview}
+                      />
+                    ))}
+                  </div>
                 </div>
               )}
               {task.declineReason && (
@@ -246,6 +364,36 @@ export function TaskDetailScreen({ id }: { id: string }) {
             await update.mutateAsync({ action: 'DECLINE', reason });
           }}
         />
+        <Dialog
+          open={photoPreview !== null}
+          onOpenChange={(open) => {
+            if (!open) setPhotoPreview(null);
+          }}
+        >
+          <DialogContent
+            className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl"
+            closeButtonLabel="Đóng ảnh minh chứng"
+          >
+            <DialogHeader>
+              <DialogTitle className="break-words pr-6">
+                {photoPreview?.name ?? 'Ảnh minh chứng'}
+              </DialogTitle>
+              <DialogDescription>
+                Ảnh minh chứng đã nộp khi hoàn thành nhiệm vụ hiện trường.
+              </DialogDescription>
+            </DialogHeader>
+            {photoPreview && (
+              <Image
+                src={photoPreview.src}
+                alt={photoPreview.name}
+                width={1200}
+                height={800}
+                unoptimized
+                className="max-h-[70dvh] w-full object-contain"
+              />
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </AppShell>
   );

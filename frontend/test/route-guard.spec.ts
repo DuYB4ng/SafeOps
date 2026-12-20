@@ -46,7 +46,7 @@ test('RESPONDER has a real landing route, mobile layout and logout', async ({ pa
     signedIn = false;
     return route.fulfill({ status: 204 });
   });
-  await page.route('**/dispatches/my-tasks', (route) => route.fulfill({ status: 404, json: {} }));
+  await page.route('**/dispatches/my-tasks*', (route) => route.fulfill({ status: 404, json: {} }));
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto('/my-tasks');
   await expect(page.getByRole('heading', { name: 'Nhiệm vụ của tôi' })).toBeVisible();
@@ -71,6 +71,20 @@ test('RESPONDER has a real landing route, mobile layout and logout', async ({ pa
 for (const role of ['OPERATOR', 'COMMANDER', 'ADMIN'] as const) {
   test(`${role} can open dashboard but cannot open Reporter pages`, async ({ page }) => {
     await mockSession(page, role);
+    await page.route('**/api/v1/statistics/overview', (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            activeIncidentsCount: 0,
+            pendingAlertsCount: 0,
+            availableUnitsCount: 0,
+            busyUnitsCount: 0,
+            criticalIncidentsCount: 0,
+            slaBreachedCount: 0,
+          },
+        },
+      }),
+    );
     await page.route('**/api/v1/incidents**', (route) =>
       route.fulfill({
         json: { data: [], meta: { page: 1, limit: 10, total: 0, totalPages: 0 } },
@@ -99,7 +113,11 @@ for (const [role, expectedHome] of [
   test(`${role} opening / redirects automatically to ${expectedHome}`, async ({ page }) => {
     await mockSession(page, role);
     if (role === 'RESPONDER') {
-      await page.route('**/dispatches/my-tasks', (route) => route.fulfill({ json: { data: [] } }));
+      await page.route('**/dispatches/my-tasks*', (route) =>
+        route.fulfill({
+          json: { data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } },
+        }),
+      );
       await page.route('**/units/ui-unit', (route) =>
         route.fulfill({
           json: {

@@ -78,15 +78,39 @@ test.beforeEach(async ({ page }) => {
       },
     }),
   );
+  await page.route('**/api/v1/statistics/overview', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          activeIncidentsCount: 12,
+          pendingAlertsCount: 5,
+          availableUnitsCount: 7,
+          busyUnitsCount: 3,
+          criticalIncidentsCount: 2,
+          slaBreachedCount: 1,
+        },
+      },
+    }),
+  );
   await page.route('**/tile.openstreetmap.org/**', (route) =>
     route.fulfill({ contentType: 'image/png', body: png }),
   );
   await page.goto('/dashboard');
 });
 
-test('shows real API rows, total and server pagination without sample area or map content', async ({
+test('shows real API KPIs, rows, total and server pagination without sample content', async ({
   page,
 }) => {
+  const metrics = page.getByRole('region', { name: 'Tổng quan ca trực' });
+  await expect(metrics).toContainText('12');
+  await expect(metrics).toContainText('2 nguy cấp');
+  await expect(metrics).toContainText('5');
+  await expect(metrics).toContainText('/ 10 đội trực');
+  await expect(metrics).toContainText('3 đội đang làm nhiệm vụ');
+  await expect(metrics).toContainText('1');
+  await expect(page.getByText('Chỉ số tổng quan minh họa', { exact: false })).toHaveCount(0);
+  await expect(page.getByText('04:32', { exact: false })).toHaveCount(0);
+
   const table = page.getByRole('table', { name: 'Luồng sự cố điều hành' });
   await expect(table.locator('tbody tr')).toHaveCount(10);
   await expect(table).toContainText('Phản ánh thực tế từ API');
@@ -95,9 +119,6 @@ test('shows real API rows, total and server pagination without sample area or ma
   await page.screenshot({ path: '../output/dashboard-live-desktop.png', fullPage: true });
   await expect(page.getByText('Phân bố sự cố khu vực', { exact: true })).toHaveCount(0);
   await expect(page.getByText('INC-1024', { exact: false })).toHaveCount(0);
-  await expect(
-    page.getByText('Chỉ số tổng quan minh họa · Chờ tích hợp API thống kê.', { exact: true }),
-  ).toBeVisible();
   await page.getByRole('button', { name: 'Trang sau', exact: true }).click();
   await expect(table.locator('tbody tr')).toHaveCount(2);
   await expect(table).toContainText('INC-20261215-0011');
@@ -151,17 +172,42 @@ test('uses the shared Leaflet map, real markers and opens the incident detail pa
 });
 
 test('shows API errors and retries without falling back to sample incidents', async ({ page }) => {
+  await page.route('**/api/v1/statistics/overview', (route) =>
+    route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
+  );
   await page.route('**/api/v1/incidents**', (route) =>
     route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
   );
   await page.reload();
+  await expect(
+    page.getByText('Không tải được chỉ số tổng quan ca trực.', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('04:32', { exact: false })).toHaveCount(0);
   await expect(page.getByText('Không tải được danh sách sự cố.', { exact: true })).toBeVisible();
   await expect(page.getByText('Không tải được dữ liệu bản đồ.', { exact: true })).toBeVisible();
   await expect(page.getByText('INC-1024', { exact: false })).toHaveCount(0);
+  await page.route('**/api/v1/statistics/overview', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          activeIncidentsCount: 4,
+          pendingAlertsCount: 1,
+          availableUnitsCount: 5,
+          busyUnitsCount: 2,
+          criticalIncidentsCount: 1,
+          slaBreachedCount: 0,
+        },
+      },
+    }),
+  );
   await page.route('**/api/v1/incidents**', (route) =>
     route.fulfill({
       json: { data: [items[0]], meta: { total: 1, totalPages: 1, page: 1, limit: 10 } },
     }),
+  );
+  await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Tổng quan ca trực' })).toContainText(
+    '/ 7 đội trực',
   );
   await page.getByRole('button', { name: 'Thử lại sự cố', exact: true }).click();
   await expect(page.getByRole('table', { name: 'Luồng sự cố điều hành' })).toContainText(

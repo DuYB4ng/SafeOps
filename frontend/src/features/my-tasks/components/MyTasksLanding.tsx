@@ -12,12 +12,20 @@ import { ApiError } from '@/services/api-client';
 import type { DispatchStatus } from '@/types/enums';
 import { useMyTasks } from '../hooks/useMyTasks';
 
+const PAGE_LIMIT = 20;
+
 export function MyTasksLanding() {
   const { user } = useAuth();
   const unitId = user?.unitId ?? null;
   const [status, setStatus] = useState<DispatchStatus | ''>('');
-  const tasks = useMyTasks(unitId);
-  const visibleTasks = tasks.data?.filter((task) => !status || task.status === status);
+  const [page, setPage] = useState(1);
+  const tasks = useMyTasks(unitId, {
+    page,
+    limit: PAGE_LIMIT,
+    status: status || undefined,
+  });
+  const visibleTasks = tasks.data?.data;
+  const meta = tasks.data?.meta;
   const unavailable = tasks.error instanceof ApiError && tasks.error.statusCode === 404;
 
   return (
@@ -32,7 +40,10 @@ export function MyTasksLanding() {
               aria-label="Trạng thái lệnh điều phối"
               className="min-h-10 max-w-full rounded-md border bg-background px-3 text-sm"
               value={status}
-              onChange={(event) => setStatus(event.target.value as DispatchStatus | '')}
+              onChange={(event) => {
+                setStatus(event.target.value as DispatchStatus | '');
+                setPage(1);
+              }}
             >
               <option value="">Tất cả trạng thái</option>
               {Object.entries(dispatchStatusLabels).map(([value, label]) => (
@@ -57,35 +68,64 @@ export function MyTasksLanding() {
               </Button>
             </div>
           )}
-          {visibleTasks?.length === 0 && (
+          {!tasks.isError && visibleTasks?.length === 0 && (
             <p className="text-sm text-muted-foreground">
               {status ? 'Không có nhiệm vụ ở trạng thái này.' : 'Đơn vị của bạn chưa có nhiệm vụ.'}
             </p>
           )}
-          {Boolean(visibleTasks?.length) && (
-            <ul className="grid gap-2">
-              {visibleTasks?.map((task) => (
-                <li key={task.id}>
-                  <Link
-                    href={`/my-tasks/${encodeURIComponent(task.id)}`}
-                    className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-lg border p-3 hover:bg-accent"
-                  >
-                    <div className="min-w-0 break-words">
-                      {task.incident?.code && (
-                        <div className="text-xs text-muted-foreground">{task.incident.code}</div>
-                      )}
-                      <div className="font-medium">
-                        {task.incident?.title ?? task.instruction ?? 'Chi tiết lệnh điều phối'}
+          {!tasks.isError && Boolean(visibleTasks?.length) && (
+            <>
+              <ul className="grid gap-2">
+                {visibleTasks?.map((task) => (
+                  <li key={task.id}>
+                    <Link
+                      href={`/my-tasks/${encodeURIComponent(task.id)}`}
+                      className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-lg border p-3 hover:bg-accent"
+                    >
+                      <div className="min-w-0 break-words">
+                        {task.incident?.code && (
+                          <div className="text-xs text-muted-foreground">{task.incident.code}</div>
+                        )}
+                        <div className="font-medium">
+                          {task.incident?.title ?? task.instruction ?? 'Chi tiết lệnh điều phối'}
+                        </div>
+                        <div className="text-sm text-muted-foreground">
+                          {formatDateTimeVN(task.assignedAt)}
+                        </div>
                       </div>
-                      <div className="text-sm text-muted-foreground">
-                        {formatDateTimeVN(task.assignedAt)}
-                      </div>
-                    </div>
-                    <DispatchStatusBadge status={task.status} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                      <DispatchStatusBadge status={task.status} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {meta && meta.totalPages > 1 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-sm">
+                  <span className="text-muted-foreground">
+                    Trang {meta.page} / {meta.totalPages} ({meta.total} nhiệm vụ)
+                  </span>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={page <= 1}
+                      onClick={() => setPage((current) => Math.max(1, current - 1))}
+                    >
+                      Trang trước
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={page >= meta.totalPages}
+                      onClick={() => setPage((current) => current + 1)}
+                    >
+                      Trang sau
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </section>
       </div>

@@ -339,16 +339,87 @@ for (const code of ['UNIT_NOT_AVAILABLE', 'INCIDENT_NOT_DISPATCHABLE']) {
   });
 }
 
-test('map uses real API incidents and units, then opens the same suggestion API', async ({
+test('commander cancels an active dispatch with a mandatory reason on incident detail', async ({
+  page,
+}) => {
+  await mockSession(page, 'COMMANDER');
+  await mockUnits(page);
+  let cancelled = false;
+  const cancelPayloads: unknown[] = [];
+  await page.route(`**/api/v1/incidents/${incidentId}`, (route) =>
+    route.fulfill({
+      json: envelope({
+        ...incident,
+        status: cancelled ? 'CONFIRMED' : 'DISPATCHED',
+        dispatches: [
+          {
+            id: 'dispatch-active-1',
+            status: cancelled ? 'CANCELLED' : 'ASSIGNED',
+            assignedAt: incident.createdAt,
+            unit: { id: unitId, name: unit.name, type: unit.type },
+          },
+        ],
+      }),
+    }),
+  );
+  await page.route('**/api/v1/dispatches/dispatch-active-1/cancel', (route) => {
+    cancelPayloads.push(route.request().postDataJSON());
+    cancelled = true;
+    return route.fulfill({
+      json: envelope({
+        id: 'dispatch-active-1',
+        incidentId,
+        unitId,
+        status: 'CANCELLED',
+        assignedAt: incident.createdAt,
+        instruction: null,
+      }),
+    });
+  });
+
+  await page.goto(`/incidents/${incidentId}`);
+  await page.getByRole('button', { name: 'Thu hồi', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/Thu hồi lệnh điều phối/)).toBeVisible();
+  await dialog.getByLabel('Lý do thu hồi lệnh (BR-02) *').fill('Điều chuyển sang ca nguy cấp hơn');
+  await dialog.getByRole('button', { name: 'Xác nhận thu hồi', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(cancelPayloads).toEqual([{ reason: 'Điều chuyển sang ca nguy cấp hơn' }]);
+  await expect(page.getByText('Đã thu hồi', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Thu hồi', exact: true })).toHaveCount(0);
+});
+
+test('map uses real API incidents and units, opens suggestions, and supports real dispatch', async ({
   page,
 }) => {
   await mockSession(page, 'OPERATOR');
   await mockUnits(page);
+  const dispatches: unknown[] = [];
+  await page.route('**/api/v1/dispatches', (route) => {
+    dispatches.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 201,
+      json: envelope({
+        id: 'dispatch-map-1',
+        incidentId,
+        unitId,
+        status: 'ASSIGNED',
+        assignedAt: incident.createdAt,
+      }),
+    });
+  });
   await page.goto('/map');
   await page.getByRole('button', { name: 'Định vị INC-E5', exact: true }).click();
-  await page
-    .getByRole('region', { name: 'Tóm tắt INC-E5', exact: true })
-    .getByRole('button', { name: 'Gợi ý lực lượng', exact: true })
-    .click();
+  const summary = page.getByRole('region', { name: 'Tóm tắt INC-E5', exact: true });
+  await summary.getByRole('button', { name: 'Gợi ý lực lượng', exact: true }).click();
   await expect(page.getByRole('dialog').getByText('250 m', { exact: true })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Đóng', exact: true }).click();
+
+  await summary.getByRole('button', { name: 'Điều phối lực lượng', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Điều phối lực lượng', exact: true });
+  await dialog.getByRole('radio', { name: /Tổ bảo vệ E5/ }).click();
+  await dialog.getByLabel('Chỉ dẫn hiện trường (tùy chọn):').fill('Đi cổng chính');
+  await dialog.getByRole('button', { name: 'Xác nhận & Điều phối ngay' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(dispatches).toEqual([{ incidentId, unitId, instruction: 'Đi cổng chính' }]);
 });
