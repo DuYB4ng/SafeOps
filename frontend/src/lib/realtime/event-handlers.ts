@@ -53,7 +53,7 @@ export function getInvalidationKeys<E extends SocketEventName>(
       ];
     }
     case SOCKET_EVENTS.UNIT_UPDATED:
-      return [queryKeys.units.all, queryKeys.map.all];
+      return [queryKeys.units.all, queryKeys.map.all, queryKeys.dashboard.all];
     case SOCKET_EVENTS.SLA_BREACHED:
       return [
         queryKeys.alerts.all,

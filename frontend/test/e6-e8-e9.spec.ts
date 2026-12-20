@@ -22,12 +22,25 @@ test('responder follows backend actions and submits evidence with the completion
     ['DONE', []],
   ] as const;
   let step = 0;
+  const pngBytes = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j3ioAAAAASUVORK5CYII=',
+    'base64',
+  );
   let savedResultNote: string | null = null;
+  let savedAttachments: Array<{
+    id: string;
+    filePath: string;
+    originalName: string;
+    fileSize: number;
+    mimeType: string;
+  }> = [];
   const writes: string[] = [];
+  const listQueries: string[] = [];
   const readTask = () => ({
     ...task,
     status: workflow[step][0],
     resultNote: savedResultNote,
+    attachments: savedAttachments,
     allowedActions: workflow[step][1],
   });
   await page.route('**/api/v1/units/ui-unit', (route) =>
@@ -35,9 +48,19 @@ test('responder follows backend actions and submits evidence with the completion
       json: { data: { id: 'ui-unit', name: 'Đội 1', status: 'AVAILABLE', allowedActions: [] } },
     }),
   );
-  await page.route('**/api/v1/dispatches/my-tasks', (route) =>
-    route.fulfill({ json: { data: [readTask()] } }),
-  );
+  await page.route('**/api/v1/dispatches/my-tasks*', (route) => {
+    const url = new URL(route.request().url());
+    const statusParam = url.searchParams.get('status') ?? '';
+    listQueries.push(statusParam);
+    const current = readTask();
+    const filtered = !statusParam || current.status === statusParam ? [current] : [];
+    return route.fulfill({
+      json: {
+        data: filtered,
+        meta: { page: 1, limit: 20, total: filtered.length, totalPages: filtered.length ? 1 : 0 },
+      },
+    });
+  });
   await page.route('**/api/v1/dispatches/task-1', (route) =>
     route.fulfill({ json: { data: readTask() } }),
   );
@@ -54,9 +77,22 @@ test('responder follows backend actions and submits evidence with the completion
         attachmentIds: ['upload-1'],
       });
       savedResultNote = payload.resultNote;
+      savedAttachments = [
+        {
+          id: 'att-row-1',
+          filePath: '/api/v1/uploads/upload-1',
+          originalName: 'evidence.png',
+          fileSize: pngBytes.length,
+          mimeType: 'image/png',
+        },
+      ];
     }
     step += 1;
     return route.fulfill({ json: { data: readTask() } });
+  });
+  await page.route('**/api/v1/uploads/upload-1', (route) => {
+    expect(route.request().headers().authorization).toMatch(/^Bearer /);
+    return route.fulfill({ status: 200, contentType: 'image/png', body: pngBytes });
   });
   await page.route('**/api/v1/uploads', (route) => {
     expect(route.request().method()).toBe('POST');
@@ -122,7 +158,14 @@ test('responder follows backend actions and submits evidence with the completion
   await page.getByRole('button', { name: 'HOÀN THÀNH', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Cập nhật nhiệm vụ' })).toHaveCount(0);
   await expect(page.getByText('Đã xử lý xong', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Ảnh minh chứng đã gửi (1)', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Phóng to ảnh minh chứng evidence.png', exact: true }),
+  ).toBeVisible();
   await expect(page.getByText('Không tải được chi tiết nhiệm vụ')).toHaveCount(0);
+  expect(listQueries).toEqual(['', 'DONE', 'ASSIGNED']);
   expect(writes).toEqual(['accept', 'en-route', 'on-scene', 'upload', 'done']);
 });
 

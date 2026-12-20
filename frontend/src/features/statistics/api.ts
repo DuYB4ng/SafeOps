@@ -6,6 +6,16 @@ export type StatisticsPeriod = 'day' | 'week' | 'month';
 const totals = z.number().int().nonnegative();
 const duration = z.number().nonnegative().nullable();
 
+const overviewSchema = z.object({
+  activeIncidentsCount: totals,
+  pendingAlertsCount: totals,
+  availableUnitsCount: totals,
+  busyUnitsCount: totals,
+  criticalIncidentsCount: totals,
+  slaBreachedCount: totals,
+});
+export type StatisticsOverview = z.infer<typeof overviewSchema>;
+
 const typeCounts = z.array(z.object({ typeName: z.string(), count: totals }));
 const timeline = z.array(z.object({ date: z.string(), count: totals }));
 const slaCases = z.array(
@@ -40,6 +50,13 @@ async function fetchStatistics<T>(
 }
 
 export const statisticsApi = {
+  async overview(signal: AbortSignal): Promise<StatisticsOverview> {
+    const payload = await apiClient.request<unknown>('/statistics/overview', {
+      signal,
+      notify: false,
+    });
+    return overviewSchema.parse(payload);
+  },
   byType: (period: StatisticsPeriod, signal: AbortSignal) =>
     fetchStatistics('incidents-by-type', typeCounts, period, signal),
   timeline: (period: StatisticsPeriod, signal: AbortSignal) =>
