@@ -32,6 +32,7 @@ export function UnitSuggestionsDialog({
           queryKeys.map.all,
           queryKeys.myTasks.all,
           queryKeys.dashboard.all,
+          queryKeys.statistics.all,
         ].map((queryKey) => client.invalidateQueries({ queryKey })),
       );
     },

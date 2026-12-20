@@ -11,6 +11,7 @@ import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
 import { queryKeys } from '@/lib/query-keys';
 import { incidentsReadApi } from '@/services/incidents-read.service';
 import type { IncidentPriority } from '@/types/enums';
+import { statisticsApi } from '../api';
 import { DashboardMetrics } from './DashboardMetrics';
 import { DashboardMap } from './DashboardMap';
 import { IncidentFeed } from './IncidentFeed';
@@ -27,6 +28,11 @@ export function AdminDashboard() {
     search: search.trim() || undefined,
     priority: priority === 'ALL' ? undefined : (priority as IncidentPriority),
   };
+  const overview = useQuery({
+    queryKey: queryKeys.dashboard.summary(),
+    queryFn: ({ signal }) => statisticsApi.overview(signal),
+    retry: false,
+  });
   const incidents = useQuery({
     queryKey: queryKeys.incidents.list(filters),
     queryFn: ({ signal }) => incidentsReadApi.page(filters, signal),
@@ -74,12 +80,12 @@ export function AdminDashboard() {
       }
     >
       <h1 className="sr-only">Tổng quan điều hành SafeOps</h1>
-      <div>
-        <p className="mb-2 text-xs text-muted-foreground">
-          Chỉ số tổng quan minh họa · Chờ tích hợp API thống kê.
-        </p>
-        <DashboardMetrics />
-      </div>
+      <DashboardMetrics
+        data={overview.data}
+        loading={overview.isPending}
+        error={overview.isError}
+        onRetry={() => void overview.refetch()}
+      />
       <DashboardMap />
       <IncidentFeed
         incidents={incidents.isError ? [] : (incidents.data?.data ?? [])}

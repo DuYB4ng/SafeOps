@@ -24,6 +24,7 @@ import {
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { DispatchStatusBadge } from '@/components/common/DispatchStatusBadge';
 import { IncidentStatusBadge } from '@/components/common/IncidentStatusBadge';
 import { LocationPickerMap } from '@/components/common/LocationPickerMap';
 import { ReasonDialog } from '@/components/common/ReasonDialog';
@@ -40,11 +41,11 @@ import {
 } from '@/components/ui/dialog';
 import { useAuth } from '@/hooks/useAuth';
 import { formatDateTimeVN } from '@/lib/datetime';
-import { canViewReporterPhone } from '@/lib/permissions';
+import { canMutateIncidents, canViewReporterPhone } from '@/lib/permissions';
 import { UNIT_TYPE_LABELS } from '@/lib/unit-labels';
 import { authService } from '@/services/auth.service';
 import type { DispatchStatus } from '@/types/enums';
-import type { IncidentAttachmentItem } from '@/types/incidents';
+import type { IncidentAttachmentItem, IncidentDispatchSummary } from '@/types/incidents';
 import {
   useActiveIncidentTypes,
   useIncident,
@@ -57,15 +58,12 @@ import { IncidentFormDialog } from './IncidentFormDialog';
 import { IncidentTimeline } from './IncidentTimeline';
 import { ResponderEvidence } from './ResponderEvidence';
 
-const DISPATCH_STATUS_LABELS: Record<DispatchStatus, string> = {
-  ASSIGNED: 'Đã giao lệnh',
-  ACCEPTED: 'Đã tiếp nhận',
-  EN_ROUTE: 'Đang di chuyển',
-  ON_SCENE: 'Đã đến hiện trường',
-  DONE: 'Hoàn thành',
-  DECLINED: 'Từ chối',
-  CANCELLED: 'Đã thu hồi',
-};
+const ACTIVE_DISPATCH_STATUSES: readonly DispatchStatus[] = [
+  'ASSIGNED',
+  'ACCEPTED',
+  'EN_ROUTE',
+  'ON_SCENE',
+];
 
 function resolveUploadEndpoint(filePath: string): string {
   const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? '/api/v1').replace(/\/$/, '');
@@ -93,6 +91,10 @@ export function IncidentDetailScreen({ id }: { id: string }) {
   const [closeOpen, setCloseOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reopenOpen, setReopenOpen] = useState(false);
+  const [cancelDispatchTarget, setCancelDispatchTarget] = useState<IncidentDispatchSummary | null>(
+    null,
+  );
+  const canCancelDispatch = canMutateIncidents(role);
 
   const [previewItem, setPreviewItem] = useState<IncidentAttachmentItem | null>(null);
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
@@ -331,19 +333,21 @@ export function IncidentDetailScreen({ id }: { id: string }) {
                               lúc {formatDateTimeVN(dispatch.assignedAt)}
                             </span>
                           </div>
-                          <Badge
-                            variant={
-                              dispatch.status === 'DONE'
-                                ? 'resolved'
-                                : dispatch.status === 'CANCELLED' || dispatch.status === 'DECLINED'
-                                  ? 'canceled'
-                                  : dispatch.status === 'ON_SCENE'
-                                    ? 'processing'
-                                    : 'assigned'
-                            }
-                          >
-                            {DISPATCH_STATUS_LABELS[dispatch.status] ?? dispatch.status}
-                          </Badge>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <DispatchStatusBadge status={dispatch.status} />
+                            {canCancelDispatch &&
+                              ACTIVE_DISPATCH_STATUSES.includes(dispatch.status) && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-destructive hover:text-destructive"
+                                  onClick={() => setCancelDispatchTarget(dispatch)}
+                                >
+                                  Thu hồi
+                                </Button>
+                              )}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -615,6 +619,29 @@ export function IncidentDetailScreen({ id }: { id: string }) {
                   body: { version: incident.version, reason },
                 });
                 toast.success(`Đã mở lại sự cố ${incident.code}`);
+              }}
+            />
+
+            <ReasonDialog
+              open={cancelDispatchTarget !== null}
+              onOpenChange={(open) => {
+                if (!open) setCancelDispatchTarget(null);
+              }}
+              title={`Thu hồi lệnh điều phối${cancelDispatchTarget?.unit?.name ? ` · ${cancelDispatchTarget.unit.name}` : ''}`}
+              description="Đơn vị lực lượng sẽ được giải phóng về trạng thái sẵn sàng và nhận thông báo thu hồi lệnh."
+              label="Lý do thu hồi lệnh (BR-02) *"
+              placeholder="Nhập lý do thu hồi lệnh (ví dụ: điều chuyển sang sự cố khẩn cấp hơn)..."
+              confirmLabel="Xác nhận thu hồi"
+              confirmVariant="destructive"
+              onConfirm={async (reason) => {
+                if (!cancelDispatchTarget) return;
+                await mutations.cancelDispatch.mutateAsync({
+                  dispatchId: cancelDispatchTarget.id,
+                  reason,
+                });
+                toast.success(
+                  `Đã thu hồi lệnh điều phối${cancelDispatchTarget.unit?.name ? ` của ${cancelDispatchTarget.unit.name}` : ''}`,
+                );
               }}
             />
           </>

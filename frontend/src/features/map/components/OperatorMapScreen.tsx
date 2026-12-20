@@ -72,7 +72,7 @@ export function OperatorMapScreen() {
   const [navOpen, setNavOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [alarmOpen, setAlarmOpen] = useState(true);
-  const [dispatchOpen, setDispatchOpen] = useState(false);
+  const [unitDialogMode, setUnitDialogMode] = useState<'suggestions' | 'dispatch' | null>(null);
   const [dispatchTrigger, setDispatchTrigger] = useState<HTMLButtonElement | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [unitId, setUnitId] = useState<string | null>(null);
@@ -481,9 +481,13 @@ export function OperatorMapScreen() {
             detail={state.selectedDetail}
             loading={state.detailLoading}
             onClose={() => state.selectIncident(null)}
+            onSuggest={(trigger) => {
+              setDispatchTrigger(trigger);
+              setUnitDialogMode('suggestions');
+            }}
             onDispatch={(trigger) => {
               setDispatchTrigger(trigger);
-              setDispatchOpen(true);
+              setUnitDialogMode('dispatch');
             }}
           />
         )}
@@ -522,9 +526,12 @@ export function OperatorMapScreen() {
       </main>
       {state.selected && (
         <UnitSuggestionsDialog
-          key={state.selected.id}
-          open={dispatchOpen}
-          onOpenChange={setDispatchOpen}
+          key={`${state.selected.id}:${unitDialogMode ?? 'closed'}`}
+          mode={unitDialogMode ?? 'suggestions'}
+          open={unitDialogMode !== null}
+          onOpenChange={(open) => {
+            if (!open) setUnitDialogMode(null);
+          }}
           incident={state.selected}
           returnFocusTo={dispatchTrigger}
         />

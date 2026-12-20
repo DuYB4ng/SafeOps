@@ -16,12 +16,14 @@ export function MapIncidentSummary({
   detail,
   loading,
   onClose,
+  onSuggest,
   onDispatch,
 }: {
   incident: MapIncident;
   detail?: IncidentDetail;
   loading?: boolean;
   onClose: () => void;
+  onSuggest: (trigger: HTMLButtonElement) => void;
   onDispatch: (trigger: HTMLButtonElement) => void;
 }) {
   const status = mapStatusLabels[incident.status];
@@ -125,7 +127,14 @@ export function MapIncidentSummary({
           <Link href={`/incidents/${encodeURIComponent(incident.id)}`}>Xem chi tiết</Link>
         </Button>
         {incident.allowedActions.includes('DISPATCH') && (
-          <Button onClick={(event) => onDispatch(event.currentTarget)}>Gợi ý lực lượng</Button>
+          <>
+            <Button variant="outline" onClick={(event) => onSuggest(event.currentTarget)}>
+              Gợi ý lực lượng
+            </Button>
+            <Button onClick={(event) => onDispatch(event.currentTarget)}>
+              Điều phối lực lượng
+            </Button>
+          </>
         )}
       </footer>
     </section>

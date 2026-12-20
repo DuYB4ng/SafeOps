@@ -651,13 +651,14 @@
 .operator-map-summary > footer {
   flex-shrink: 0;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 10px 12px;
   border-top: 1px solid #e2e8f0;
   background: #f8fafc;
 }
 .operator-map-summary > footer :is(button, a) {
-  flex: 1;
+  flex: 1 1 auto;
   height: 40px;
   padding-inline: 8px;
   font-size: 13px;
