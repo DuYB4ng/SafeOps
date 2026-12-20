@@ -73,8 +73,17 @@ test('map geometry preserves filtered cluster membership and metre distances', (
 });
 
 test.beforeEach(async ({ page }) => {
+  await page.route(/tile\.openstreetmap\.org\/|services\.arcgisonline\.com\//, (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    }),
+  );
   await page.goto('/map');
-  await expect(page.locator('.operator-map-leaflet .leaflet-image-layer')).toBeVisible();
+  await expect(page.locator('.operator-map-leaflet .leaflet-tile-loaded').first()).toBeVisible();
   await page.getByRole('button', { name: 'Định vị SC-8921', exact: true }).click();
 });
 
@@ -84,7 +93,7 @@ test('renders real Leaflet with source geometry and selects list cards and marke
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1280, height: 1024 });
-  await expect(page.locator('.operator-map-sidebar')).toHaveCSS('width', '240px');
+  await expect(page.locator('.operator-map-sidebar')).toHaveCSS('width', '256px');
   await expect(page.locator('.operator-map-list-panel')).toHaveCSS('width', '370px');
   await expect(page.getByRole('region', { name: 'Bản đồ Leaflet điều hành' })).toBeVisible();
   await page.getByRole('button', { name: 'Định vị SC-8918', exact: true }).click();
@@ -99,6 +108,137 @@ test('renders real Leaflet with source geometry and selects list cards and marke
   );
   expect(errors).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('sidebar units link opens the units page instead of the map units tab', async ({ page }) => {
+  await page.getByRole('navigation').getByRole('link', { name: 'Lực lượng', exact: true }).click();
+  await expect(page).toHaveURL('/units');
+  await expect(page.getByRole('heading', { name: 'Danh bạ lực lượng', exact: true })).toBeVisible();
+});
+
+test('summary shows API description, classification, reporter and dispatch details in a larger card', async ({
+  page,
+}) => {
+  const incident = mapIncidents[0];
+  await page.route(`**/api/v1/incidents/${incident.id}`, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          ...incident,
+          createdAt: incident.receivedAt,
+          locationDescription: incident.location,
+          incidentType: { id: 'fire', code: 'FIRE', name: 'Cháy nổ (PCCC)' },
+          reporter: { id: 'reporter', fullName: 'Người báo cáo kiểm thử', phone: null },
+          updatedAt: '2026-12-17T03:30:00Z',
+          dispatches: [
+            {
+              id: 'dispatch',
+              status: 'EN_ROUTE',
+              assignedAt: incident.receivedAt,
+              unit: { id: 'unit', name: 'Đội PCCC kiểm thử', type: 'FIRE_FIGHTING' },
+            },
+          ],
+          version: 1,
+        },
+      },
+    }),
+  );
+  await page.reload();
+  await page.getByRole('button', { name: `Định vị ${incident.code}`, exact: true }).click();
+  const summary = page.getByRole('region', { name: `Tóm tắt ${incident.code}`, exact: true });
+  await expect(summary).toContainText(incident.description);
+  await expect(summary).toContainText('Cháy nổ (PCCC)');
+  await expect(summary).toContainText('Người báo cáo kiểm thử');
+  await expect(summary).toContainText('Đội PCCC kiểm thử');
+  await expect(summary).toContainText('Đang di chuyển');
+  await expect(summary).toContainText('10:30');
+  await expect(summary.getByText('Ảnh minh họa', { exact: true })).toHaveCount(0);
+  expect((await summary.boundingBox())!.width).toBe(440);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const bounds = (await summary.boundingBox())!;
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  await expect(summary.getByRole('link', { name: 'Xem chi tiết', exact: true })).toBeVisible();
+});
+
+test('edge dots locate incidents outside the viewport and follow current filters on desktop and mobile', async ({
+  page,
+}) => {
+  const items = mapIncidents.slice(0, 2).map((item, index) => ({
+    ...item,
+    latitude: index === 0 ? 10.9 : 10.7625,
+    longitude: index === 0 ? 106.66 : 106.9,
+    createdAt: item.receivedAt,
+    locationDescription: item.location,
+    incidentType: { id: item.category, code: item.category, name: item.category },
+    version: 1,
+  }));
+  await page.route('**/api/v1/incidents**', (route) => {
+    const detail = items.find((item) =>
+      new URL(route.request().url()).pathname.endsWith(`/${item.id}`),
+    );
+    return route.fulfill({
+      json: detail
+        ? { success: true, data: detail }
+        : {
+            success: true,
+            data: items,
+            meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+          },
+    });
+  });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.reload();
+    const dots = page.getByRole('button', { name: /^Đến sự cố .* ngoài khung hình$/ });
+    await expect(dots).toHaveCount(2);
+    const dot = page.getByRole('button', {
+      name: `Đến sự cố ${items[0].code} ngoài khung hình`,
+      exact: true,
+    });
+    await expect(dot).toBeVisible();
+    const bounds = (await dot.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+    await dot.click();
+    await expect(
+      page.getByRole('region', { name: `Tóm tắt ${items[0].code}`, exact: true }),
+    ).toBeVisible();
+    await expect(dot).toHaveCount(0);
+    await page.getByRole('button', { name: 'Đóng tóm tắt sự cố', exact: true }).click();
+    if (width < 768) await page.getByRole('button', { name: /Danh sách \(/ }).click();
+    await page.getByRole('textbox', { name: 'Tìm sự cố hoặc lực lượng' }).fill('no-match-edge');
+    if (width < 768)
+      await page.getByRole('button', { name: 'Đóng giám sát sự cố', exact: true }).click();
+    await expect(dots).toHaveCount(0);
+  }
+});
+
+test('monitoring panel collapses and restores without losing filters or map selection', async ({
+  page,
+}) => {
+  for (const width of [1440, 900]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.getByRole('textbox', { name: 'Tìm sự cố hoặc lực lượng' }).fill('khoi boc');
+    const map = page.getByRole('region', { name: 'Bản đồ Leaflet điều hành' });
+    const before = await map.boundingBox();
+    await page.getByRole('button', { name: 'Đóng giám sát sự cố', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Danh sách điều hành' })).toBeHidden();
+    await expect
+      .poll(async () => (await map.boundingBox())!.width)
+      .toBeGreaterThan(before!.width + 250);
+    await expect(page.getByRole('button', { name: 'Sự cố SC-8921', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Mở giám sát sự cố', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: 'Tìm sự cố hoặc lực lượng' })).toHaveValue(
+      'khoi boc',
+    );
+    await expect(page.locator('.operator-map-incident-card')).toHaveCount(1);
+    await expect.poll(async () => (await map.boundingBox())!.width).toBe(before!.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  }
 });
 
 test('filters without accents, by radius and status, and handles empty results', async ({
@@ -126,20 +266,82 @@ test('filters without accents, by radius and status, and handles empty results',
   await expect(page.locator('.operator-map-list-panel > footer')).toContainText('21 sự cố');
 });
 
-test('expands real clusters, zooms and fits all visible incidents', async ({ page }) => {
+test('opens cluster incident list, zooms and fits all visible incidents', async ({ page }) => {
   await page.getByRole('button', { name: 'Đóng tóm tắt sự cố' }).click();
-  await page.getByRole('button', { name: 'Đóng cảnh báo mẫu' }).click();
+  await page.getByRole('button', { name: 'Đóng cảnh báo gần nhất' }).click();
   await expect(page.getByRole('button', { name: 'Mở cụm 5 sự cố', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Mở cụm 5 sự cố', exact: true }).click();
-  await expect(page.getByTestId('map-zoom-level')).toHaveText('Zoom 19');
-  await expect(page.getByRole('button', { name: /^Mở cụm / })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Sự cố SC-/ })).toHaveCount(21);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('5 sự cố tại khu vực này');
+  await expect(dialog.getByRole('button', { name: /^Xem sự cố / })).toHaveCount(5);
+  const first = dialog.getByRole('button', { name: /^Xem sự cố / }).first();
+  const code = (await first.getAttribute('aria-label'))!.replace('Xem sự cố ', '');
+  await first.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('region', { name: `Tóm tắt ${code}`, exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Xem toàn bộ sự cố', exact: true }).click();
   await expect(page.getByTestId('map-zoom-level')).not.toHaveText('Zoom 19');
   await page.getByRole('button', { name: 'Về tâm khu vực', exact: true }).click();
   await expect(page.getByTestId('map-zoom-level')).toHaveText('Zoom 16');
   await page.getByRole('button', { name: 'Phóng to bản đồ', exact: true }).click();
   await expect(page.getByTestId('map-zoom-level')).toHaveText('Zoom 17');
+});
+
+test('coincident incidents remain accessible at maximum zoom with grouping disabled', async ({
+  page,
+}) => {
+  const items = mapIncidents.slice(0, 2).map((item) => ({
+    ...item,
+    latitude: mapIncidents[0].latitude,
+    longitude: mapIncidents[0].longitude,
+    createdAt: item.receivedAt,
+    locationDescription: item.location,
+    incidentType: { id: item.category, code: item.category, name: item.category },
+    version: 1,
+  }));
+  await page.route('**/api/v1/incidents**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const detail = items.find((item) => path.endsWith(`/${item.id}`));
+    return route.fulfill({
+      json: detail
+        ? { success: true, data: detail }
+        : {
+            success: true,
+            data: items,
+            meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+          },
+    });
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Xem toàn bộ sự cố', exact: true }).click();
+  await page.getByRole('button', { name: 'Gom cụm', exact: true }).click();
+  await expect(page.getByTestId('map-zoom-level')).toHaveText('Zoom 17');
+  for (const zoom of [18, 19]) {
+    await page.getByRole('button', { name: 'Phóng to bản đồ', exact: true }).click();
+    await expect(page.getByTestId('map-zoom-level')).toHaveText(`Zoom ${zoom}`);
+  }
+  await expect(page.getByTestId('map-zoom-level')).toHaveText('Zoom 19');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const item of items) {
+      await page.getByRole('button', { name: 'Mở cụm 2 sự cố', exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      for (const entry of items) {
+        await expect(dialog).toContainText(entry.title);
+        await expect(
+          dialog.getByRole('button', { name: `Xem sự cố ${entry.code}`, exact: true }),
+        ).toContainText(entry.status);
+      }
+      const bounds = (await dialog.boundingBox())!;
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+      await dialog.getByRole('button', { name: `Xem sự cố ${item.code}`, exact: true }).click();
+      await expect(
+        page.getByRole('region', { name: `Tóm tắt ${item.code}`, exact: true }),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Đóng tóm tắt sự cố', exact: true }).click();
+    }
+  }
 });
 
 test('toggles units and inspects unit details', async ({ page }) => {
@@ -182,23 +384,43 @@ test('opens API suggestions in the shared dialog without mock dispatch or cancel
   await expect(trigger).toBeFocused();
 });
 
-test('switches basemaps and provides a useful fallback when street tiles fail', async ({
-  page,
-}) => {
-  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
-  await page.getByRole('button', { name: 'Tối giản', exact: true }).click();
+test('switches between street and satellite basemaps', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Chiến thuật', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Tối giản', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Đường phố', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: 'Vệ tinh', exact: true }).click();
   await expect(page.locator('.operator-map-leaflet-wrapper')).toHaveAttribute(
     'data-basemap',
-    'minimal',
+    'satellite',
   );
+  await expect(page.locator('.leaflet-tile-loaded').first()).toHaveAttribute(
+    'src',
+    /World_Imagery\/MapServer\/tile\//,
+  );
+  await expect(page.getByRole('link', { name: 'Esri', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sự cố SC-8921', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Đường phố', exact: true }).click();
+  await expect(page.locator('.leaflet-tile-loaded').first()).toHaveAttribute(
+    'src',
+    /tile\.openstreetmap\.org/,
+  );
+});
+
+test('offers the other basemap when street or satellite tiles fail', async ({ page }) => {
+  await page.route('https://services.arcgisonline.com/**', (route) => route.abort());
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
+  await page.reload();
   await expect(page.locator('.operator-map-tile-error')).toContainText(
     'Chưa tải được nền đường phố',
   );
-  await expect(page.getByRole('link', { name: 'OpenStreetMap', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Dùng sơ đồ chiến thuật', exact: true }).click();
-  await expect(page.locator('.operator-map-leaflet .leaflet-image-layer')).toBeVisible();
-  await expect(page.locator('.operator-map-tile-error')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Chuyển sang vệ tinh', exact: true }).click();
+  await expect(page.locator('.operator-map-tile-error')).toContainText('Chưa tải được nền vệ tinh');
+  await expect(
+    page.getByRole('button', { name: 'Chuyển sang đường phố', exact: true }),
+  ).toBeVisible();
 });
 
 test('mobile toggles list/map, resizes Leaflet and keeps dispatch within viewport', async ({
@@ -209,6 +431,11 @@ test('mobile toggles list/map, resizes Leaflet and keeps dispatch within viewpor
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
+    await expect(page.getByRole('region', { name: 'Bản đồ Leaflet điều hành' })).toBeVisible();
+    await page.getByRole('button', { name: /Danh sách \(/ }).click();
+    await expect(page.locator('.operator-map-list-panel')).toBeVisible();
+    await page.getByRole('button', { name: 'Đóng giám sát sự cố', exact: true }).click();
+    await expect(page.locator('.operator-map-list-panel')).toBeHidden();
     await expect(page.getByRole('region', { name: 'Bản đồ Leaflet điều hành' })).toBeVisible();
     await page.getByRole('button', { name: /Danh sách \(/ }).click();
     await expect(page.locator('.operator-map-list-panel')).toBeVisible();

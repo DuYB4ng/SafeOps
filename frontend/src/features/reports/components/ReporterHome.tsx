@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import {
   Camera,
+  ArrowUpRight,
+  Clock3,
   FilePlus2,
   LayoutGrid,
   List,
@@ -169,20 +171,47 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
             {reports.length === 0 && <p>Không tìm thấy báo cáo.</p>}
             <div className="reporter-card-grid" data-view={view}>
               {reports.map((report) => (
-                <article className="reporter-report-card p-4" key={report.id}>
-                  <Badge>{alertLabels[report.status]}</Badge>
-                  {report.priority && <SeverityBadge priority={report.priority} />}
-                  <h3 className="my-2 font-semibold">
+                <article
+                  className="reporter-live-card flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-sm"
+                  key={report.id}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge>{alertLabels[report.status]}</Badge>
+                    {report.priority && <SeverityBadge priority={report.priority} />}
+                  </div>
+                  <h3 className="break-words text-lg font-semibold leading-7 hover:text-primary">
                     <Link href={`/${report.id}`}>{reportHeading(report.description)}</Link>
                   </h3>
-                  <p>{report.incidentType?.name ?? 'Chưa phân loại'}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {report.incidentType?.name ?? 'Chưa phân loại'}
+                  </p>
                   {report.locationDescription && (
-                    <p>
-                      <MapPin className="inline" size={14} /> {report.locationDescription}
+                    <p className="flex items-start gap-2 text-sm leading-6 text-muted-foreground">
+                      <MapPin className="mt-1 shrink-0" size={14} />{' '}
+                      <span className="break-words">{report.locationDescription}</span>
                     </p>
                   )}
-                  <time dateTime={report.receivedAt}>{formatReportTime(report.receivedAt)}</time>
-                  <p>{report.attachments.length} ảnh đính kèm</p>
+                  <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock3 size={14} />
+                      <time dateTime={report.receivedAt}>
+                        {formatReportTime(report.receivedAt)}
+                      </time>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Camera size={14} />
+                      {report.attachments.length} ảnh đính kèm
+                    </span>
+                  </div>
+                  <footer className="mt-auto border-t border-border pt-3">
+                    <Link
+                      className="inline-flex items-center gap-2 text-sm font-medium text-primary"
+                      href={`/${report.id}`}
+                    >
+                      Xem chi tiết
+                      <ArrowUpRight size={16} />
+                    </Link>
+                  </footer>
                 </article>
               ))}
             </div>

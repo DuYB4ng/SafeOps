@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import Link from 'next/link';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -14,7 +14,8 @@ export type SidebarItem = {
   badgeDot?: boolean;
 };
 
-type SidebarProps = {
+export type SidebarProps = {
+  elementRef?: Ref<HTMLElement>;
   items: readonly SidebarItem[];
   activeId: string;
   onNavigate?: (id: string) => void | boolean;
@@ -26,6 +27,7 @@ type SidebarProps = {
 };
 
 export function Sidebar({
+  elementRef,
   items,
   activeId,
   onNavigate,
@@ -37,6 +39,7 @@ export function Sidebar({
 }: SidebarProps) {
   return (
     <aside
+      ref={elementRef}
       className={cn('safeops-sidebar', className)}
       data-variant={variant}
       data-figma-node="13:29"

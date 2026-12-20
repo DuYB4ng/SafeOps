@@ -63,6 +63,19 @@ export class UsersService {
     });
   }
 
+  async activeOperatorIds(manager: EntityManager): Promise<string[]> {
+    return this.activeRoleIds(manager, [UserRole.OPERATOR]);
+  }
+
+  async activeRoleIds(manager: EntityManager, roles: readonly UserRole[]): Promise<string[]> {
+    const users = await manager.getRepository(User).find({
+      where: { role: In([...roles]), isActive: true },
+      select: { id: true },
+      order: { id: 'ASC' },
+    });
+    return users.map((user) => user.id);
+  }
+
   async createReporter(input: {
     email: string;
     passwordHash: string;

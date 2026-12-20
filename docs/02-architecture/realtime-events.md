@@ -273,6 +273,8 @@ Người phát sự kiện nội bộ phải **đính kèm sẵn** danh sách ng
 
 Phát bởi tác vụ định kỳ của module `sla` (xem `incident-state-machine.md` mục 8), mỗi vi phạm một lần. Không dùng hàng đợi.
 
+Quyết định E8 ngày 15/12/2026: SLA dùng chung writer của NotificationsService để lưu các thông báo cá nhân **trong cùng transaction với cờ breach**; lỗi lưu thông báo phải rollback cờ để lần quét sau thử lại. Chỉ sau commit mới phát `sla.breached` theo role và `notification.created` theo user. Không đăng ký thêm listener lưu lại notification từ `sla.breached`, tránh ghi hai lần. Các loại thông báo khác do listener lưu qua cùng writer. Không có outbox/replay bền vững trong MVP; lỗi phát sau commit được log, thông báo vẫn đọc được qua REST.
+
 ---
 
 ## 6. Phía frontend

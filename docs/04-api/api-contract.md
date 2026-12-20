@@ -138,6 +138,8 @@ Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng 
 
 ### 3.4 Tiếp nhận cảnh báo (`/api/v1/alerts`)
 
+**Bổ sung phục vụ kiểm tra ảnh cảnh báo (15/12/2026, theo yêu cầu người dùng):** `GET /alerts/:id` thực thi quyền đã nêu trong bảng: OPERATOR/COMMANDER đọc cảnh báo chưa xóa mềm; REPORTER chỉ đọc cảnh báo của mình. Chi tiết trả metadata `attachments` (id, filePath, originalName, fileSize, mimeType), không trả thông tin liên hệ nội bộ. `GET /uploads/:id` bổ sung đọc ảnh Reporter đã liên kết với Alert chưa xóa mềm cho OPERATOR/COMMANDER; backend tra chủ sở hữu từ quan hệ Alert–Attachment, không nhận owner từ client. Không mở quyền này cho ADMIN, RESPONDER hoặc REPORTER khác; upload chưa liên kết vẫn chỉ người tải được đọc. Ảnh trả `Cache-Control: private, no-store`; các quyền ảnh Dispatch hiện hữu giữ nguyên. Không thêm endpoint hoặc schema.
+
 | Phương thức | Đường dẫn                            | Vai trò                                          | Mô tả                                         |
 | ----------- | ------------------------------------ | ------------------------------------------------ | --------------------------------------------- |
 | `POST`      | `/api/v1/alerts`                     | REPORTER                                         | Gửi báo cáo của chính mình                    |
@@ -146,9 +148,9 @@ Role, khóa tài khoản hoặc đổi unit của RESPONDER được lưu cùng 
 | `GET`       | `/api/v1/alerts`                     | OPERATOR, COMMANDER                              | Lấy hàng đợi cảnh báo (chờ xác nhận)          |
 | `GET`       | `/api/v1/alerts/my-reports`          | REPORTER                                         | Lấy danh sách báo cáo do tài khoản tự gửi     |
 | `GET`       | `/api/v1/alerts/:id`                 | OPERATOR, COMMANDER, REPORTER (chỉ xem của mình) | Chi tiết cảnh báo                             |
-| `POST`      | `/api/v1/alerts/:id/confirm`         | OPERATOR, COMMANDER                              | Xác nhận cảnh báo -> Tạo sự cố (Incident)     |
-| `POST`      | `/api/v1/alerts/:id/dismiss`         | OPERATOR, COMMANDER                              | Loại bỏ cảnh báo (bắt buộc kèm lý do)         |
-| `POST`      | `/api/v1/alerts/:id/merge`           | OPERATOR, COMMANDER                              | Gộp cảnh báo vào sự cố đang hoạt động         |
+| `POST`      | `/api/v1/alerts/:id/confirm`         | OPERATOR                                         | Xác nhận cảnh báo -> Tạo sự cố (Incident)     |
+| `POST`      | `/api/v1/alerts/:id/dismiss`         | OPERATOR                                         | Loại bỏ cảnh báo (bắt buộc kèm lý do)         |
+| `POST`      | `/api/v1/alerts/:id/merge`           | OPERATOR                                         | Gộp cảnh báo vào sự cố đang hoạt động         |
 | `GET`       | `/api/v1/alerts/:id/check-duplicate` | OPERATOR, COMMANDER                              | Kiểm tra các sự cố tương đồng lân cận         |
 
 ---
@@ -194,6 +196,14 @@ Mỗi bản ghi trả `id`, `name`, `type`, `status`, `area`, `contactInfo`, `la
 
 ### 3.7 Điều phối lực lượng (`/api/v1/dispatches`)
 
+**E6 — contract triển khai (13/12/2026):** theo lựa chọn của người dùng, version là tùy chọn để tương thích payload hiện có. `POST /dispatches` nhận `incidentId`, `unitId`, `instruction?` (tối đa 10.000 ký tự), `incidentVersion?`, `unitVersion?`; trả 201. Mỗi request tạo đúng một lệnh. Các action nhận `version?` của Dispatch; decline/cancel bắt buộc `reason` không rỗng (thiếu trả 422 REASON_REQUIRED), done nhận `resultNote?` và `attachmentIds?` (tối đa 5 UUIDv7 không trùng). Sai kiểu/field dư trả 400. Không gửi version vẫn được bảo vệ bằng row lock và UPDATE có điều kiện id+version; version được gửi mà lệch trả 409 CONCURRENT_MODIFICATION.
+
+`GET /dispatches/my-tasks?page=1&limit=20&status=...` phân trang trong phạm vi Unit hiện tại của RESPONDER, mới nhất trước (assignedAt rồi id); không nhận unitId từ client. GET detail và các action trả allowlist: id, incidentId, unitId, status, instruction, các mốc thời gian, version, resultNote/declineReason/cancelReason, attachments, allowedActions; tóm tắt Incident chỉ gồm mã/tiêu đề/loại/priority/trạng thái/vị trí và Unit chỉ gồm id/name/type/status. Không trả raw User/Unit, số điện thoại Reporter hoặc nhật ký nội bộ. RESPONDER xem được cả lệnh đã kết thúc của Unit mình; role sai trả 403 FORBIDDEN_ROLE, Unit khác trả 403 FORBIDDEN_SCOPE, bản ghi không có/đã xóa mềm trả 404. allowedActions của RESPONDER đúng Unit là ACCEPT/DECLINE, EN_ROUTE, ON_SCENE hoặc DONE theo trạng thái; OPERATOR/COMMANDER chỉ có CANCEL khi lệnh active.
+
+Giao lệnh chỉ cho Incident CONFIRMED/DISPATCHED/IN_PROGRESS và Unit AVAILABLE chưa có lệnh active; gợi ý E5 là snapshot nên kiểm tra lại dưới khóa. Mọi mutation dùng cùng transaction và thứ tự INCIDENT → DISPATCH → UNIT; không khóa ngược Dispatch từ thao tác ca trực E5. Kết thúc lệnh chỉ giải phóng Unit khi hết active; Incident suy diễn bằng hàm dùng chung trên toàn bộ lệnh chưa xóa mềm, giữ mốc lần đầu/SLA và không tự CLOSED. Ghi audit cùng manager; lỗi audit rollback mọi dữ liệu/version, không emit. Domain events và thông báo giao/từ chối/hoàn tất/thu hồi chỉ phát sau commit; notification.created chỉ sau khi lưu notification.
+
+Ảnh DONE phải là upload R2 của chính người gửi; backend tra metadata từ storage, không tin metadata/đường dẫn client. Liên kết dispatch_attachments nằm trong transaction DONE. GET /uploads/:id giữ quyền người tải và bổ sung đọc ảnh đã liên kết cho OPERATOR/COMMANDER hoặc RESPONDER đúng Unit của Dispatch chưa xóa mềm; vai trò khác không được mở rộng quyền. Không thêm bảng, endpoint hoặc quyền quản trị mới. Bucket chưa cấu hình/lỗi trả 503, upload không thuộc người gửi/không có trả 404; transaction DONE không ghi một phần nếu ảnh không hợp lệ.
+
 | Phương thức | Đường dẫn                         | Vai trò                                           | Mô tả                                   |
 | ----------- | --------------------------------- | ------------------------------------------------- | --------------------------------------- |
 | `POST`      | `/api/v1/dispatches`              | OPERATOR, COMMANDER                               | Giao lệnh điều phối cho một lực lượng   |
@@ -210,10 +220,10 @@ Mỗi bản ghi trả `id`, `name`, `type`, `status`, `area`, `contactInfo`, `la
 
 ### 3.8 Đính kèm & Tải file (`/api/v1/uploads`)
 
-| Phương thức | Đường dẫn             | Vai trò                   | Mô tả                                    |
-| ----------- | --------------------- | ------------------------- | ---------------------------------------- |
-| `POST`      | `/api/v1/uploads`     | Authenticated             | Tải lên 1 ảnh hiện trường (giới hạn 5MB) |
-| `GET`       | `/api/v1/uploads/:id` | Authenticated (người tải) | Đọc ảnh đã tải qua backend               |
+| Phương thức | Đường dẫn             | Vai trò                                   | Mô tả                                    |
+| ----------- | --------------------- | ----------------------------------------- | ---------------------------------------- |
+| `POST`      | `/api/v1/uploads`     | Authenticated                             | Tải lên 1 ảnh hiện trường (giới hạn 5MB) |
+| `GET`       | `/api/v1/uploads/:id` | Authenticated (theo phạm vi ảnh tại §4.5) | Đọc ảnh đã tải qua backend               |
 
 ---
 
@@ -230,12 +240,13 @@ Mỗi bản ghi trả `id`, `name`, `type`, `status`, `area`, `contactInfo`, `la
 
 ### 3.10 Thống kê & Dashboard (`/api/v1/statistics`)
 
-| Phương thức | Đường dẫn                              | Vai trò                    | Mô tả                                      |
-| ----------- | -------------------------------------- | -------------------------- | ------------------------------------------ |
-| `GET`       | `/api/v1/statistics/overview`          | OPERATOR, COMMANDER, ADMIN | Số liệu tổng quan (thẻ card dashboard)     |
-| `GET`       | `/api/v1/statistics/incidents-by-type` | OPERATOR, COMMANDER, ADMIN | Biểu đồ sự cố theo phân loại               |
-| `GET`       | `/api/v1/statistics/response-times`    | COMMANDER, ADMIN           | Chỉ số thời gian phản hồi trung bình & SLA |
-| `GET`       | `/api/v1/statistics/sla-breached`      | OPERATOR, COMMANDER, ADMIN | Danh sách các sự cố / cảnh báo vi phạm SLA |
+| Phương thức | Đường dẫn                               | Vai trò                    | Mô tả                                      |
+| ----------- | --------------------------------------- | -------------------------- | ------------------------------------------ |
+| `GET`       | `/api/v1/statistics/overview`           | OPERATOR, COMMANDER, ADMIN | Số liệu tổng quan (thẻ card dashboard)     |
+| `GET`       | `/api/v1/statistics/incidents-by-type`  | OPERATOR, COMMANDER, ADMIN | Biểu đồ sự cố theo phân loại               |
+| `GET`       | `/api/v1/statistics/incidents-timeline` | OPERATOR, COMMANDER, ADMIN | Số sự cố theo ngày trong kỳ                |
+| `GET`       | `/api/v1/statistics/response-times`     | COMMANDER, ADMIN           | Chỉ số thời gian phản hồi trung bình & SLA |
+| `GET`       | `/api/v1/statistics/sla-breached`       | OPERATOR, COMMANDER, ADMIN | Danh sách các sự cố / cảnh báo vi phạm SLA |
 
 ---
 
@@ -334,6 +345,22 @@ Mỗi request cần xác thực gắn với revision của phiên khi gửi. Cli
 
 ### 4.2 Module Alerts
 
+#### `GET /api/v1/alerts`
+
+Hàng đợi dành cho `OPERATOR` và `COMMANDER` dùng Bearer JWT. Thiếu phiên hợp lệ trả `401`, sai vai trò trả `403 FORBIDDEN_ROLE`.
+
+- Query nhận `status` (`NEW` mặc định, `CONFIRMED`, `DISMISSED`, `MERGED`) và `page`, `limit` theo §2.2. Query không hợp lệ trả `400 VALIDATION_FAILED`.
+- Kết quả `200` dùng envelope phân trang §2.2. Mỗi phần tử gồm `id`, `source`, `description`, `status`, `priority`, `incidentType` (`{ id, code, name }`), `locationDescription`, `receivedAt`, `handledAt`. Phân loại, ưu tiên, mô tả vị trí và thời điểm xử lý có thể là `null`. Thời điểm dùng ISO 8601. Danh sách bỏ qua cảnh báo đã xóa mềm và không trả thông tin liên hệ.
+- Thứ tự là `CRITICAL`, `HIGH`, `MEDIUM`, `LOW` rồi chưa phân mức. Trong cùng mức, cảnh báo nhận trước đứng trước. Khi trùng thời điểm, sắp theo `id` tăng dần để phân trang ổn định. FE tính thời gian chờ từ `receivedAt` đến thời điểm hiện tại hoặc `handledAt` nếu đã xử lý.
+- Mỗi phần tử trả `allowedActions`. Với OPERATOR và cảnh báo `NEW`, mảng gồm `CONFIRM`, `DISMISS`, `MERGE`. Với COMMANDER hoặc cảnh báo đã xử lý, mảng rỗng. UI dùng trường này để hiển thị nút xử lý. Quyền xem hàng đợi và kiểm tra trùng vẫn dành cho cả hai vai trò.
+
+#### `GET /api/v1/alerts/:id/check-duplicate`
+
+JWT bắt buộc cho `OPERATOR` và `COMMANDER`. Kết quả chỉ gợi ý các bản ghi cùng loại trong bán kính tối đa 100 m và lệch tối đa 10 phút so với thời điểm nhận Alert đang kiểm tra. Với Incident, dùng thời điểm tạo. Alert ứng viên phải là `NEW`; Incident ứng viên phải ở `NEW`, `CONFIRMED`, `DISPATCHED` hoặc `IN_PROGRESS`.
+
+- `200 OK` trả `data.alerts` gồm `id`, `description`, `receivedAt`, `distanceMeters`; `data.incidents` gồm `id`, `code`, `title`, `status`, `createdAt`, `distanceMeters`. Mỗi mảng sắp theo khoảng cách rồi ID. Cảnh báo chưa có loại trả hai mảng rỗng.
+- UUID sai trả `400`, thiếu phiên trả `401`, sai vai trò trả `403`. Alert không tồn tại hoặc đã xóa mềm trả `404`. Bản ghi đã xóa mềm và Alert đang kiểm tra bị loại khỏi kết quả.
+
 #### `POST /api/v1/alerts`
 
 - **Request Body:**
@@ -411,7 +438,7 @@ Thành công trả `201 Created` theo định dạng §2 với `data` gồm `id`
 
 #### `POST /api/v1/alerts/:id/confirm`
 
-Xác nhận cảnh báo và chuyển thành sự cố:
+JWT bắt buộc. OPERATOR xác nhận Alert `NEW` thành Incident `CONFIRMED`. Request yêu cầu `title`. Loại, ưu tiên và vị trí mặc định lấy từ Alert. Muốn sửa tọa độ phải gửi cả `latitude` và `longitude`. Backend tạo Incident, liên kết Alert, sao chép metadata ảnh và ghi audit trong một transaction rồi phát sự kiện sau commit.
 
 - **Request Body:**
 
@@ -442,6 +469,8 @@ Xác nhận cảnh báo và chuyển thành sự cố:
 
 #### `POST /api/v1/alerts/:id/dismiss`
 
+JWT bắt buộc và chỉ `OPERATOR` được gọi. Chuyển Alert từ `NEW` sang `DISMISSED`, lưu lý do đã bỏ khoảng trắng đầu/cuối và thời điểm xử lý. Backend phát sự kiện nội bộ `alert.resolved` sau commit.
+
 - **Request Body:**
 
 ```json
@@ -449,6 +478,24 @@ Xác nhận cảnh báo và chuyển thành sự cố:
   "reason": "Báo nhầm, khói do công nhân hàn xì có giấy phép."
 }
 ```
+
+Thành công trả `200 OK` với `data` gồm `alertId`, `status: "DISMISSED"`, `dismissReason` và `handledAt` (ISO 8601).
+
+| Tình huống                                    | Phản hồi                                     |
+| --------------------------------------------- | -------------------------------------------- |
+| Thiếu phiên hoặc sai vai trò                  | `401 UNAUTHORIZED` hoặc `403 FORBIDDEN_ROLE` |
+| UUID hoặc DTO không hợp lệ                    | `400 VALIDATION_FAILED`                      |
+| Alert không tồn tại hoặc đã xóa mềm           | `404 NOT_FOUND`                              |
+| Alert đã rời trạng thái `NEW`                 | `409 INVALID_TRANSITION`                     |
+| Thiếu lý do, `null`, hoặc chỉ có khoảng trắng | `422 REASON_REQUIRED`                        |
+
+#### `POST /api/v1/alerts/:id/merge`
+
+JWT bắt buộc. OPERATOR gửi `{ "targetIncidentId": "UUID" }` để gộp Alert `NEW` vào Incident ở `NEW`, `CONFIRMED`, `DISPATCHED` hoặc `IN_PROGRESS`. Backend liên kết Alert và ghi audit trong một transaction rồi phát sự kiện sau commit. Thành công trả `200` với `data` gồm `alertId`, `incidentId`, `incidentCode` và `status: "MERGED"`.
+
+Confirm và Merge trả `401` khi thiếu phiên hợp lệ, `403 FORBIDDEN_ROLE` khi sai vai trò, `400 VALIDATION_FAILED` khi UUID hoặc DTO sai, `404 NOT_FOUND` khi không tìm thấy bản ghi hoặc bản ghi đã xóa mềm, và `409 INVALID_TRANSITION` nếu Alert đã xử lý hoặc sự cố đích đã rời nhóm trạng thái mở. Confirm trả `422 MISSING_CLASSIFICATION` khi Alert vẫn thiếu loại hoặc ưu tiên sau khi áp dụng dữ liệu request.
+
+Quyền xử lý Alert đã có chốt ngày 14/12/2026 theo FR-ALERT-06 và TR-AL-01/02/03. COMMANDER vẫn có thể xác nhận ngay khi tạo cảnh báo nhập tay theo `POST /api/v1/alerts/manual`.
 
 ---
 
@@ -463,7 +510,7 @@ Xác nhận cảnh báo và chuyển thành sự cố:
 - Scope REPORTER gồm `incident.reporterId` hoặc Alert CONFIRMED/MERGED chưa soft-delete do mình gửi. Scope RESPONDER yêu cầu Dispatch active, chưa soft-delete thuộc `user.unitId`; hết lệnh active thì mất quyền xem. ADMIN chỉ đọc; scope sai `403 FORBIDDEN_SCOPE`, không tìm thấy/soft-deleted `404 NOT_FOUND`. List luôn áp scope trước phân trang; `startDate <= endDate`, search là chuỗi literal không mở wildcard.
 - Detail có attachments và tóm tắt dispatches; không trả raw User/Unit. `reporter.phone` chỉ cho OPERATOR/COMMANDER, không trả trên list. Timeline trả mảng tăng dần `createdAt`, rồi `id`; actor chỉ `id/fullName`. Các route logs sửa/xóa không tồn tại.
 - Số Incident theo ngày `Asia/Ho_Chi_Minh`, cấp trong transaction qua advisory lock theo ngày, lấy MAX cả bản ghi soft-delete; không thêm bảng thứ 13. Các producer tương lai dùng chung allocator. Hết 9999 số/ngày trả `409 INCIDENT_CODE_EXHAUSTED`.
-- Contract nội bộ A4 cho E3: `IncidentsService.createFromAlert(manager, dto, actor, {alertId, reporterId})` chỉ nhận actor OPERATOR và manager đang transaction. Caller E3 chịu trách nhiệm validate/lock Alert NEW, update Alert và attachments cùng manager; creator E4 tạo CONFIRMED + audit và trả `{item,event}`, không tự mở/commit transaction hoặc emit. Caller publish event chỉ sau outer COMMIT. Đây không phải endpoint Alert mới.
+- Contract nội bộ A4 cho E3 có đầu vào `IncidentsService.createFromAlert(manager, dto, actor, {alertId, reporterId, attachments?})` dành cho OPERATOR trong transaction của caller. E3 khóa và cập nhật Alert NEW, cung cấp metadata ảnh và ghi audit liên kết. E4 tạo Incident CONFIRMED, audit tạo sự cố và metadata ảnh cùng manager rồi trả `{item,event}`. E3 phát sự kiện sau commit.
 - Hủy là workflow E4: lock INCIDENT trước, tất cả Dispatch active theo id, sau đó Unit theo id; thu hồi cả ON_SCENE, giữ lệnh terminal và Unit còn lệnh active khác. Notification tối thiểu phục vụ E4: CLOSED → REPORT_UPDATED cho reporter liên quan; Dispatch bị hủy → DISPATCH_CANCELLED cho responder liên quan. Lưu notification trước emit `notification.created`; domain/socket chỉ sau commit. Không bổ sung CRUD E6/E8, SLA cron hoặc frontend.
 - Reopen xóa `resolvedAt`/`closedAt` nhưng giữ `confirmedAt`, các mốc lần đầu, cờ SLA và Dispatch cũ; không gọi derive ngay khi reopen. Socket là tín hiệu làm mới; không có outbox/replay bền vững trong phạm vi này. Lỗi listener sau commit không làm HTTP báo rollback một giao dịch đã commit; ghi log tổng quát để vận hành phát hiện và client đồng bộ lại bằng REST.
 
@@ -724,11 +771,25 @@ MIME khai báo phải khớp chữ ký của ảnh. Dữ liệu multipart không
 
 #### `GET /api/v1/uploads/:id`
 
+Ngoài người tải, OPERATOR/COMMANDER đọc được ảnh Reporter đã liên kết với Alert chưa xóa mềm theo §3.4. Quyền đọc ảnh Dispatch theo §3.7 giữ nguyên. Upload chưa liên kết không được mở cho người khác. Việc xác định người sở hữu ảnh thực hiện hoàn toàn tại backend; client chỉ gửi ID ảnh.
+
 Gửi Access Token qua `Authorization: Bearer ...`. Thành công trả `200` và nội dung ảnh với `Content-Type` tương ứng. Nếu ID không tồn tại trong phạm vi người tải, trả `404 NOT_FOUND`. `filePath` trỏ về API này. Backend đọc từ bucket R2 riêng tư và trả `Cache-Control: private, no-store`. Các Story gắn ảnh vào tài nguyên nghiệp vụ chịu trách nhiệm cấp quyền đọc cho người được phép xem tài nguyên.
 
 ---
 
 ### 4.6 Module Statistics
+
+#### Quy ước E9 (16/12/2026)
+
+- Module chỉ đọc, không ghi cờ SLA/audit/notification và không emit socket. Mỗi request đọc trên một snapshot PostgreSQL `REPEATABLE READ`, read-only; loại bản ghi nghiệp vụ soft-delete, không join User hoặc trả SĐT.
+- Bốn endpoint ngoài overview nhận `period=day|week|month`, mặc định `week`. Đây là cửa sổ **1/7/30 ngày lịch gồm hôm nay**, bắt đầu 00:00 `Asia/Ho_Chi_Minh` và kết thúc tại thời điểm request (bao gồm). Query khác, period sai/rỗng/lặp trả 400. Overview không nhận filter: KPI là trạng thái hiện tại trên toàn bộ dữ liệu chưa soft-delete.
+- Overview: `activeIncidentsCount` gồm NEW/CONFIRMED/DISPATCHED/IN_PROGRESS/RESOLVED (chưa CLOSED/CANCELLED); `criticalIncidentsCount` là phần CRITICAL trong tập đang mở. Alert chờ là NEW, Unit đếm AVAILABLE/BUSY. `slaBreachedCount` là tổng ca cần chú ý: Alert NEW đã có `confirmSlaBreachedAt`, Incident CONFIRMED chưa có `firstDispatchedAt` đã có `dispatchSlaBreachedAt`. Cờ tồn tại sau close/reopen không có nghĩa vẫn là backlog; không đếm terminal. Danh sách/counter dùng cờ E8 đã commit nên có thể chậm tối đa một chu kỳ cron.
+- `incidents-by-type`: cohort Incident `createdAt` trong kỳ, trả `data: [{typeId,typeCode,typeName,count}]`, count là JSON number. Giữ loại cũ kể cả inactive để không mất thống kê lịch sử (catalog không có deleted_at); sort count giảm rồi typeCode/typeId. Không nhân số Incident theo số Alert/Dispatch.
+- `incidents-timeline`: cùng cohort, đếm theo ngày Việt Nam; trả `data: [{date,count}]`, `date` dạng `YYYY-MM-DD`, tăng dần, có đủ 1/7/30 ngày kể cả count 0. Không phải chuỗi thời gian của sự kiện cập nhật status.
+- `sla-breached`: cùng điều kiện backlog như overview, thêm receivedAt (Alert) / confirmedAt (Incident) trong kỳ. Trả `data: [{kind,alertId?,incidentId?,dueAt,overdueMinutes}]`; kind CONFIRM/DISPATCH; dueAt ISO UTC = mốc bắt đầu + ngưỡng theo priority hiện tại (Alert null → MEDIUM). Sort dueAt tăng rồi kind/id; không trả nội dung báo cáo, reporter hoặc lý do nội bộ.
+- `response-times` chỉ COMMANDER/ADMIN; OPERATOR luôn 403. Thời gian phút: confirm = handledAt − receivedAt của Alert CONFIRMED (cohort receivedAt); dispatch = firstDispatchedAt − confirmedAt; on-scene = firstOnSceneAt − firstDispatchedAt; resolution = resolvedAt − firstOnSceneAt (ba cohort theo confirmedAt). Incident CANCELLED bị loại; chỉ lấy cặp mốc đủ, không âm, không ở tương lai; không có mẫu → `null`, không giả thành 0. Là mốc đầu tiên đang lưu, không dựng thêm đồng hồ cho từng vòng reopen.
+- `slaComplianceRatePercent`: đánh giá từng đồng hồ CONFIRM và DISPATCH, không đếm theo số notification. Cohort theo receivedAt/confirmedAt trong kỳ. Mẫu gồm đồng hồ đã hoàn tất hợp lệ hoặc đang chờ đã quá hạn; chưa hết hạn và chưa hoàn tất không tính đạt. Alert đã handled (kể cả dismiss/merge) kết thúc đồng hồ; Incident CANCELLED loại khỏi mẫu. Breach nếu có cờ E8 hoặc elapsed > ngưỡng (đúng hạn vẫn đạt). Compliance = 100 × (eligible − breached)/eligible; mẫu rỗng → null. Bổ sung `slaBreachRatePercent` là tỷ lệ ngược và `falseAlarmRatePercent` = 100 × Alert DISMISSED / Alert đã xử lý (CONFIRMED/DISMISSED/MERGED có handledAt hợp lệ); mẫu rỗng → null. Tỷ lệ báo nhầm là proxy của DISMISSED, không tự kết luận REPORTER gian lận.
+- Số phút/tỷ lệ làm tròn 2 chữ số thập phân; không đổi envelope §2. Không bổ sung schema, cache cố định hoặc endpoint dùng để chuẩn bị test.
 
 #### `GET /api/v1/statistics/overview`
 
@@ -766,6 +827,20 @@ Gửi Access Token qua `Authorization: Bearer ...`. Thành công trả `200` và
 ```
 
 ---
+
+### 4.7 Module Notifications (E8 — 15/12/2026)
+
+Mọi endpoint §3.9 yêu cầu JWT của một trong 5 role, scope cá nhân lấy từ phiên Backend; không nhận `userId` do client truyền.
+
+- `GET /notifications`: `page=1`, `limit=20` (1–100); `isRead=true|false` tùy chọn, bỏ qua nghĩa là cả hai. Chỉ chấp nhận chuỗi boolean chính xác, query lạ/giá trị sai trả 400 `VALIDATION_FAILED`. Sắp xếp `createdAt DESC, id DESC`; trả envelope phân trang §2.2. Item có `id`, `type`, `title`, `body`, `link`, `isRead`, `createdAt`; không trả `userId` hay quan hệ User.
+- `GET /notifications/unread-count`: `data: { count: number }`, chỉ đếm thông báo chưa đọc của người hiện tại.
+- `PATCH /notifications/:id/read`: không cần body; UUID sai trả 400; không tồn tại trả 404 `NOT_FOUND`, của người khác trả 403 `FORBIDDEN_SCOPE`. Thành công 200, `data` là item đã đọc; gọi lại vẫn 200, không tạo thông báo/socket event mới.
+- `POST /notifications/mark-all-read`: không cần body; trả 200, `data: { updatedCount: number }`. UPDATE chỉ thông báo chưa đọc của phiên hiện tại; gọi lại trả 0 nếu không có bản ghi mới.
+- `link` là đường dẫn nội bộ: báo cáo Reporter dùng `/{alertId}`; sự cố liên quan dùng ID Alert của Reporter thay vì ID Incident, Operator dùng `/incidents/{id}`, nhiệm vụ dùng `/my-tasks/{dispatchId}`. FE vẫn kiểm tra route/role trước điều hướng.
+
+SLA dùng hai đồng hồ theo SRS/ERD: Alert NEW từ `receivedAt` (priority null dùng MEDIUM); Incident CONFIRMED từ `confirmedAt` tới `firstDispatchedAt`. Thời hạn phút CRITICAL 2/5, HIGH 5/10, MEDIUM 15/30, LOW 60/120. Chỉ breach khi thời gian hiện tại **lớn hơn** hạn; loại soft-delete/terminal, không reset cờ hoặc mốc đầu khi reopen. Cờ và notification ghi nguyên tử, có khóa row/SKIP LOCKED và kiểm lại trạng thái; không ghi audit vì không chuyển trạng thái nghiệp vụ. Không thêm endpoint cron/statistics hoặc schema. `sla.breached` theo role OPERATOR/COMMANDER, `notification.created` riêng từng user; đã được người dùng xác nhận 15/12/2026.
+
+Để badge tồn tại sau reload, `GET /alerts` bổ sung `confirmSlaBreachedAt: ISO8601|null`, `GET /incidents` bổ sung `dispatchSlaBreachedAt: ISO8601|null` (detail đã có). Giữ nguyên RBAC/scope và các trường hiện có. Scheduler đánh thức mỗi giây, chỉ quét DB khi đủ `SLA_CHECK_INTERVAL_SECONDS`; không chạy chồng một tick đang xử lý.
 
 ## 5. Danh mục mã lỗi nghiệp vụ
 

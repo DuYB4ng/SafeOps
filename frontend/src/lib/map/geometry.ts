@@ -24,14 +24,20 @@ export function clusterMapIncidents(
   const clusters: MarkerCluster[] = [];
   for (const incident of items) {
     const point = project(incident);
+    // Keep coincident markers selectable even when zoom or the toggle disables clustering.
     const existing =
-      enabled && incident.clusterable && incident.id !== selectedId
+      clusters.find((cluster) =>
+        cluster.incidents.some(
+          (item) => item.latitude === incident.latitude && item.longitude === incident.longitude,
+        ),
+      ) ??
+      (enabled && incident.clusterable && incident.id !== selectedId
         ? clusters.find(
             (cluster) =>
               cluster.incidents.every((item) => item.clusterable && item.id !== selectedId) &&
               Math.hypot(cluster.x - point.x, cluster.y - point.y) < threshold,
           )
-        : undefined;
+        : undefined);
     if (existing) {
       const count = existing.incidents.length;
       existing.x = (existing.x * count + point.x) / (count + 1);

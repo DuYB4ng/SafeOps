@@ -175,11 +175,21 @@ test('notification inbox updates the bell and refuses navigation outside SafeOps
 });
 
 for (const role of ['COMMANDER', 'OPERATOR'] as const) {
-  test(`${role} can filter statistics and only authorized roles request response times`, async ({
+  test(`${role} navigates to statistics from sidebar and only authorized roles request response times`, async ({
     page,
   }) => {
     await mockSession(page, role);
     const requested: string[] = [];
+    await page.route('**/api/v1/incidents**', (route) =>
+      route.fulfill({
+        json: { data: [], meta: { page: 1, limit: 10, total: 0, totalPages: 0 } },
+      }),
+    );
+    await page.route('**/api/v1/units**', (route) =>
+      route.fulfill({
+        json: { data: [], meta: { page: 1, limit: 100, total: 0, totalPages: 0 } },
+      }),
+    );
     await page.route('**/api/v1/statistics/*', (route) => {
       const url = new URL(route.request().url());
       const endpoint = url.pathname.split('/').at(-1);
@@ -199,7 +209,13 @@ for (const role of ['COMMANDER', 'OPERATOR'] as const) {
             : [];
       return route.fulfill({ json: { data } });
     });
-    await page.goto('/statistics');
+
+    await page.goto('/dashboard');
+    await page
+      .getByRole('navigation')
+      .getByRole('link', { name: 'Thống kê & SLA', exact: true })
+      .click();
+    await expect(page).toHaveURL('/statistics');
     await expect(page.getByText('An ninh', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Tháng', exact: true }).click();
     await expect(page.getByText('Sự cố trong tháng', { exact: true })).toBeVisible();

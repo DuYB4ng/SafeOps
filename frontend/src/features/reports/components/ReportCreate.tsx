@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   AlertTriangle,
   Building2,
@@ -258,6 +259,60 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
                 </Select>
               </div>
               <div className="reporter-field">
+                <Label htmlFor="report-address">Địa chỉ đường / khu vực</Label>
+                <Input
+                  id="report-address"
+                  aria-describedby="report-address-status"
+                  aria-busy={form.addressResolving}
+                  value={form.values.address ?? ''}
+                  maxLength={200}
+                  onChange={(event) => form.update('address', event.target.value)}
+                  placeholder="Số nhà, tên đường, phường/xã, tỉnh/thành phố"
+                />
+                <div id="report-address-status" className="space-y-2 text-xs" aria-live="polite">
+                  {form.addressResolving ? (
+                    <p role="status">Đang tìm địa chỉ gần vị trí đã chọn…</p>
+                  ) : form.addressLookup.isError ? (
+                    <div>
+                      <p>Chưa tra được địa chỉ. Tọa độ vẫn được giữ, bạn có thể nhập địa chỉ.</p>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        onClick={() => void form.addressLookup.refetch()}
+                      >
+                        Thử tra lại địa chỉ
+                      </Button>
+                    </div>
+                  ) : form.addressLookup.isSuccess && !form.addressLookup.data.length ? (
+                    <p>Chưa tìm thấy địa chỉ gần đây. Vui lòng nhập địa chỉ đường / khu vực.</p>
+                  ) : form.addressLookup.data?.length ? (
+                    <>
+                      <p>Địa chỉ gần đúng từ bản đồ. Kiểm tra hoặc sửa lại trước khi gửi.</p>
+                      {form.addressLookup.data.length > 1 && (
+                        <div className="grid gap-1" aria-label="Gợi ý địa chỉ gần vị trí">
+                          {form.addressLookup.data.slice(1).map((place) => (
+                            <button
+                              key={place.id}
+                              type="button"
+                              className="rounded-md border border-border bg-card px-2 py-2 text-left hover:bg-accent"
+                              onClick={() => form.update('address', place.label)}
+                            >
+                              {place.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <p>Địa chỉ sẽ được gợi ý khi lấy GPS hoặc chọn ghim trên bản đồ.</p>
+                  )}
+                  {form.addressLookup.data?.length ? (
+                    <p className="text-muted-foreground">Địa chỉ: Photon / © OpenStreetMap</p>
+                  ) : null}
+                </div>
+              </div>
+              <div className="reporter-field">
                 <Label htmlFor="report-location">
                   Tầng / Vị trí chi tiết <span>*</span>
                 </Label>
@@ -317,7 +372,11 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
               <Save size={15} />
               Lưu nháp
             </Button>
-            <Button type="submit" className={critical ? 'reporter-submit-critical' : ''}>
+            <Button
+              type="submit"
+              disabled={form.addressResolving}
+              className={critical ? 'reporter-submit-critical' : ''}
+            >
               {critical ? <Siren size={17} /> : <Send size={16} />}
               {critical ? 'Kiểm tra phản ánh khẩn cấp' : 'Kiểm tra & gửi phản ánh'}
             </Button>
@@ -330,7 +389,7 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
           if (!form.submission.isPending) form.setReviewOpen(open);
         }}
       >
-        <DialogContent className="reporter-review-dialog">
+        <DialogContent className="reporter-review-dialog max-h-[85dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Kiểm tra thông tin phản ánh</DialogTitle>
             <DialogDescription>
@@ -350,9 +409,43 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
               <dd>
                 {form.values.latitude.toFixed(5)}, {form.values.longitude.toFixed(5)}
               </dd>
+              <dt>Địa chỉ</dt>
+              <dd>{form.values.address?.trim() || 'Chưa bổ sung địa chỉ đường / khu vực'}</dd>
               <dt>Ảnh đính kèm</dt>
-              <dd>{attachments.images.length} ảnh đã chọn, chưa tải lên</dd>
+              <dd>
+                {attachments.images.length
+                  ? `${attachments.images.length} ảnh minh chứng`
+                  : 'Không có ảnh đính kèm'}
+              </dd>
             </dl>
+            {attachments.images.length > 0 && (
+              <div className="grid grid-cols-2 gap-3" aria-label="Ảnh xem trước khi gửi">
+                {attachments.images.map((image) => (
+                  <figure key={image.id} className="min-w-0 space-y-1">
+                    <Image
+                      src={image.url}
+                      alt={image.file.name}
+                      width={200}
+                      height={140}
+                      unoptimized
+                      className="h-28 w-full rounded-lg border object-cover"
+                    />
+                    <figcaption className="truncate text-xs text-muted-foreground">
+                      {image.file.name}
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground" role="status">
+              {form.submission.isPending
+                ? form.uploadProgress && form.uploadProgress.completed < form.uploadProgress.total
+                  ? `Đang tải ảnh ${form.uploadProgress.completed + 1}/${form.uploadProgress.total}…`
+                  : 'Đang gửi thông tin báo cáo…'
+                : attachments.images.length > 0
+                  ? 'Ảnh sẽ được tải lên và đính kèm khi bạn bấm Gửi báo cáo.'
+                  : 'Kiểm tra thông tin trước khi gửi báo cáo.'}
+            </p>
           </div>
           {form.result && (
             <p className="reporter-form-error" role="alert">

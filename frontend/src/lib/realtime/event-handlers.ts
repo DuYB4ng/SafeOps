@@ -45,6 +45,7 @@ export function getInvalidationKeys<E extends SocketEventName>(
       const data = payload as SocketEventPayloads[typeof SOCKET_EVENTS.DISPATCH_UPDATED];
       return [
         queryKeys.incidents.detail(data.incidentId),
+        queryKeys.dispatches.byIncident(data.incidentId),
         queryKeys.myTasks.all,
         queryKeys.units.all,
         queryKeys.map.all,
@@ -96,26 +97,33 @@ export function createDebouncedInvalidator(
   invalidate: (queryKey: QueryKey) => void,
   delayMs = 300,
 ) {
-  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const pending = new Map<string, { key: QueryKey; timer: ReturnType<typeof setTimeout> }>();
+  const covers = (parent: QueryKey, child: QueryKey) =>
+    parent.length <= child.length &&
+    parent.every((part, index) => JSON.stringify(part) === JSON.stringify(child[index]));
 
   return {
     schedule(keys: readonly QueryKey[]) {
       for (const key of keys) {
-        const serialized = JSON.stringify(key);
-        const existing = timers.get(serialized);
-        if (existing) clearTimeout(existing);
+        const parent = [...pending.values()].find((entry) => covers(entry.key, key));
+        const effectiveKey = parent?.key ?? key;
+        for (const [serialized, entry] of pending) {
+          if (covers(effectiveKey, entry.key)) {
+            clearTimeout(entry.timer);
+            pending.delete(serialized);
+          }
+        }
+        const serialized = JSON.stringify(effectiveKey);
         const timer = setTimeout(() => {
-          timers.delete(serialized);
-          invalidate(key);
+          pending.delete(serialized);
+          invalidate(effectiveKey);
         }, delayMs);
-        timers.set(serialized, timer);
+        pending.set(serialized, { key: effectiveKey, timer });
       }
     },
     clear() {
-      for (const timer of timers.values()) {
-        clearTimeout(timer);
-      }
-      timers.clear();
+      for (const entry of pending.values()) clearTimeout(entry.timer);
+      pending.clear();
     },
   };
 }

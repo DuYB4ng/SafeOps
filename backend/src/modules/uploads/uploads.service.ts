@@ -105,6 +105,7 @@ export class UploadsService implements OnModuleDestroy {
     }
   }
 
+  // Shared by Alert intake and Dispatch evidence; metadata always comes from storage.
   async describeOwned(ownerId: string, id: string) {
     const client = this.getClient();
     try {
@@ -114,17 +115,19 @@ export class UploadsService implements OnModuleDestroy {
       );
       if (
         !isEvidenceMime(ContentType) ||
+        !Number.isInteger(ContentLength) ||
         ContentLength === undefined ||
         ContentLength <= 0 ||
-        ContentLength > MAX_EVIDENCE_BYTES ||
-        !Metadata?.['original-name-base64']
+        ContentLength > MAX_EVIDENCE_BYTES
       )
-        throw new NotFoundException('Image not found.');
+        throw new ServiceUnavailableException('Invalid stored image metadata');
+      if (!Metadata?.['original-name-base64']) throw new NotFoundException('Image not found.');
       return {
         id,
         filePath: `/api/v1/uploads/${id}`,
         originalName: Buffer.from(Metadata['original-name-base64'], 'base64')
-          .toString()
+          .toString('utf8')
+          .replaceAll('\u0000', '')
           .slice(0, 255),
         fileSize: ContentLength,
         mimeType: ContentType,

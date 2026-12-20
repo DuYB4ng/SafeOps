@@ -15,6 +15,20 @@ const actionPaths: Record<ResponderAction, string> = {
 };
 
 export const dispatchesApi = {
+  create(body: { incidentId: string; unitId: string; instruction?: string }) {
+    return apiClient.request<{
+      id: string;
+      incidentId: string;
+      unitId: string;
+      status: 'ASSIGNED';
+      assignedAt: string;
+    }>('/dispatches', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      notify: false,
+    });
+  },
   list(signal: AbortSignal) {
     return apiClient.request<DispatchTask[]>('/dispatches/my-tasks', { signal, notify: false });
   },

@@ -19,6 +19,8 @@ import { AuthModule } from './modules/auth/auth.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { IncidentTypesModule } from './modules/incident-types/incident-types.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
+import { AlertActionsModule } from './modules/alerts/alert-actions.module';
+import { AlertQueueModule } from './modules/alerts/alert-queue.module';
 import { AlertIntakeModule } from './modules/alerts/alert-intake.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { AlertsModule } from './modules/alerts/alerts.module';
@@ -26,6 +28,9 @@ import { IncidentsModule } from './modules/incidents/incidents.module';
 import { IncidentWorkflowsModule } from './modules/incident-workflows/incident-workflows.module';
 import { IncidentNotificationsModule } from './modules/notifications/incident-notifications.module';
 import { UnitsModule } from './modules/units/units.module';
+import { DispatchModule } from './modules/dispatch/dispatch.module';
+import { SlaModule } from './modules/sla/sla.module';
+import { StatisticsModule } from './modules/statistics/statistics.module';
 
 @Module({
   imports: [
@@ -64,6 +69,8 @@ import { UnitsModule } from './modules/units/units.module';
     AuthModule,
     IncidentTypesModule,
     RealtimeModule,
+    AlertActionsModule,
+    AlertQueueModule,
     AlertIntakeModule,
     UploadsModule,
     AlertsModule,
@@ -71,6 +78,9 @@ import { UnitsModule } from './modules/units/units.module';
     IncidentWorkflowsModule,
     IncidentNotificationsModule,
     UnitsModule,
+    DispatchModule,
+    SlaModule,
+    StatisticsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

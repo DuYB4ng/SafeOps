@@ -21,6 +21,8 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user';
 import { MAX_EVIDENCE_BYTES, type EvidenceFile } from './evidence-image';
 import { UploadsService } from './uploads.service';
+import { DispatchEvidenceAccessService } from '../dispatch/dispatch-evidence-access.service';
+import { AlertEvidenceAccessService } from '../alerts/alert-evidence-access.service';
 
 @Injectable()
 class EvidenceFileInterceptor extends FileInterceptor('file', {
@@ -46,7 +48,11 @@ class EvidenceFileInterceptor extends FileInterceptor('file', {
 @ApiBearerAuth()
 @Controller('uploads')
 export class UploadsController {
-  constructor(private readonly uploads: UploadsService) {}
+  constructor(
+    private readonly uploads: UploadsService,
+    private readonly dispatchEvidence: DispatchEvidenceAccessService,
+    private readonly alertEvidence: AlertEvidenceAccessService,
+  ) {}
 
   @Post()
   @ApiConsumes('multipart/form-data')
@@ -64,10 +70,14 @@ export class UploadsController {
 
   @Get(':id')
   @Header('Cache-Control', 'private, no-store')
-  read(
+  async read(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
   ): Promise<StreamableFile> {
-    return this.uploads.read(user.id, id.toLowerCase());
+    const canonical = id.toLowerCase();
+    const linkedOwner =
+      (await this.alertEvidence.ownerForRead(canonical, user)) ??
+      (await this.dispatchEvidence.ownerForRead(canonical, user));
+    return this.uploads.read(linkedOwner ?? user.id, canonical);
   }
 }

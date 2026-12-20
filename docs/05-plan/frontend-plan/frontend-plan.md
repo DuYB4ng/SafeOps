@@ -136,6 +136,8 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S0.4 — Nền móng UI & API Client
 
+**Follow-up Sonner — 15/12/2026:** Người dùng yêu cầu cải thiện màu sắc thông báo; phạm vi Toaster dùng chung, CSS và nút minh họa `/components`, nhánh `fix/fe-operator-ui`, chưa commit/PR. Bật `richColors`, đồng bộ theme sáng/tối, icon, typography, viền màu, khoảng cách và nút đóng; giữ các lời gọi toast nghiệp vụ hiện có. PASS: `corepack pnpm --dir frontend lint`, `typecheck`, `build`; Chromium kiểm tra 4 loại success/info/warning/error có màu nền riêng trên cả light/dark, đóng được và không tràn viewport 390px. 8/8 ca `components.spec.ts` đạt từng ca nhưng Playwright chưa thoát ở teardown trên Windows; không ghi toàn lệnh test PASS. Screenshot tại `output/sonner-*.png` (local). Chưa nghiệm thu lại API/Socket thật; không thay đổi trạng thái Story/G0 hoặc evidence cũ.
+
 **Owner tham chiếu:** FE1+FE2 · **Assignee thực tế:** — · **Status:** DONE
 
 **Branch thực tế / PR / Evidence:** nền tảng từ `2b385d9`, đã có trên `origin/development`. · **Branch gợi ý:** `feature/fe-s0.4-execution`
@@ -155,7 +157,7 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 ### UI Foundation (M0-18 & M0-19) — **DONE**
 
 - [x] Khởi tạo Next.js 16 (App Router, Tailwind CSS v4, shadcn/ui, Font Inter, Playwright tests).
-- [x] Route groups `(auth)` (`/login`, `/register`), `(dashboard)` (`/`, `/dashboard`, `/map`, `/reports/*`), `/components`.
+- [x] Route groups `(auth)` (`/login`, `/register`), `(dashboard)` và `/components`. Route Reporter thực tế là `/`, `/new`, `/[id]`, `/area-map`, `/profile`; checkout không có `/reports/*`.
 - [x] Shared components (`components/ui/`, `components/layout/`, `components/common/` gồm `DispatchDialog`, `IncidentQueueTable`, `EvidenceUploader`, `ConnectionBanner`, `ConnectionBadge`, `SeverityBadge`, `IncidentStatusBadge`).
 - [x] Tầng `services/`, `hooks/`, `types/` cơ bản.
 
@@ -247,7 +249,8 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 **Technical / UI / API Checklist:**
 
 - [x] Nối `POST /api/v1/auth/logout` (xóa phiên + ngắt Socket).
-- [ ] Kiểm tra refresh rotation/401, phiên hết hạn và ngắt socket client.
+- [x] Kiểm tra phía client: refresh/401, phục hồi phiên sau reload, logout, hết hạn/ngắt Socket với fetch/socket giả lập; `auth-client`, `auth-session`, `socket-session` PASS ngày 14/12/2026.
+- [ ] Nghiệm thu refresh rotation/401, hết hạn và ngắt Socket trên browser nối BE thật trong cùng phiên.
 
 **Verification / integration (bổ sung):**
 
@@ -276,6 +279,11 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 - [x] Tạo `src/lib/permissions.ts` (phân quyền route, `BR-09`, menu theo 5 vai trò).
 - [x] Tạo `src/components/common/RouteGuard.tsx` và trang lỗi `403`/`404` (`ErrorState.tsx`, `not-found.tsx`, `forbidden/page.tsx`) bảo vệ route theo phiên Auth.
 - [x] Tích hợp `AppShell` lọc menu `Sidebar` theo role.
+- [x] Follow-up khoảng trống đáy sidebar 10/12/2026: sửa giới hạn chiều cao cố định của lượt trước bằng chiều cao phần workspace thực tế đang hiển thị; cập nhật khi cuộn, resize hoặc nội dung đổi. Sidebar lấp đầy vùng nhìn thấy khi header/banner cuộn khỏi màn hình và dừng trước footer. Áp dụng cho Dashboard/AppShell và workspace Operator, giữ drawer mobile. Evidence: build/TypeScript, lint và 19/19 ca Dashboard/Operator PASS trên Chromium/Next production 3101 với Auth/tile giả lập; có regression đo cạnh trên/dưới sidebar tại đầu/giữa/cuối trang ở 1440×1000 và 1440×600, kiểm tra responsive 320/768/1440px. Nhánh `feature/fe-operator-ui`, chưa commit/PR, chưa nghiệm thu phiên thật; không nâng Story DONE.
+- [x] Follow-up chiều cao sidebar Dashboard 10/12/2026: giới hạn theo viewport sau header/banner, `align-self: flex-start` để không kéo dài theo `.dashboard-body`; sticky và cuộn nội bộ khi màn hình thấp. Chỉ áp dụng desktop từ 768px, giữ drawer mobile. Build/TypeScript và 5/5 Dashboard tests PASS; đo Chromium ở 1440×1000, 1440×600, 768×900 xác nhận chiều cao không theo nội dung, footer truy cập được qua cuộn và sidebar sticky. Auth giả lập, nhánh `feature/fe-operator-ui`, chưa commit/PR; không nâng Story DONE.
+- [x] Follow-up header 10/12/2026: khôi phục `Header variant="dashboard"` bị mất ở Dashboard/AppShell; các trang Operator dùng lại Header gốc với logo, chuông và tài khoản, trải ngang phía trên. Giữ sidebar vừa đồng bộ và giới hạn theme Dashboard trong vùng header để không đổi màu nội dung Operator. Nhánh `feature/fe-operator-ui`, chưa commit/PR. Lint và build/TypeScript PASS; 26 ca components/Dashboard/Operator PASS, chạy lại 3 ca responsive 320/768/1440px sau chỉnh phạm vi CSS. Auth/tile giả lập, chưa nghiệm thu API thật.
+- [x] Follow-up UI 10/12/2026 theo yêu cầu người dùng: dùng chung `DashboardSidebar` / `DashboardSidebarFooter` cho Dashboard, AppShell, map cũ và toàn bộ màn hình Operator; thống nhất ô SAFEOPS SOC, icon/nhãn từ menu role, chiều rộng 256px (224px ở laptop nhỏ), màu hover/active và chấm trạng thái. Bỏ sidebar riêng/logo phụ/thu gọn trên UI Operator; giữ điều hướng xem thử và drawer mobile. Nhánh `feature/fe-operator-ui`, chưa commit/PR; follow-up IN_PROGRESS chờ review/merge, không thay đổi status MERGED của phần nền tảng cũ.
+- Evidence follow-up sidebar: lint và production build (kèm TypeScript) PASS. So sánh computed styles trên 11 URL desktop khớp Dashboard về chiều rộng/padding/font/icon/màu chọn/chấm active. Lượt 48 ca liên quan có 46 PASS, phát hiện drawer Dashboard mobile bị CSS ghi đè và kỳ vọng cũ map 240px; đã sửa CSS và cập nhật test theo chuẩn Dashboard 256px, chạy lại toàn bộ 13 ca Dashboard/map đều PASS. 35 ca còn lại (Operator/components/route guards) đã PASS trong lượt đầu. Chromium/Next production 3101, Auth/tile giả lập; chưa nghiệm thu phiên thật hoặc merge.
 
 **Verification / integration (bổ sung):**
 
@@ -392,6 +400,7 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 **Technical / UI / API Checklist:**
 
 - [ ] Tích hợp `POST /api/v1/uploads` cho `EvidenceUploader` (validate JPEG/PNG/WebP, ≤ 5 MB, ≤ 5 ảnh).
+- [x] UI chọn/kéo thả ảnh, camera, xem trước/xóa ảnh và validation JPEG/PNG/WebP, ≤ 5 MB/ảnh, ≤ 5 ảnh phía client; `reports.spec.ts` PASS ngày 14/12/2026. Chưa upload lên máy chủ.
 - [ ] Kiểm tra metadata/URL theo contract, hiển thị lỗi upload.
 
 **Verification / integration (bổ sung):**
@@ -401,6 +410,10 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S3.2 — Báo cáo Reporter
+
+**Follow-up GPS → địa chỉ và cân bố cục — 15/12/2026:** Người dùng yêu cầu gợi ý địa chỉ theo GPS/ghim và chỉnh detail; nhánh `fix/fe-operator-ui`, chưa commit/PR. Dùng Photon `/reverse` theo tài liệu provider; endpoint `NEXT_PUBLIC_PLACE_REVERSE_URL` mặc định cùng instance với place search. TanStack Query cache theo endpoint/tọa độ, timeout 10s, hủy request cũ; tự điền địa chỉ gần đúng và gợi ý thay thế, giữ chỉnh sửa tay khi kết quả về chậm/refetch, giữ GPS nếu lỗi/rỗng, có retry. Tránh GPS cũ ghi đè ghim/UTH/bản nháp mới. Không đổi endpoint/schema nghiệp vụ; vẫn lưu `locationDescription` hiện hữu. Detail giới hạn 1120px, gộp nội dung/ảnh bên trái và bản đồ readonly/địa chỉ bên phải trong một khung; mobile một cột, ảnh rỗng có empty state. PASS: lint, typecheck, production build; 12/12 Playwright Reporter (12.3s, exit 0) bằng cấu hình tạm `output/reporter-review.config.cjs` không quản lý webServer, Next production 3107; gồm GPS → địa chỉ, chọn gợi ý không đổi tọa độ, manual vs slow response, lỗi/retry, đổi ghim → UTH không nhận địa chỉ cũ và regression upload/list/detail ở 1440/390px. Đã xem screenshot `output/reporter-detail-{1440,390}.png`; API/Auth/geocoder giả lập, tile thật không tải trong môi trường kiểm tra và fallback giữ ghim/tọa độ. NOT RUN: reverse provider trực tiếp và Nest/PostgreSQL/R2 thật; không nâng Story DONE. Config/server tạm được dọn.
+
+**Follow-up địa chỉ, ảnh và bố cục — 15/12/2026:** Theo yêu cầu người dùng trên `fix/fe-operator-ui`, chưa commit/PR. Form bổ sung địa chỉ đường/khu vực (mặc định địa chỉ UTH; xóa khi đổi ghim/GPS, cho người dùng xác nhận lại), lưu cùng vị trí chi tiết vào `locationDescription` hiện hữu, tối đa 500 ký tự; bản nháp cũ vẫn đọc được. Review hiển thị ảnh local và tiến độ tải ảnh khi gửi; giữ upload trước create và giữ ảnh khi upload lỗi. Detail/list dùng panel/card riêng, bỏ ảnh hưởng min-height 489/520px và grid của fixture cũ; thêm breadcrumb, metadata, vị trí/bản đồ và ảnh riêng. PASS: lint, typecheck, build; 8/8 Playwright Reporter với Auth/API/upload giả lập, gồm multipart → attachmentIds → đọc ảnh riêng tư, địa chỉ được gửi/hiển thị, upload lỗi không tạo report, detail → home và viewport 1440/390px. Lệnh chuẩn đạt 8 ca nhưng treo teardown webServer trên Windows; chạy lại `corepack pnpm --dir frontend test --config=../output/reporter-review.config.cjs test/reports.spec.ts` với cấu hình tạm không quản lý webServer và Next production cổng 3107: exit 0, 8 passed (10.1s). Config/server tạm được dọn; screenshot `output/reporter-{detail,home}-{1440,390}.png` local. NOT RUN: nghiệm thu lại Nest/PostgreSQL/R2 thật; không nâng Story DONE hoặc thay đổi contract/tiến độ Story khác.
 
 **Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
@@ -432,6 +445,10 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S3.3 — Nhập cảnh báo thủ công
 
+**Follow-up đóng/reset khi lưu và địa chỉ — 17/12/2026:** Theo phản hồi người dùng, trên `fix/fe-operator-ui` Codex sửa cả Lưu/Lưu và xác nhận ngay để đóng dialog khi thành công, reset toàn bộ form bằng key phiên mới và thông báo toast tại hàng đợi; xác nhận ngay có nút mở hồ sơ sự cố. Xóa query `manual=1` khi lưu từ đường dẫn cũ; lưu lỗi giữ nội dung và tọa độ để thử lại. Dưới nút chọn vị trí, thêm Địa chỉ chi tiết trước tọa độ; dùng service `reversePlaces`/query key hiện hữu sau khi xác nhận ghim, có loading/empty/error/thử lại và nhập tay. Kết quả tra chậm không ghi đè địa chỉ đã nhập tay; xác nhận tọa độ mới xóa địa chỉ cũ, hủy chỉnh ghim giữ địa chỉ. Địa chỉ là gợi ý cần kiểm tra; ghép với mô tả vị trí trong `locationDescription` hiện hữu, kiểm tra tổng tối đa 500 ký tự. Không đổi API/event/permission hoặc status/owner Story. PASS: lint/typecheck/build và `git diff --check`; 16/16 ca Manual Alert + Alert Queue (48.1s), gồm reset mọi field, redirect, giữ dữ liệu khi lỗi, payload địa chỉ và vị trí thứ tự trước tọa độ, COMMANDER/OPERATOR, mobile. Ca reverse lỗi/trả chậm được bổ sung chờ response thực sự hoàn tất và chạy lại riêng PASS (4.5s). Chromium/Next production cổng 3108, Auth/API/Photon/tile mock; config tạm `output/manual-save-review.config.cjs` và server đã dọn. NOT RUN: API/Socket thật, dịch vụ địa chỉ qua mạng thật, review/merge; chưa commit/PR.
+
+**Follow-up chuyển form vào hàng đợi — 17/12/2026:** Theo yêu cầu người dùng trên `fix/fe-operator-ui`, Codex chuyển điểm nhập thủ công sang nút mở dialog tại `/alerts`, bỏ mục Nhập cảnh báo riêng trong sidebar. `/alerts/new` chỉ chuyển hướng tương thích về `/alerts?manual=1`; cập nhật liên kết SOS và điểm nhập từ preview. Tách `ManualAlertScreen` thành `ManualAlertDialog`/form, giữ hai luồng lưu/xác nhận ngay, API, quyền OPERATOR/COMMANDER, chọn vị trí/autocomplete và invalidation hàng đợi. Giữ filter/page nền khi mở/đóng, giữ input khi lỗi, chặn đóng dialog khi đang gửi. Scope S3.3-FE và điểm mở form ở S3.4-FE; không thay đổi trạng thái/owner Story. PASS: lint/typecheck/build, `git diff --check`; bộ `manual-alert.spec.ts`, `alert-queue.spec.ts`, `operator-workspace.spec.ts` đạt 26/27 lượt đầu (1.8m), ca mới lỗi selector `getByLabel` cho select trạng thái; đổi sang role/name và chạy riêng ca đó PASS (6.4s). Bao phủ lưu/xác nhận ngay OPERATOR/COMMANDER, giữ input khi API lỗi/thử lại, pending, refresh hàng đợi, filter/focus, redirect đường dẫn cũ và mobile/chọn vị trí lồng dialog. Chromium/Next production cổng 3108, Auth/API/Photon/tile giả lập; config tạm `output/alert-intake-review.config.cjs` và server đã dọn. NOT RUN: API/Socket thật, review/merge; chưa commit/PR.
+
 **Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
 **Branch thực tế / PR / Evidence:** `feature/be-s3.3-manual-webhook` · Lint, build, typecheck và Playwright luồng COMMANDER với API giả lập PASS.
@@ -444,12 +461,35 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
+**Evidence preview trước đồng bộ — 10/12/2026:** Form /alerts/new: nội dung cuộc gọi, địa điểm, phân loại, liên hệ và chọn tọa độ Leaflet; validation trước khi xác nhận. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
+
 **BE handoff cần kiểm tra:** S3.3, S2.3 (Backend Plan §0.8).
+
+**Gợi ý địa điểm khi gõ — 14/12/2026:** Theo phản hồi người dùng, thay thao tác bấm Tìm kiếm bằng autocomplete: từ 2 ký tự, debounce 500ms rồi hiển thị tối đa 5 gợi ý trong dropdown phía dưới input, không đẩy bản đồ xuống. Chọn bằng click hoặc ↑/↓ và Enter; Escape đóng dropdown trước khi đóng dialog, bấm ngoài đóng gợi ý, nút xóa trả focus về input. Hỗ trợ nhập qua IME, hủy request cũ bằng signal/query key và không hiển thị kết quả của từ khóa trước. Chọn gợi ý chỉ thay tọa độ nháp; vẫn cần Xác nhận vị trí trước khi gửi cảnh báo. Có combobox/listbox/option và active descendant cho bàn phím.
+
+- [x] `manual-alert.spec.ts`: 5/5 PASS trên Chromium/Next production port 3109, Auth/API/Photon/tile giả lập; bao phủ tự gợi ý không Enter, không gọi từng phím liên tiếp, chọn bằng bàn phím/chuột, request cũ trả chậm, Escape không đóng dialog, xóa/bấm ngoài, empty/error/retry, payload tọa độ và hồi quy chọn/kéo ghim/mobile. Đã xem ảnh dropdown có nhiều gợi ý. Lượt đầu 4/5: phát hiện Escape bị Radix bắt trước input và đóng dialog; đã sửa `onEscapeKeyDown`, chạy lại đủ 5/5 PASS.
+- Lint/typecheck/build PASS; chưa commit/PR trên nhánh `development`. Giữ trạng thái Story và giới hạn dịch vụ Photon đã ghi bên dưới; chưa chạy toàn bộ E2E hoặc nghiệm thu mạng thật trong lượt autocomplete. Cấu hình kiểm thử tạm được dọn sau kiểm tra.
+
+**Tìm địa điểm trong bản đồ — 14/12/2026:** Thêm thanh tìm địa chỉ/tên đường/khu vực vào dialog chọn vị trí `/alerts/new`. Nhập tối thiểu 2 ký tự, bấm Enter/Tìm kiếm và chọn kết quả để di chuyển ghim/tọa độ nháp; vẫn cần Xác nhận vị trí trước khi lưu. Enter trong ô tìm kiếm không submit form cảnh báo. Có loading/empty/error/thử lại, chọn ghim trực tiếp khi dịch vụ lỗi; giữ tọa độ đã xác nhận nếu hủy. Component chung `PlaceSearch`, service I/O/type riêng và query key tập trung; kiểm tra tọa độ hợp lệ, không gửi Bearer/cookie ra ngoài, timeout 10 giây, không tự retry, cache query 10 phút và chỉ tìm theo thao tác người dùng.
+
+- [x] `manual-alert.spec.ts` và `units.spec.ts`: 13/13 PASS, gồm 4 ca manual location/search và 9 ca hồi quy Units; Chromium/Next production port 3108, Auth/API/tile/tìm kiếm giả lập. Lint/typecheck/build PASS. Truy vấn HTTP thật tới Photon với địa điểm công khai Bến Thành trả 200, tọa độ hợp lệ và CORS `*`; chưa nghiệm thu browser qua mạng thật hoặc API nghiệp vụ trong lượt này.
+- Nguồn: [Photon](https://github.com/komoot/photon), dữ liệu OpenStreetMap. `NEXT_PUBLIC_PLACE_SEARCH_URL` trong `frontend/.env.example` cấu hình endpoint tương thích Photon. Demo mặc định chỉ dành cho truy vấn thỉnh thoảng, không bảo đảm khả dụng theo tài liệu nhà cung cấp; vận hành thường xuyên cần dịch vụ tự quản lý/nhà cung cấp phù hợp. Không dùng Google Maps API hoặc thay đổi REST contract SafeOps.
+- Chưa commit/PR trên nhánh `development`; giữ thay đổi chọn vị trí của lượt trước, không nâng Story DONE. Cấu hình kiểm thử tạm được dọn sau kiểm tra.
+
+**Chọn vị trí trên bản đồ — 14/12/2026:** Theo yêu cầu người dùng, thay ô nhập vĩ độ/kinh độ trên màn hình thường `/alerts/new` bằng nút Chọn vị trí/Đổi vị trí. Dialog dùng `LocationPickerMap` có sẵn (Leaflet dynamic, tâm mặc định TP.HCM), chọn bằng click/kéo ghim và xác nhận rõ ràng; Hủy/đóng dialog giữ vị trí đã xác nhận trước đó. Chặn submit khi chưa chọn vị trí, gửi đúng cặp `latitude`/`longitude` dạng number theo contract hiện tại; không tự lấy tâm bản đồ làm vị trí sự cố. Thay đổi trên nhánh `development` theo workspace hiện tại; người thực hiện phần UI: Codex; chưa commit/PR, không thay đổi status Story hoặc metadata owner.
+
+- [x] Nút chọn/đổi vị trí, dialog bản đồ, hiển thị tọa độ đã chọn và validation thiếu vị trí; giữ form nhập mô tả vị trí và hai luồng Lưu/Lưu và xác nhận ngay.
+- [x] `manual-alert.spec.ts`: 2/2 Playwright PASS trên Chromium/Next production port 3107, Auth/API/tile giả lập; kiểm tra chọn và kéo ghim, payload tọa độ khi xác nhận ngay (COMMANDER), chặn submit thiếu vị trí, dialog vừa màn hình 390px, hủy chỉnh sửa giữ tọa độ/focus và lưu thường (OPERATOR). Lượt đầu test chưa chờ animation Leaflet và selector alert trùng route announcer; đã sửa test và chạy lại cả hai PASS.
+- [x] Lint, typecheck và production build PASS. Chưa nghiệm thu API/backend hoặc tile mạng thực trong lượt này; không nâng Story DONE. Cấu hình test tạm được dọn sau kiểm tra.
 
 **Technical / UI / API Checklist:**
 
 - [x] Tạo `/alerts/new`, nối manual API và tùy chọn lưu/xác nhận ngay theo contract.
 - [x] SRS và API Contract quy định OPERATOR/COMMANDER được nhập tay và xác nhận ngay trong cùng request. Việc tích hợp và kiểm thử UI theo quyền vẫn chờ API handoff. Webhook automated thuộc BE.
+
+**Bổ sung UI preview (bằng chứng trước đồng bộ):**
+
+- [x] UI `/alerts/new?preview=1`: nội dung cuộc gọi, vị trí Leaflet, phân loại/ưu tiên và validation trước khi lưu/xác nhận mô phỏng; `operator-workspace.spec.ts` PASS ngày 14/12/2026.
 
 **Verification / integration (bổ sung):**
 
@@ -459,57 +499,80 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S3.4 — Hàng đợi và kiểm tra trùng
 
-**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+**Follow-up màu sắc hàng đợi — 15/12/2026:** Theo yêu cầu người dùng trên `fix/fe-operator-ui`, chưa commit/PR. Header nền primary, badge ưu tiên dùng semantic tokens, viền dòng theo ưu tiên, nguồn/thời gian có icon; nút xác nhận/loại bỏ/gộp có màu riêng và vẫn chỉ render từ `allowedActions`. Tổng kết quả dùng `meta.total`; số cao/khẩn cấp ghi rõ chỉ trong trang. PASS lint/typecheck/build; bộ Alert Queue 7/7 Playwright đạt trên Next production 3107, Auth/API giả lập; ảnh kiểm tra `output/alert-queue-{1440,390}.png`. Không thay đổi trạng thái Story/gate hoặc evidence cũ.
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s3.4-alert-queue`
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+
+**Branch thực tế / PR / Evidence:** `feature/be-s3.4-alert-queue` · Chưa mở PR. `pnpm lint`, `pnpm build`, `pnpm typecheck` và 24 ca Playwright liên quan (3 ca hàng đợi với API giả lập) PASS sau đồng bộ `development` đến `7a4e23e`.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, S3.2-BE/S3.3-BE (nguồn dữ liệu thật), A4.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Hàng đợi và modal dùng REST theo API Contract §4.2; còn nghiệm thu trên môi trường chung sau handoff.
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
+
+**Evidence preview trước đồng bộ — 10/12/2026:** /alerts: chọn cảnh báo, lọc nguồn, trạng thái xem thử và panel gợi ý trùng; không thêm điểm tương đồng phần trăm. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
 
 **BE handoff cần kiểm tra:** S3.4 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] Tạo `/alerts`, hàng đợi NEW hiển thị thời gian chờ SLA.
-- [ ] Modal kiểm tra cảnh báo trùng (`GET /api/v1/alerts/:id/check-duplicate`); nối API list/filter.
+- [x] Tạo `/alerts`, hiển thị thời gian chờ và nối API danh sách, lọc trạng thái, phân trang. Kiểm thử UI với API giả lập.
+- [x] Modal kiểm tra cảnh báo trùng (`GET /api/v1/alerts/:id/check-duplicate`); hiển thị Alert, Incident và khoảng cách. Kiểm thử Playwright với API giả lập.
+
+**Bổ sung UI preview (bằng chứng trước đồng bộ):**
+
+- [x] UI `/alerts?preview=1`: hàng đợi chờ xác minh, thời gian chờ fixture, lọc nguồn/gợi ý trùng, chọn cảnh báo đồng bộ panel xác minh; `operator-workspace.spec.ts` PASS ngày 14/12/2026.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
-- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+- [x] Kiểm thử Chrome với API thật và PostgreSQL 16 cô lập. Cảnh báo nhập tay xuất hiện đúng thứ tự, lọc được trạng thái và modal hiện các gợi ý trong phạm vi. Link mở đúng Incident. REPORTER thấy màn hình 403.
+- [x] Người dùng xác nhận các luồng hàng đợi và kiểm tra trùng hoạt động như mô tả trên frontend ngày 14/12/2026.
+- [x] Lint, typecheck, build và Playwright trên Chrome. Ba ca hàng đợi bao phủ gợi ý trùng, phân trang, lọc trạng thái, lỗi tải và thử lại.
+- [ ] Review và merge PR, nghiệm thu trên môi trường chung và xác nhận handoff.
 
 ### S3.5 — Confirm / Dismiss / Merge
 
-**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+**Follow-up ghim vị trí trong modal xác nhận — 15/12/2026:** Theo yêu cầu người dùng trên `fix/fe-operator-ui`, chưa commit/PR. Thêm `LocationPickerMap` 260px dưới phần phân loại; lấy vị trí gốc từ query chi tiết dùng chung với review/ảnh, không hiển thị lại ô kinh/vĩ độ. Operator bấm/kéo ghim và khôi phục vị trí gốc; chỉ gửi cặp latitude/longitude khi đã chỉnh ghim, dùng DTO confirm hiện hữu, không thay đổi contract/backend. Ghim được giữ trong state của modal khi xem ảnh phóng to, map readonly lúc mutation pending. PASS frontend lint/typecheck/build; 8/8 Alert Queue Playwright (19.4s, exit 0) với cấu hình tạm không quản lý webServer, Next production 3107 và Auth/API giả lập. Ca mới kiểm tra ghim ban đầu, chọn ghim → payload có cặp tọa độ mới, reset → payload không override; các ca review ảnh/responsive/Esc/allowedActions vẫn đạt. Đã xem `output/alert-confirm-map.png`; tile thật không tải trong môi trường kiểm tra, fallback giữ ghim và thao tác chọn vị trí. Config/server tạm được dọn. Chưa nghiệm thu API/tile thật; không nâng Story DONE.
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s3.5-alert-actions`
+**Follow-up kiểm tra ảnh Reporter — 15/12/2026:** Người dùng yêu cầu modal rộng và ảnh thật; nhánh `fix/fe-operator-ui`, chưa commit/PR. Confirm rộng tối đa 1120px, review/ảnh và form phân loại chia cột ở desktop, một cột trên mobile. Bỏ trường kinh/vĩ độ khỏi UI/request confirm để backend dùng vị trí gốc. Đọc `GET /alerts/:id` rồi ảnh blob qua `GET /uploads/:id` với Bearer JWT; query có scope user, có loading/error/empty/retry. Phóng to trong cùng dialog, Esc/quay lại giữ field đang sửa và trả focus về ảnh. PASS FE lint/typecheck/build, 7/7 Alert Queue Playwright (10.7s), chạy bổ sung ca preview/giữ field/focus ở 1440/390px PASS (5.6s); trước chỉnh preview có 19/19 Alert Queue + Reporter regression PASS. Sử dụng cấu hình tạm `output/operator-review.config.cjs` không quản lý webServer để tránh teardown Windows; config/server được dọn. BE access đã kiểm thử HTTP/JWT/PostgreSQL 16, storage giả lập; R2 thật chưa nghiệm thu. API Contract §3.4/§4.5 cập nhật trước code. Không nâng Story DONE.
+
+**Bổ sung ngày 14/12/2026 trên `development` (chưa commit):** Hộp thoại xác nhận hiển thị lại nội dung, mô tả vị trí, nguồn, thời gian tiếp nhận, phân loại và mức ưu tiên từ dữ liệu hàng đợi trước khi gửi xác nhận. API hàng đợi hiện chưa cung cấp tọa độ, ảnh và thông tin người báo cáo; cần thống nhất contract/quyền đọc với BE trước khi bổ sung các trường này. Không gọi endpoint own-report bằng phiên Operator.
+
+**Kiểm chứng bổ sung:** `pnpm lint`, `pnpm typecheck`, `pnpm build` PASS; 17 ca Playwright thuộc `alert-queue.spec.ts` và `units.spec.ts` PASS với API giả lập. Ca mới xác minh không gửi confirm khi chỉ mở hộp thoại; chỉ gửi sau bước xem báo cáo và bấm xác nhận. Chưa nghiệm thu dữ liệu báo cáo đầy đủ với backend thật.
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+
+**Branch thực tế / PR / Evidence:** `feature/be-s3.5-alert-actions`. Lint, typecheck, build, 5 ca Playwright hồi quy và 4 luồng Chrome với Next.js, NestJS và PostgreSQL 16 cô lập PASS.
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** A1, A3, A4, S3.2-BE, S7.2-BE; S2.3-BE (FE danh mục).
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Hàng đợi đã hiển thị nút theo `allowedActions` từ API §4.2 và làm mới dữ liệu sau khi xử lý. Chờ review, merge và nghiệm thu trên môi trường chung.
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** DONE · **Integration Status:** IN_PROGRESS
+
+**Evidence preview trước đồng bộ — 10/12/2026:** Hộp thoại xác nhận/gộp/loại bỏ; phân loại bắt buộc và lý do khi loại bỏ; chỉ xem thử, không mutation thật. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
 
 **BE handoff cần kiểm tra:** S3.5, S2.3, S4.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [ ] Action `Confirm` (chọn loại, priority, vị trí), `Dismiss` (bắt buộc `ReasonDialog`), `Merge` (chọn Incident mở).
-- [ ] Nối mutations tương ứng, hiển thị lỗi transition/reason/classification; không tự động merge.
+- [x] Action `Confirm` (chọn loại, priority, vị trí), `Dismiss` (bắt buộc `ReasonDialog`), `Merge` (chọn Incident mở).
+- [x] Nối mutations và hiển thị lỗi transition/reason/classification. `allowedActions` quyết định nút nào hiển thị. Việc gộp yêu cầu người dùng chọn sự cố và xác nhận.
+
+**Bổ sung UI preview (bằng chứng trước đồng bộ):**
+
+- [x] UI preview có xác nhận/gộp/loại bỏ theo `allowedActions` fixture, phân loại/ưu tiên, gợi ý trùng và lý do loại bỏ bắt buộc; source `AlertQueue.tsx`, ca alert filters PASS ngày 14/12/2026. Hộp thoại dùng `OperatorDialogs`, chưa hoàn tất yêu cầu dùng chung `ReasonDialog` hoặc dữ liệu BE.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
-- [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
+- [x] Chrome với API thật xác minh ba thao tác, link và nhật ký Incident, cùng giao diện COMMANDER.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm build` và 5 ca Playwright liên quan pass.
+- [ ] Review và merge PR, nghiệm thu trên môi trường chung và xác nhận handoff.
 
 ---
 
@@ -529,12 +592,18 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
+**Evidence preview trước đồng bộ — 10/12/2026:** /incidents/new: form tạo trực tiếp, chọn vị trí và kiểm tra thông tin bắt buộc. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
+
 **BE handoff cần kiểm tra:** S4.1, S2.3 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [x] UI tạo trực tiếp và xác nhận Incident theo AC Master Plan; xác nhận màn hình/route với owner.
 - [x] Nối API create/confirm, kiểm tra loại, priority, tọa độ.
+
+**Bổ sung UI preview (bằng chứng trước đồng bộ):**
+
+- [x] Có form `/incidents/new?preview=1`, chọn vị trí, loại/ưu tiên và validation phía client; source `OperatorForms.tsx`, responsive 320/768/1440px PASS ngày 14/12/2026. Chưa có luồng confirm Incident thật.
 
 **Verification / integration (bổ sung):**
 
@@ -543,6 +612,8 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S4.2 — Danh sách & chi tiết sự cố
+
+**Follow-up ảnh hoàn thành từ Responder — 17/12/2026:** Người dùng giao bổ sung trên `fix/fe-operator-ui`, Codex thực hiện phần FE. Chi tiết Incident cho OPERATOR/COMMANDER đọc các lệnh DONE qua `GET /dispatches/:id` hiện hữu và tải ảnh riêng tư qua `GET /uploads/:id`, nhóm theo lực lượng, có thời gian hoàn thành/resultNote, thumbnail/phóng to và loading/error/retry/empty. Dùng upload ID từ filePath (khác ID dispatch_attachments), chỉ chấp nhận path private API, tải blob qua API client có Bearer; query có scope user và nằm dưới khóa chi tiết Incident để nhận invalidation hiện hữu. Giữ ảnh Incident ban đầu; không sửa BE/schema/API/permission hoặc status/owner Story. API Contract §3.7/§4.7 đã cho phép hai vai trò đọc Dispatch và ảnh hoàn thành; implementation BE tương ứng đã được đọc. PASS: lint/typecheck/build, `git diff --check`; 7/8 ca `incident-responder-evidence.spec.ts` + `incidents-e4.spec.ts` đạt lượt đầu (13.6s); ca loading gặp selector trùng do hai lực lượng cùng tải, sửa selector và chạy riêng PASS (3.2s). Bao phủ Operator/Commander, hai lực lượng hoàn thành, giữ ảnh Incident, đúng upload path/Bearer, phóng to desktop/mobile 1440/390px, lỗi detail/ảnh và thử lại/empty, ADMIN/REPORTER/RESPONDER không phát sinh request Dispatch/ảnh mới. Chromium/Next production cổng 3108, Auth/API/tile/ảnh mock; config tạm `output/responder-evidence-review.config.cjs` và server đã dọn. NOT RUN: API/R2/Socket thật, review/merge; chưa commit/PR.
 
 **Owner tham chiếu:** FE2 (list), FE1 (detail) · **Assignee thực tế:** DuYB4ng · **Status:** IN_PROGRESS
 
@@ -556,6 +627,8 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
+**Evidence preview trước đồng bộ — 10/12/2026:** /incidents và /incidents/[id]: bảng tìm kiếm/lọc/phân trang, hồ sơ chia cột, bản đồ mini và minh chứng mô phỏng. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
+
 **BE handoff cần kiểm tra:** S4.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
@@ -564,6 +637,11 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 - [x] Trang `/incidents/[id]`:
   - [x] Chi tiết sự cố, bản đồ mini, danh sách ảnh, danh sách `Dispatches`.
 - [x] Nối list/detail theo scope; render `allowedActions`, che SĐT theo response BE. FE2 list, FE1 detail.
+
+**Bổ sung UI preview (bằng chứng trước đồng bộ):**
+
+- [x] UI `/incidents?preview=1`: bảng phân trang, tìm kiếm mã/tiêu đề/địa điểm, lọc trạng thái/loại/ưu tiên/ngày và empty state bằng fixture; `operator-workspace.spec.ts` PASS ngày 14/12/2026.
+- [x] UI `/incidents/[id]?preview=1`: chi tiết, bản đồ mini, khối minh chứng, lệnh điều phối/timeline mẫu; source và ca detail/responsive ngày 14/12/2026. Ảnh chỉ minh họa bố cục.
 
 **Verification / integration (bổ sung):**
 
@@ -585,12 +663,18 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
+**Evidence preview trước đồng bộ — 10/12/2026:** Form chỉnh sửa đúng hồ sơ đang chọn (loại, mô tả, địa điểm, tọa độ); đổi ưu tiên kèm lý do. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
+
 **BE handoff cần kiểm tra:** S4.3, S2.3 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [x] UI cập nhật thông tin và đổi ưu tiên theo `allowedActions`, `ReasonDialog` / `ChangePriorityDialog` khi đổi priority.
 - [x] Nối PATCH tương ứng; xử lý 409 concurrent modification theo contract.
+
+**Bổ sung UI preview (bằng chứng trước đồng bộ):**
+
+- [x] Có form sửa thông tin/tọa độ hồ sơ đang chọn, đổi ưu tiên kèm lý do theo `allowedActions` fixture; đối chiếu `IncidentScreens.tsx`, `OperatorDialogs.tsx` ngày 14/12/2026. Chưa nghiệm thu mutation, lỗi 409 hoặc dùng chung `ReasonDialog`.
 
 **Verification / integration (bổ sung):**
 
@@ -612,12 +696,18 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
+**Evidence preview trước đồng bộ — 10/12/2026:** Hộp thoại đóng có kết quả xử lý và hủy có lý do/ảnh hưởng lệnh. Không triển khai REOPEN cho Operator. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
+
 **BE handoff cần kiểm tra:** S4.4 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [x] Render nút theo `incident.allowedActions`: đóng kèm `resolutionNote`, hủy kèm `ReasonDialog`, mở lại COMMANDER; xác nhận cũng theo allowedActions (S4.1).
 - [x] Nối mutations và kiểm tra lỗi nghiệp vụ; refetch trạng thái Incident/Dispatch/Unit.
+
+**Bổ sung UI preview (bằng chứng trước đồng bộ):**
+
+- [x] Preview OPERATOR có đóng kèm kết quả/hủy kèm lý do theo `allowedActions` fixture; ca detail xác minh kết quả đóng bắt buộc PASS ngày 14/12/2026. REOPEN cho COMMANDER chưa có; hộp thoại dùng `OperatorDialogs`.
 
 **Verification / integration (bổ sung):**
 
@@ -639,12 +729,18 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **UI Status:** DONE · **Integration Status:** IN_PROGRESS
 
+**Evidence preview trước đồng bộ — 10/12/2026:** Timeline chỉ đọc trong hồ sơ Operator với dữ liệu minh họa; chưa nối logs API. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
+
 **BE handoff cần kiểm tra:** S4.5 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [x] Khối Timeline đọc từ `GET /api/v1/incidents/:id/logs` (ẩn với `REPORTER`).
 - [x] Xác minh scope thật, không hiển thị timeline nội bộ cho REPORTER.
+
+**Bổ sung UI preview (bằng chứng trước đồng bộ):**
+
+- [x] Có timeline chỉ đọc trong hồ sơ Operator bằng dữ liệu mẫu; source `IncidentScreens.tsx`, ca detail/responsive và chặn preview với vai trò khác PASS ngày 14/12/2026.
 
 **Verification / integration (bổ sung):**
 
@@ -670,12 +766,18 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **UI Status:** DONE · **Integration Status:** VERIFIED (local)
 
+**Evidence preview trước đồng bộ — 10/12/2026:** /units: danh bạ, tìm kiếm/lọc trạng thái, chọn đơn vị, thành viên, form tạo/sửa và bản đồ vị trí gần nhất. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
+
 **BE handoff cần kiểm tra:** S5.1 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [x] Trang `/units`: danh bạ, AVAILABLE/BUSY/OFFLINE, filter và tạo/sửa theo quyền/API contract.
 - [x] Nối API units, không cho đặt BUSY thủ công.
+
+**Bổ sung UI preview (bằng chứng trước đồng bộ):**
+
+- [x] UI `/units?preview=1`: danh bạ AVAILABLE/BUSY/OFFLINE, tìm kiếm/lọc/empty, chọn đơn vị, nhân sự/vị trí, form tạo/sửa mẫu; source `UnitDirectory.tsx`, ca units/responsive PASS ngày 14/12/2026.
 
 **Verification / integration (bổ sung):**
 
@@ -697,12 +799,18 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **UI Status:** DONE · **Integration Status:** VERIFIED (local)
 
+**Evidence preview trước đồng bộ — 10/12/2026:** Hộp thoại ca trực AVAILABLE/OFFLINE và tọa độ; vô hiệu hóa ra ca cho mẫu đơn vị BUSY. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
+
 **BE handoff cần kiểm tra:** S5.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [x] Nút bật/tắt ca trực, cập nhật tọa độ thủ công trên `/units`.
 - [x] Nối status/location, xử lý UNIT_HAS_ACTIVE_DISPATCH và scope.
+
+**Bổ sung UI preview (bằng chứng trước đồng bộ):**
+
+- [x] Preview có nút/hộp thoại AVAILABLE/OFFLINE và nhập tọa độ, khóa đổi ca cho fixture BUSY; source `OperatorDialogs.tsx`, ca units PASS ngày 14/12/2026. Chưa lưu thay đổi lên BE.
 
 **Verification / integration (bổ sung):**
 
@@ -724,12 +832,18 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **UI Status:** DONE · **Integration Status:** VERIFIED (local)
 
+**UI Operator — 10/12/2026:** Tái sử dụng DispatchDialog: nhóm gợi ý, khoảng cách, nhiều đơn vị và chỉ dẫn; chưa nối suggestions API. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
+
 **BE handoff cần kiểm tra:** S5.3, S4.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [x] UI `DispatchDialog` dùng chung (`components/common/DispatchDialog.tsx`).
 - [x] Nối `DispatchDialog` trên `/incidents/[id]` và `/map` với `GET /api/v1/units/suggestions?incidentId=...` (nhóm Phù hợp nhất / Đơn vị sẵn sàng khác).
+
+**Bổ sung UI preview (bằng chứng trước đồng bộ):**
+
+- [x] Incident detail preview có gợi ý khoảng cách/chuyên môn từ fixture, chọn nhiều đơn vị và khóa đơn vị không sẵn sàng; ca detail PASS ngày 14/12/2026. Map thường còn chọn một đơn vị kiểu cũ, chưa đồng nhất với detail preview.
 
 **Verification / integration (bổ sung):**
 
@@ -743,9 +857,13 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S6.1 — Giao lệnh
 
-**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+**Bổ sung ngày 14/12/2026 trên `development` (chưa commit):** Incident detail có nút điều phối theo `allowedActions`, chọn một lực lượng, nhập chỉ dẫn và gọi `POST /dispatches` theo API Contract §3.7. Thành công làm mới incident/logs, lực lượng, map, dashboard và nhiệm vụ; lỗi `UNIT_NOT_AVAILABLE` / `INCIDENT_NOT_DISPATCHABLE` giữ hộp thoại và tải lại dữ liệu. Backend S6.1 chưa có controller tạo lệnh trong repository, nên tích hợp thật đang bị chặn (owner tham chiếu BE4 + BE1); chưa đánh dấu checklist nối cả detail/map hoàn tất.
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s6.1-dispatch-create`
+**Kiểm chứng bổ sung:** Lint, typecheck, build PASS; hai suite `units.spec.ts` và `alert-queue.spec.ts`: 17 ca PASS với API giả lập, bao gồm payload giao một đơn vị/chỉ dẫn, refetch hồ sơ sau thành công và hai lỗi xung đột nghiệp vụ. Chưa xác minh transaction, realtime hoặc giao lệnh với backend thật.
+
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+
+**Branch thực tế / PR / Evidence:** `feature/fe-operator-ui` / PR: —; xem Evidence UI Operator. · **Branch gợi ý:** `feature/fe-s6.1-dispatch-create`
 
 **Development dependency:** A5 contract (cộng foundation/contract mặc định §0.2).
 
@@ -755,11 +873,14 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **UI Status:** PARTIAL — dùng DispatchDialog có sẵn · **Integration Status:** PENDING
 
+**UI Operator — 10/12/2026:** Tái sử dụng DispatchDialog trên hồ sơ/map; chọn nhiều đơn vị AVAILABLE, không đổi priority trong modal giao lệnh. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
+
 **BE handoff cần kiểm tra:** S6.1, S5.3 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [ ] Nối `DispatchDialog` trên Incident detail/map với `POST /api/v1/dispatches`; kiểm tra lỗi UNIT_NOT_AVAILABLE, INCIDENT_NOT_DISPATCHABLE.
+- [x] Incident detail preview mở `DispatchDialog` chọn nhiều đơn vị/chỉ dẫn và giữ priority; `operator-workspace.spec.ts` PASS ngày 14/12/2026. Chưa tạo lệnh thật; map thường còn chọn một đơn vị.
 
 **Verification / integration (bổ sung):**
 
@@ -769,9 +890,9 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S6.2 — Thu hồi lệnh
 
-**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s6.2-dispatch-cancel`
+**Branch thực tế / PR / Evidence:** `feature/fe-operator-ui` / PR: —; xem Evidence UI Operator. · **Branch gợi ý:** `feature/fe-s6.2-dispatch-cancel`
 
 **Development dependency:** A5 contract (cộng foundation/contract mặc định §0.2).
 
@@ -779,13 +900,16 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **Blocker / owner / handoff:** — (chưa xác minh).
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** PARTIAL — UI Operator đã có bản xem thử · **Integration Status:** PENDING
+
+**UI Operator — 10/12/2026:** Hộp thoại thu hồi riêng theo đơn vị/lệnh được chọn, bắt buộc lý do; chưa gọi API hoặc suy diễn trạng thái. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
 
 **BE handoff cần kiểm tra:** S6.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [ ] Hỗ trợ `POST /api/v1/dispatches/:id/cancel` (thu hồi lệnh kèm `ReasonDialog`).
+- [x] Preview có nút/hộp thoại thu hồi theo đơn vị/lệnh đang chọn, lý do bắt buộc; source `OperatorDialogs.tsx`, ca detail PASS ngày 14/12/2026. Chưa gọi cancel API/refetch.
 - [ ] Refetch Incident/Unit/Dispatch sau mutation.
 
 **Verification / integration (bổ sung):**
@@ -855,15 +979,15 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S7.3 — SocketProvider & đồng bộ
 
-**Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+**Owner tham chiếu:** FE2 · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** `2b385d9`, `b0b5de1`; test event handlers, session lifecycle FE và Socket.IO E2E của BE. · **Branch gợi ý:** `feature/fe-s7.3-execution`
+**Branch thực tế / PR / Evidence:** `development` / PR: —; tiếp tục Epic 7 ngày 15/12/2026, chưa commit/review/merge; nền provider `2b385d9`, `b0b5de1`. · **Branch gợi ý:** `feature/fe-s7.3-execution`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** S7.1-BE, S7.2-BE; S1.2-BE, S1.3-BE.
 
-**Blocker / owner / handoff:** Còn nghiệm thu browser ↔ Socket.IO thật với các sự kiện nghiệp vụ từ S7.2.
+**Blocker / owner / handoff:** Backend S7.2 đã có routing/test local, handoff PARTIAL. Browser đã kiểm bằng API và frame Engine.IO/Socket.IO giả lập qua Playwright; backend kiểm JWT/HTTP/Socket/PostgreSQL thật riêng. Còn nghiệm thu browser ↔ backend thật trên cùng môi trường và review/merge; không nâng Integration Status VERIFIED.
 
 **UI Status:** DONE — code provider/handler theo plan · **Integration Status:** IN_PROGRESS
 
@@ -873,40 +997,64 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 - [x] Tạo `src/lib/socket.ts` & `src/providers/SocketProvider.tsx` kết nối bằng access token, cập nhật trạng thái kết nối vào `ui.store.ts`.
 - [x] Implement `src/lib/realtime/event-handlers.ts`: khử trùng lặp Set 50 `eventId`, debounce 300ms khi `invalidateQueries`, tự động refetch toàn bộ khi reconnect (`NFR-06`).
+- [x] Gộp khóa cha/con để detail không refetch hai lần trong cùng đợt, giữ timer theo từng nhóm dữ liệu để sự kiện Unit liên tục không trì hoãn Alert; invalidate danh sách Dispatch liên quan, xóa invalidation chờ khi connect trước refetch toàn bộ.
 - [ ] Kiểm tra handshake, reconnect, dedupe/debounce, refetch và disconnect với BE thật; không coi code provider là nghiệm thu.
+
+**Evidence 15/12/2026 (chung S7.3/S7.4):** Windows, Node.js 24.12.0, pnpm 10.34.9; production Next build, Chromium Playwright, port 3100. PASS `pnpm lint`, `pnpm typecheck`, `pnpm build`. `pnpm test` toàn bộ PASS 150/150; sau hoàn thiện timer theo từng nhóm và thêm ca Unit stream, chạy lại lint/typecheck/build và `pnpm exec playwright test test/map-realtime.spec.ts test/realtime-and-permissions.spec.ts test/socket-session.spec.ts` PASS 15/15. `map-realtime` kiểm 101 bản ghi qua 2 trang, loading/error/empty/retry không fallback fixture, link hồ sơ, nhận trùng 10 lần chỉ tải lại một đợt, bỏ marker CLOSED, reconnect refetch cập nhật bị lỡ và `unit.updated`. Toàn bộ 150 ca gồm map Operator, report/GPS, area map Reporter, responsive và route guard. API/phiên/tile/frame socket giả lập ở browser; không khẳng định đã nối browser với DB thật. Các lần đầu không khởi chạy được Chromium do thiếu browser; đã cài browser đúng phiên bản và chạy lại. Backend độc lập: 148/148 E2E PostgreSQL/HTTP/Socket thật, tham chiếu S7.2-BE.
+
+**Bàn giao Git 15/12/2026 (chung S7.3/S7.4):** Người dùng yêu cầu commit/push lên `development`. Đã đồng bộ `origin/development` tại `fbcd000` (PR #31); chạy lại `pnpm lint`, `pnpm typecheck`, `pnpm build` và toàn bộ `pnpm test` PASS 156/156 trên production build port 3100. Commit bàn giao: xem Git log `feat(realtime): complete E7 event routing and map synchronization`; không có PR riêng hoặc review/nghiệm thu tích hợp thật, giữ Story/Integration Status IN_PROGRESS. File `frontend/package-lock.json` ngoài phạm vi không đưa vào commit.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency; kiểm phần độc lập, giới hạn tích hợp thật ghi ở evidence.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`; Playwright theo evidence 15/12/2026.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S7.4 — Leaflet Map
 
-**Owner tham chiếu:** FE2 (map), FE1 (report) · **Assignee thực tế:** — · **Status:** IN_PROGRESS
+**Xử lý conflict PR — 17/12/2026:** Người dùng yêu cầu đồng bộ `origin/development` (`6c32e38`) vào `fix/fe-operator-ui` (`3cca861` trước merge). Giải quyết ba file conflict: plan FE giữ follow-up UI cùng metadata/evidence hợp lệ từ development; `LeafletCanvas` giữ wrapper tới canvas chung đã cải tiến; `useOperatorMap` kết hợp mapping chung/thẻ chi tiết mới với service tải đủ trang dữ liệu, loại CLOSED/CANCELLED và page clamp của development. Giữ link hồ sơ thật và realtime từ development, cụm trùng tọa độ/chấm ngoài khung hình và cải tiến các màn hình trên nhánh fix. Điều chỉnh CSS footer áp dụng cho cả link/button, test Xem chi tiết theo role link. Cài bốn package theo frozen lockfile (có `@nestjs/schedule` mới); không sửa contract/schema/permission/status/owner. PASS: frontend lint/typecheck/build; backend lint/build, 16 suite/86 test sau đồng bộ dependency; frontend hồi quy 58/59 ca đạt lượt đầu (1.8m), ca còn lại dùng selector button cũ cho link hồ sơ, sửa selector và chạy lại toàn bộ 17 ca Map + Map realtime PASS (26.8s). Các ca khác gồm hàng đợi, form manual/address, ảnh Responder, preview và realtime/RBAC với API/Socket/tile giả lập. Config/server kiểm thử tạm cổng 3108 đã dọn. NOT RUN: DB/R2/API/Socket thật, CI/review/merge PR; source PR do người dùng tạo, không suy diễn số PR hoặc trạng thái CI.
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s7.4-execution`
+**Follow-up thẻ chi tiết và chấm ngoài khung hình — 17/12/2026:** Người dùng giao tiếp trên `fix/fe-operator-ui`, Codex thực hiện; chưa commit/PR. Thẻ tóm tắt rộng tối đa 440px trên desktop, chữ/nút lớn hơn, nội dung cuộn và footer cố định trong thẻ; mobile giữ kích thước trong viewport. Thay ảnh minh họa bằng mô tả thật, loại sự cố, tọa độ, người báo cáo, cập nhật gần nhất, lệnh/lực lượng và trạng thái điều phối, kết quả/lý do hủy nếu API trả về; thời gian theo Asia/Ho_Chi_Minh, giữ allowedActions và báo đang tải chi tiết. Bản đồ chung thêm chấm chỉ hướng cho sự cố nằm ngoài khung nhìn, màu theo ưu tiên, gộp các chấm gần nhau và hiển thị số lượng; bấm chấm đơn định vị/mở tóm tắt, chấm nhóm định vị/mở danh sách. Tính lại khi kéo/zoom/resize và theo bộ lọc hiện tại, tránh vùng thẻ đang mở. PASS: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `git diff --check`; 14/14 ca `operator-map.spec.ts` (29.4s), có nội dung chi tiết API giả lập, định vị từ ngoài viewport và filter tại 1440/390px, regression cụm/zoom/units/basemap/mobile. Production build cổng 3108, Auth/API/tile mock; config tạm `output/map-review.config.cjs` và server đã dọn. NOT RUN: nghiệm thu API/Socket thật, review/merge; không nâng status Story hoặc sửa owner tham chiếu.
+
+**Follow-up sự cố trùng địa điểm — 17/12/2026:** Người dùng giao sửa trên `fix/fe-operator-ui`; người thực hiện phần này: Codex, chưa commit/PR. Bấm cụm mở dialog liệt kê đồng thời các sự cố trong cụm (mã, tiêu đề, mức ưu tiên, trạng thái, vị trí), chọn từng mục mở tóm tắt hiện hữu. Giữ các sự cố trùng tọa độ thành cụm có thể chọn ngay cả ở zoom 19, tắt Gom cụm hoặc chọn một sự cố. Danh sách dựa trên dữ liệu/bộ lọc hiện tại, dùng badge chung; không đổi API/event/permission. PASS: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `git diff --check`; 11/12 ca `operator-map.spec.ts` đạt lượt đầu, ca mới trùng tọa độ lỗi thao tác test bấm zoom sau khi đã chạm giới hạn. Sửa test chờ từng mức zoom, chạy lại riêng ca đó PASS (7.6s), gồm desktop 1440/mobile 390px, zoom tối đa, tắt gom cụm và chọn cả hai sự cố. Playwright chạy production build cổng 3108, Auth/API/tile giả lập với config tạm `output/cluster-review.config.cjs` để tránh teardown Windows; config/server được dọn sau kiểm tra. NOT RUN: nghiệm thu API/Socket thật, review/merge. Giữ nguyên trạng thái Story và owner tham chiếu.
+
+**Follow-up dùng chung với Dashboard — 15/12/2026:** Theo yêu cầu tái sử dụng bản đồ thật ở S9.1, chuyển LeafletCanvas implementation/styles sang `components/common/OperationalMapCanvas.*`; wrapper cũ vẫn export component cho `/map`. Mapping Incident/Unit chuyển sang `lib/map/live-map.ts`, tâm bản đồ sang `lib/map/config.ts`; common không import fixture/feature CSS. Dashboard mới dùng cùng implementation với tùy chọn fitOnLoad, `/map` giữ hành vi cũ. Evidence: lint/typecheck/build và các ca Map regression (10/11 lượt chung + ca geometry chạy lại PASS), marker/cluster/units/basemap/fallback/mobile. Không đổi hợp đồng realtime hoặc trạng thái nghiệm thu Story.
+
+**Owner tham chiếu:** FE2 (map), FE1 (report) · **Assignee thực tế:** Người dùng / Codex hỗ trợ · **Status:** IN_PROGRESS
+
+**Branch thực tế / PR / Evidence:** `development` / PR: —; tiếp tục Epic 7 ngày 15/12/2026, chưa commit/review/merge; xem evidence S7.3 và lịch sử UI bên dưới. · **Branch gợi ý:** `feature/fe-s7.4-execution`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** S4.2-BE, S5.1-BE, S7.3, S7.2-BE.
 
-**Blocker / owner / handoff:** — (chưa xác minh).
+**Blocker / owner / handoff:** Code `/map` dùng các API scoped hiện có, không tạo endpoint hoặc thay quyền. Còn nghiệm thu browser ↔ backend thật cùng môi trường, tile qua mạng thực và review/merge; phụ thuộc handoff S7.2/S4.2/S5.1. Không sửa luồng fixture `/map?preview=1`.
 
-**UI Status:** DONE_FIXTURE · **Integration Status:** PENDING
+**UI Status:** DONE — luồng thường gọi API, có loading/error/empty/success · **Integration Status:** IN_PROGRESS
+
+**UI Operator — 10/12/2026:** /map?preview=1: Leaflet/OSM, marker sự cố/lực lượng, lọc và đồng bộ chọn ghim/danh sách; map cũ giữ ở chế độ thường. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
 
 **BE handoff cần kiểm tra:** S4.2, S5.1, S7.1, S7.2 (Backend Plan §0.8).
+
+**Điều chỉnh điều hướng và bảng giám sát — 14/12/2026:** Theo yêu cầu người dùng, mục Lực lượng ở sidebar `/map` mở `/units`, không đổi tab trong bản đồ. Thêm nút Đóng/Mở giám sát sự cố; desktop/tablet giãn bản đồ khi ẩn bảng, giữ bộ lọc/tab/ghim; mobile đóng về bản đồ, mở lại qua nút Danh sách; Ctrl+K mở bảng và focus ô tìm kiếm. Nhánh `feature/fe-operator-ui`, chưa commit/PR. PASS: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`; 4 ca Playwright chọn lọc PASS (điều hướng `/units`, đóng/mở giữ trạng thái tại 1440/900px, ghim/danh sách, mobile 320/390px) trên production build port 3104, phiên và tile mock. Chưa chạy toàn bộ E2E hoặc nghiệm thu API thật; giữ nguyên trạng thái Story.
+
+**Điều chỉnh nền bản đồ — 14/12/2026:** Theo yêu cầu người dùng, `/map` chỉ còn hai lựa chọn Đường phố (mặc định, OpenStreetMap) và Vệ tinh (Esri World Imagery); bỏ Chiến thuật/Tối giản và CSS liên quan. Khi tải tile lỗi, hiển thị thông báo và nút chuyển sang nền còn lại. Nhánh `feature/fe-operator-ui`, chưa commit/PR. PASS: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`; 4/4 Playwright chọn lọc (chuyển nền, lỗi tile, chọn ghim/danh sách, mobile 320/390px) trên production build port 3103, phiên OPERATOR và tile mock. Lượt đầu 3/4 do ảnh đường phố đã tải được tái sử dụng; sửa test lỗi tile để reload sau khi chặn mạng, chạy lại 4/4 PASS. Chưa nghiệm thu ảnh vệ tinh qua mạng thực hoặc API nghiệp vụ; giữ nguyên trạng thái Story.
+
+**Tích hợp Epic 7 — 15/12/2026:** `/map` tải đủ các trang `GET /incidents` và `GET /units`, loại CLOSED/CANCELLED và Unit thiếu tọa độ, truyền AbortSignal, giữ bộ lọc/ghim khi dữ liệu cập nhật; phân trang hiển thị co về trang hợp lệ khi danh sách giảm. Dùng query keys thuộc Incidents/Units để nhận invalidation hiện có; lấy `allowedActions` từ detail Backend, giữ summary theo list mới để không hiện trạng thái cũ. Bổ sung link `/incidents/[id]` và ConnectionBanner; tách cấu hình map khỏi fixture. Không đổi tâm mặc định TP.HCM và ngoại lệ UTH của Reporter. Evidence chung tại S7.3; browser dùng API/transport giả lập, chưa nghiệm thu browser–backend thật.
 
 **Technical / UI / API Checklist:**
 
 - [x] Bản đồ Leaflet `/map` (dynamic `ssr: false`, tâm TP.HCM `[10.7625, 106.6600]`, gom cụm marker, bộ lọc cục bộ).
-- [ ] Nối `/map` với dữ liệu thật từ API (`incidents` mở + `units`) và tự cập nhật qua Socket.IO.
-- [ ] Kiểm tra scope, marker/popup/link chi tiết; xác minh chọn vị trí/GPS trên report theo AC.
+- [x] `/map` thường: chọn ghim/danh sách, gom/tách cụm, zoom/fit, bật/tắt lực lượng; Đường phố/Vệ tinh và lỗi tile; đóng/mở giám sát giữ bộ lọc, sidebar Lực lượng mở `/units`. 11 ca `operator-map.spec.ts` PASS ngày 14/12/2026 với Auth/tile giả lập.
+- [x] `/map?preview=1` lọc/chọn ghim đồng bộ danh sách; Reporter `/area-map` GPS/chọn vùng/về UTH và lỗi tile; ca responsive và `reporter-area-map` PASS ngày 14/12/2026.
+- [x] Nối code `/map` với API `incidents` mở + `units`, tự refetch qua SocketProvider; kiểm ở browser bằng API/transport giả lập theo evidence S7.3.
+- [x] Marker/popup có link hồ sơ thật; kiểm Reporter GPS/chọn vị trí, responsive và route guards bằng Playwright.
+- [ ] Nghiệm thu scope, marker/popup/link chi tiết và report/GPS trên browser nối backend thật trong cùng môi trường theo AC.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency; kiểm phần độc lập, còn scope/API/Socket thật ở cùng môi trường.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`; Playwright theo evidence S7.3 ngày 15/12/2026.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ---
@@ -927,13 +1075,22 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **UI Status:** PARTIAL — chuông và trang thông báo đã có · **Integration Status:** PENDING
 
+**Evidence preview trước đồng bộ — 10/12/2026:** /notifications: lọc chưa đọc, phân trang, đánh dấu từng mục/tất cả trong bộ xem thử; chưa lưu DB. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
+
 **BE handoff cần kiểm tra:** S8.2, S8.1 (Backend Plan §0.8).
+
+**Điều chỉnh UI — 14/12/2026:** Theo yêu cầu người dùng, bỏ mục “Thông báo” khỏi sidebar OPERATOR; mở `/notifications` bằng chuông Header, giữ `?preview=1` trong bản xem thử. Nhánh `feature/fe-operator-ui`, chưa commit/PR. PASS: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`; Playwright `notifications paginate and mark read locally` 1/1 với phiên OPERATOR mock trên production build tại port 3100 (cấu hình tạm không khởi động lại server). Lượt test đầu FAIL do selector tên chuông thiếu số đếm; đã sửa selector và chạy lại PASS. Chưa chạy toàn bộ E2E hoặc nghiệm thu API thật; giữ nguyên trạng thái Story.
 
 **Technical / UI / API Checklist:**
 
 - [ ] Chuông Header, unread-count và danh sách thả xuống.
 - [x] Trang `/notifications`: Danh sách thông báo phân trang, đánh dấu đã đọc từng mục & đánh dấu tất cả đã đọc. Chuông hiển thị số chưa đọc và mở trang thông báo theo handoff.
 - Kiểm thử Playwright trên `feature/fe-e6-my-tasks` dùng phản hồi mô phỏng. Cần xác nhận bộ lọc `isRead=false` và payload `{ count }` khi Backend bàn giao S8.2.
+
+**Bổ sung UI preview (bằng chứng trước đồng bộ):**
+
+- [x] Chuông Header Operator mở `/notifications`, giữ `?preview=1`, bỏ mục Thông báo trùng trong sidebar; ca notifications PASS ngày 14/12/2026. Chưa có unread-count API/dropdown thật.
+- [x] UI `/notifications?preview=1`: phân trang, lọc chưa đọc, đánh dấu từng mục/tất cả bằng state local; source `OperatorNotifications.tsx`, ca notifications PASS ngày 14/12/2026. Chưa lưu DB.
 - [ ] Nối notifications API, kiểm tra scope own và refetch.
 
 **Verification / integration (bổ sung):**
@@ -944,9 +1101,9 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S8.3 — Cảnh báo SLA
 
-**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** — · **Status:** TODO
+**Owner tham chiếu:** FE2 (đề xuất) · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
-**Branch thực tế / PR / Evidence:** — · **Branch gợi ý:** `feature/fe-s8.3-sla`
+**Branch thực tế / PR / Evidence:** `feature/fe-operator-ui` / PR: —; xem Evidence UI Operator. · **Branch gợi ý:** `feature/fe-s8.3-sla`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
@@ -954,14 +1111,17 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **Blocker / owner / handoff:** — (chưa xác minh).
 
-**UI Status:** TODO · **Integration Status:** PENDING
+**UI Status:** PARTIAL — UI Operator đã có bản xem thử · **Integration Status:** PENDING
+
+**UI Operator — 10/12/2026:** Hiển thị mẫu vi phạm SLA ở danh sách/hồ sơ/map và thông báo (Statistics đã gỡ theo follow-up 13/12/2026); chưa nghiệm thu sự kiện SLA thật. Nhánh `feature/fe-operator-ui`; PR: —; assignee cá nhân chưa xác nhận. Chỉ tải fixture khi chủ động chọn `?preview=1` với phiên OPERATOR, không fallback khi API lỗi. Kiểm chứng chung: xem mục “Evidence UI Operator” ở cuối plan. API/integration và DoD vẫn chưa hoàn tất.
 
 **BE handoff cần kiểm tra:** S8.3, S7.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
 - [ ] Phát âm báo/banner đỏ khi nhận `sla.breached` hoặc cảnh báo `CRITICAL` theo plan gốc; xác nhận nguồn event với BE.
-- [ ] Hiển thị badge/cảnh báo SLA trên danh sách và Dashboard.
+- [x] Có badge/cảnh báo SLA trên danh sách/hồ sơ Operator, Dashboard và thông báo bằng fixture; đối chiếu source và ca Dashboard/Operator ngày 14/12/2026.
+- [ ] Cập nhật badge/cảnh báo SLA bằng API/sự kiện thật; nghiệm thu âm báo/banner theo yêu cầu.
 
 **Verification / integration (bổ sung):**
 
@@ -974,6 +1134,10 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 ## E9 — Dashboard & Statistics
 
 ### S9.1 — Dashboard KPI
+
+**Follow-up bảng/bản đồ dữ liệu thật — 15/12/2026:** Người dùng giao thay luồng sự cố mẫu, bỏ phân bố khu vực và dùng bản đồ đã tích hợp tại `/map`; nhánh `fix/fe-operator-ui`, chưa commit/PR. Bảng gọi `/incidents` theo page/limit/search/priority, count và pagination từ meta, trạng thái dùng enum thật, số lệnh hoạt động theo API (không dựng tên đơn vị khi list không trả), CSV chỉ xuất trang hiện tại và mở `/incidents/:id` thay dialog/action mẫu. `AreaSummary`/`TacticalMap`/dashboard fixture không còn trong production path của bảng/bản đồ. DashboardMap dùng cùng Leaflet canvas, mapping DTO và styles tự chủ đã tách lên common/lib; đọc tối đa 100 Incident/Unit theo scope API, gom cụm, bật/tắt lực lượng, fit lần đầu, click Incident mở tóm tắt/link chi tiết và chuyển `/map`. Không đổi endpoint/schema/event/permission. Bốn KPI vẫn là mẫu chờ BE S9.1/S9.2, đã gắn nhãn rõ trên UI; không tự tính SLA hoặc giả số tổng từ một trang dữ liệu.
+
+**Evidence follow-up:** PASS FE lint/typecheck/build; Playwright Next production 3107 với Auth/API/tile giả lập: 8 Dashboard + 11 Map scenarios. Lượt chung 18/19 đạt, ca geometry vướng timeout beforeEach khi tải tile; chạy lại riêng ca đó PASS (3.6s), không sửa/disable test hoặc tăng timeout. Chạy bổ sung 2 ca Dashboard desktop/mobile PASS (5.8s) và mobile sau chờ Leaflet PASS (3.8s); screenshot `output/dashboard-live-{desktop,mobile}.png`. Cấu hình tạm `output/dashboard-review.config.cjs` không quản lý webServer để tránh teardown Windows; config/server được dọn. Chưa nghiệm thu browser → Nest/PostgreSQL/Socket/tile thật; KPI/statistics còn dependency BE4. Không đánh dấu Story/gate DONE.
 
 **Owner tham chiếu:** FE2 · **Assignee thực tế:** — · **Status:** IN_PROGRESS
 
@@ -991,7 +1155,7 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **Technical / UI / API Checklist:**
 
-- [x] Giao diện `/dashboard` (và `/`) với KPI cards, bảng sự cố, phân bố khu vực (dữ liệu fixture).
+- [x] UI `/dashboard`: KPI cards, bảng sự cố, phân bố khu vực, lọc/tìm kiếm/xuất dữ liệu và hộp thoại mẫu; 6 ca `dashboard.spec.ts` PASS ngày 14/12/2026. Route `/` là Reporter.
 - [ ] Nối `/dashboard` với `GET /api/v1/statistics/overview`, `sla-breached`, `incidents-by-type` sau khi Backend bàn giao S9.1/S9.2.
 - [ ] Bỏ fixture, giữ layout; xác nhận dữ liệu theo role.
 
@@ -1013,13 +1177,17 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 **Blocker / owner / handoff:** — (chưa xác minh).
 
-**UI Status:** DONE · **Integration Status:** PENDING
+**UI Status:** TODO — giao diện Statistics đã gỡ theo yêu cầu người dùng · **Integration Status:** PENDING
+
+**Follow-up — 13/12/2026:** Theo yêu cầu người dùng, gỡ giao diện `/statistics`, bản xem thử biểu đồ/SLA và mục menu “Thống kê & SLA”. Đường dẫn cũ trả trang không tìm thấy, tránh rơi vào dynamic route Reporter. Giữ Dashboard, API và quyền backend. Assignee phần gỡ UI: Codex; branch `feature/fe-operator-ui`, chưa commit/PR; IN_PROGRESS, chưa review/merge. PASS: `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, `git diff --check`. Regression Operator/Dashboard: 18/19 PASS; một bài đo sidebar chạy trước khi DOM sẵn sàng, đã bổ sung chờ sidebar hiện và chạy lại 1/1 PASS. Có kiểm tra menu không chứa Statistics và URL cũ hiện not-found; Chromium/Next production 3102, auth/tiles giả lập, config cục bộ `output/statistics-removal.config.ts`. Không đánh dấu Story DONE.
+
+**Đồng bộ development:** Development có StatisticsScreen và kiểm thử Statistics; nhánh này giữ yêu cầu người dùng gỡ trang /statistics và menu tương ứng. Route trả 404; cần kiểm tra lại test theo hành vi này, không đánh dấu Story DONE.
 
 **BE handoff cần kiểm tra:** S9.2 (Backend Plan §0.8).
 
 **Technical / UI / API Checklist:**
 
-- [x] Tạo trang `/statistics`: Biểu đồ theo loại, theo thời gian (ngày/tuần/tháng) và khối thời gian phản hồi trung bình (`COMMANDER`, `ADMIN`).
+- [ ] Trang `/statistics` hiện trả 404 theo yêu cầu gỡ UI. `StatisticsScreen` từ development còn trong source nhưng route không render; chưa coi Story hoàn thành.
 - Kiểm thử Playwright trên `feature/fe-e6-my-tasks` dùng phản hồi mô phỏng. Cần xác nhận tham số `period` và schema phản hồi của charts/SLA khi bàn giao S9.1/S9.2.
 - [ ] Nối API charts/response-times theo role; kiểm tra filter và dữ liệu rỗng.
 
@@ -1045,3 +1213,79 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 - Xác minh PR #10, E0 đã merge, các script test trong package.json và API thật; không suy diễn trạng thái từ snapshot.
 - Xác nhận owner Units/Notifications/SLA và cách phối hợp FE1/FE2; đối chiếu AGENTS.md về checklist vs DONE và người cập nhật tổng hợp.
 - Xác nhận nguồn event cho cảnh báo CRITICAL/SLA, không tự thêm public socket event ngoài contract.
+
+### Giải quyết conflict PR #30 — 14/12/2026
+
+- Phạm vi người dùng giao: giải quyết các file còn conflict khi gộp `origin/development` (`f5dffb2`) vào `feature/fe-operator-ui` (HEAD trước merge `e31860f`). Giữ các file route `app` người dùng đã sửa; không commit/push hoặc hoàn tất merge commit trong lượt này.
+- Gộp `DispatchDialog` với đầy đủ `className`/`title` và `readOnly`/`notice`; map dùng API/trạng thái Socket từ development, giữ sidebar chung, Đường phố/Vệ tinh, đóng/mở giám sát và điều hướng `/units`. Dashboard dùng AppShell; permissions giữ quyền từ development và danh sách route không trùng.
+- Plan: giữ tiến độ API/evidence từ development, bổ sung bằng chứng preview có nhãn trước đồng bộ. Statistics tiếp tục trả 404 theo yêu cầu gỡ của người dùng; không nâng trạng thái Story/Epic DONE.
+- Kiểm thử đầu: 140/146 PASS, 6 FAIL do kỳ vọng trước đồng bộ (Statistics còn biểu đồ, trang thường còn placeholder, chặn preview bằng placeholder và Reporter còn card/progress fixture). Cập nhật kiểm thử theo hành vi đã thống nhất: Statistics 404 và không gọi API; trang thường dùng màn hình/API, preview chỉ opt-in, vai trò khác nhận lỗi scope từ backend; Reporter grid/list giữ bộ lọc/phân trang trên response API giả lập. Không tắt hoặc skip test.
+- PASS: `corepack pnpm --dir frontend lint`, `corepack pnpm --dir frontend typecheck`, `corepack pnpm --dir frontend build`; chạy lại toàn bộ Playwright **146/146 PASS** (khoảng 2 phút 36 giây), không retry. Chromium/Next production tại port 3106; Auth/API/Socket/GPS/tile giả lập theo test. Dùng cấu hình tạm tương đương `frontend/playwright.config.ts`, chỉ đổi port và quản lý server bên ngoài; cấu hình đã được dọn sau kiểm tra.
+- PASS: không còn marker conflict; `git diff --name-only --diff-filter=U` rỗng và `git diff --cached --check` sạch sau stage các file đã giải quyết. Chưa nghiệm thu BE/R2/Socket thật, chưa xác nhận CI/GitHub và chưa có merge commit mới. Giữ nguyên bằng chứng nghiệm thu lịch sử của các Story.
+
+### Rà soát toàn bộ frontend — 14/12/2026
+
+> Kết quả dưới đây được ghi nhận trước khi đồng bộ development. Các nhận xét về chức năng còn thiếu không thay thế trạng thái mới tại từng Story. Kết quả kiểm thử trước merge chưa xác nhận bản gộp.
+
+**Phạm vi / người thực hiện:** Người dùng giao rà soát toàn bộ UI frontend và cập nhật checklist; Codex thực hiện kiểm kê code, chạy kiểm tra và cập nhật plan. Không thay đổi assignee Story, contract hoặc code sản phẩm trong lượt rà soát này.
+
+**Checkout:** `feature/fe-operator-ui`, HEAD `5217440`; working tree có thay đổi chưa commit từ các lượt trước. Không đổi nhánh, commit, push hoặc xác nhận PR/merge mới. Bảng Epic phía trên giữ snapshot sau merge; bảng dưới phản ánh code local đã kiểm tra.
+
+**Quy ước tích:** `[x]` bổ sung ở từng Story chỉ xác nhận phần UI/client nêu rõ, kèm source hoặc test. `PARTIAL` vẫn được giữ khi thiếu hành động/vai trò/error paths; fixture không thay thế API thật. Các checkbox AC/integration/review/merge và G0–G4 chưa đủ bằng chứng tiếp tục để trống. Sửa nhãn nhầm ở S3.3 (form manual đã có), S9.2 (Statistics đã gỡ), route Reporter ở S0.4 và route Dashboard ở S9.1.
+
+**Kiểm tra chung:** Windows, Node.js 24, pnpm qua Corepack, Chromium, Next.js production tại `http://127.0.0.1:3105`; Auth/API/Socket/GPS/tile được giả lập trong những ca tương ứng. Không khởi động BE/DB hoặc dùng dữ liệu production.
+
+- [x] `corepack pnpm --dir frontend lint` — PASS.
+- [x] `corepack pnpm --dir frontend typecheck` — PASS.
+- [x] `corepack pnpm --dir frontend build` — PASS; xác nhận route từ production build.
+- [x] `corepack pnpm --dir frontend test --config ../output/frontend-audit.config.ts` — **126/126 PASS**, 0 skip, 0 flaky; khoảng 2 phút 40 giây. Báo cáo: [`output/frontend-audit-results/report.json`](../../../output/frontend-audit-results/report.json).
+- [x] `corepack pnpm --dir frontend test --config ../output/frontend-review.config.ts` — **2/2 PASS** bổ sung cho Admin users/incident types: mở form, loading/empty/error/retry/success, không tràn trang ở 1440/768/390/320px. Báo cáo: [`output/frontend-review-results/report.json`](../../../output/frontend-review-results/report.json). Lượt đầu selector cell khớp quá chặt và lượt sau regex empty state sai; sửa script rà soát, chạy lại cả hai PASS; không sửa UI để vượt test.
+- [x] Xem ảnh Admin tại 320px: [Users](../../../output/frontend-review-results/users-320.png), [Incident types](../../../output/frontend-review-results/types-320.png). Bảng rộng cuộn trong khung, trang không tràn ngang. Bộ test hiện có còn kiểm tra hình học/sidebar, modal, bàn phím, responsive và lỗi JavaScript cho Reporter/Operator.
+
+**Đối chiếu toàn bộ 31 Story FE:**
+
+| Story     | UI/client hiện có và bằng chứng                                                                                                                         | Phần chưa xác nhận / còn thiếu                                                                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S0.4      | Routes/layout, UI dùng chung, providers, API client; lint/typecheck/build và `components.spec.ts`.                                                      | G0, nền tảng dev và merge/CI cần bằng chứng riêng; không suy từ build.                                                                                                                         |
+| S1.1–S1.2 | Register/login, validation, lỗi API, phiên/redirect; `auth`, `auth-session`, `auth-client`, `auth-proxy`. Giữ bằng chứng thật lịch sử đã ghi tại Story. | Lượt này chỉ kiểm thử giả lập; không tái xác nhận BE thật hoặc trạng thái PR trên GitHub.                                                                                                      |
+| S1.3      | Refresh/401, reload/logout, chống race/stale response, lifecycle Socket; `auth-client`, `auth-session`, `socket-session`.                               | Rotation/expiry/logout xuyên browser–BE–Socket thật.                                                                                                                                           |
+| S1.5      | Guard, menu, 403/404, sidebar/header/drawer và các vai trò; `route-guard`, `realtime-and-permissions`, `dashboard`, `operator-workspace`.               | Backend scope/RBAC và menu với phiên thật trên bản đã merge.                                                                                                                                   |
+| S2.1      | `/admin/users`: list, filters/pagination, form, query/mutation hooks; schemas test và kiểm tra Admin bổ sung.                                           | Tạo/sửa với BE thật, lỗi nghiệp vụ/scope; kiểm tra bổ sung chưa gửi mutation.                                                                                                                  |
+| S2.2      | Nút khóa/mở, form role/unit, bảo vệ tự khóa trong UI; source `AdminUsersScreen.tsx`, `UserFormDialog.tsx`, schema tests.                                | Đổi role/khóa thật, thu hồi phiên đang mở và Socket; chưa có browser test mutation trong lượt này.                                                                                             |
+| S2.3      | `/admin/incident-types`, form danh mục/thứ tự gợi ý; schema và kiểm tra Admin bổ sung.                                                                  | Tạo/sửa/vô hiệu hóa, lỗi/scope với BE thật; lượt này chỉ mock GET.                                                                                                                             |
+| S3.1      | Chọn/camera/preview/xóa ảnh, format/size/count phía client; `reports.spec.ts`.                                                                          | Upload/private R2/metadata/URL thật. Git local có merge PR #21 (`319b668`), trong khi BE Handoff Tracker vẫn PENDING: owner BE cần đối chiếu cập nhật; không tự nâng handoff từ lịch sử merge. |
+| S3.2      | Home/create/detail Reporter, filter/grid/list, draft/GPS/evidence, area map, profile/theme/menu; `reports` và các suite `reporter-*`.                   | Reports/alerts/upload chưa nối, bổ sung/đánh giá chỉ preview; profile đọc `/auth/me` có API client nhưng không đồng nghĩa report đã tích hợp.                                                  |
+| S3.3      | `/alerts/new?preview=1`, form/vị trí/phân loại và validation; ca manual form.                                                                           | Manual API, lưu/xác nhận thật và quyết định quyền COMMANDER còn mở.                                                                                                                            |
+| S3.4      | `/alerts?preview=1`, lọc nguồn/trùng, thời gian chờ mẫu, chọn panel; ca alert filters.                                                                  | API list/check-duplicate, phân trang/SLA thật; gợi ý trùng hiện là panel, chưa nghiệm thu modal theo checklist.                                                                                |
+| S3.5      | Action theo `allowedActions` fixture, dialog confirm/dismiss/merge; source và ca dismiss yêu cầu lý do.                                                 | Mutation thật, ReasonDialog dùng chung, error paths; chưa nghiệm thu toàn bộ confirm/merge bằng browser.                                                                                       |
+| S4.1      | `/incidents/new?preview=1`, form vị trí/phân loại; source và responsive route.                                                                          | Create/confirm thật; ca responsive không xác nhận toàn bộ submit/error paths.                                                                                                                  |
+| S4.2      | Preview list/detail, filter/pagination/empty, mini map, minh chứng/lệnh mẫu; ca incident list/detail.                                                   | Dữ liệu ảnh/dispatch thật, scope/BR-09 và allowedActions từ BE.                                                                                                                                |
+| S4.3      | Có dialog sửa hồ sơ/priority/lý do theo fixture; đối chiếu source.                                                                                      | Browser submit/error paths chưa được kiểm tra riêng; PATCH/409 và ReasonDialog chưa nghiệm thu.                                                                                                |
+| S4.4      | Có close/cancel Operator preview; ca close bắt buộc kết quả.                                                                                            | REOPEN cho COMMANDER chưa có; close/cancel/reopen thật, refetch liên module và ReasonDialog.                                                                                                   |
+| S4.5      | Timeline chỉ đọc bằng fixture trong detail; source/detail/responsive.                                                                                   | Logs API và scope thật.                                                                                                                                                                        |
+| S5.1      | `/units?preview=1`: danh bạ/lọc/search/empty/chọn, nhân sự/vị trí, form mẫu; ca units.                                                                  | CRUD API và tạo/sửa theo quyền; role khác Operator hiện chỉ có thông báo đang chuẩn bị.                                                                                                        |
+| S5.2      | Shift/location dialog và khóa đổi ca cho BUSY fixture; source và ca units.                                                                              | Mutation status/location, scope và UNIT_HAS_ACTIVE_DISPATCH thật.                                                                                                                              |
+| S5.3      | Dialog chung; detail preview chọn nhiều đơn vị/gợi ý mẫu; ca detail, map và components.                                                                 | Suggestions API, khoảng cách/chuyên môn thật; map thường vẫn chọn một đơn vị.                                                                                                                  |
+| S6.1      | Detail preview chọn nhiều đơn vị, chỉ dẫn, giữ priority; ca detail.                                                                                     | POST dispatches, lỗi UNIT_NOT_AVAILABLE/INCIDENT_NOT_DISPATCHABLE và transaction thật.                                                                                                         |
+| S6.2      | Dialog recall theo đơn vị/lệnh đang chọn, lý do bắt buộc trong source; ca detail mở đúng dialog.                                                        | API cancel, ReasonDialog dùng chung và refetch; chưa nghiệm thu toàn bộ submit qua browser.                                                                                                    |
+| S6.3      | `/my-tasks` chỉ có landing báo chưa sẵn sàng và logout; `route-guard.spec.ts`.                                                                          | Chưa có list/detail nhiệm vụ, accept/decline và scope unit.                                                                                                                                    |
+| S6.4      | Chưa có UI thực thi tiến độ/hoàn thành.                                                                                                                 | En-route/on-scene/done, resultNote/upload ảnh và refresh trạng thái đều chưa triển khai.                                                                                                       |
+| S7.3      | Provider/session/dedupe và debounce theo nhóm, refetch khi reconnect; browser `map-realtime`, handler/session tests PASS 15/12/2026, xem S7.3.          | Browser ↔ backend thật trên cùng môi trường và review/merge; browser transport giả lập, backend Socket thật kiểm riêng.                                                                        |
+| S7.4      | Map thường gọi API đủ trang, marker/popup/link hồ sơ, trạng thái Socket thật từ store; 101 bản ghi, report/GPS/responsive; xem evidence S7.3/S7.4.      | Scope/API/Socket ở cùng môi trường browser–backend và tile mạng thực chưa nghiệm thu; preview opt-in có UI riêng.                                                                              |
+| S8.2      | Chuông mở trang, notifications preview có unread filter/pagination/mark read local; ca notifications.                                                   | Header count mặc định 0, chưa dropdown/API/persistence/scope own. Các vai trò khác Operator chưa có UI notifications đầy đủ.                                                                   |
+| S8.3      | Badge/SLA mẫu, source handler toast/store và banner trong AppShell.                                                                                     | Chưa có âm báo; chưa nghiệm thu event SLA thật hoặc dữ liệu quá hạn thật. Statistics đã gỡ.                                                                                                    |
+| S9.1      | `/dashboard` fixture, KPI/list/map/filter/export/modal; 6 ca dashboard PASS.                                                                            | API KPI/charts/SLA theo role và bỏ fixture.                                                                                                                                                    |
+| S9.2      | `/statistics` gọi `notFound()`, không còn menu; ca removed statistics PASS.                                                                             | Charts/response-time UI hiện không có theo yêu cầu gỡ trước đó; không đánh dấu đã hoàn thành Story.                                                                                            |
+
+**Giới hạn và việc còn lại:** 126 test hiện có không bao phủ mọi AC của 31 Story. Kiểm tra Admin bổ sung chỉ đọc response giả lập và mở form, không tạo/sửa dữ liệu. Các tick dựa trên source được ghi rõ, không đổi thành nghiệm thu browser hoặc API. Chưa chạy API/R2/Socket thật, Golden Flow, scope dữ liệu thật, G0–G4, CI/GitHub hoặc review/merge. Những khác biệt giữa map thường và preview, dialog dùng chung, các màn hình còn thiếu và tracker upload cần owner tương ứng xử lý; lượt này chỉ cập nhật tài liệu theo yêu cầu.
+
+### Evidence UI Operator — 10/12/2026
+
+- Phạm vi được người dùng giao: chuyển 9 màn hình và các hộp thoại từ HTML đính kèm sang Next.js, tương tác xem thử; không mở rộng API/event/schema/quyền. Không thay đổi UI Reporter/Admin hoặc bảng tổng hợp Epic.
+- Branch: `feature/fe-operator-ui`; commit/PR: chưa tạo. Cá nhân assignee: chưa xác nhận. Các Story liên quan vẫn IN_PROGRESS/PARTIAL; chưa đủ điều kiện DONE.
+- Preview: đăng nhập OPERATOR, mở `/alerts?preview=1`; điều hướng giữ tham số xem thử. Chế độ thường không tự tải bộ fixture; tài khoản vai trò khác không thấy bộ dữ liệu xem thử hoặc liên hệ minh họa.
+- PASS: `corepack pnpm --dir frontend lint`; production `corepack pnpm --dir frontend build` (có kiểm tra TypeScript). `corepack pnpm --dir frontend typecheck` cũng PASS trong lượt đầu; kiểm tra TypeScript cuối cùng nằm trong build.
+- PASS: `corepack pnpm --dir frontend test --config=../output/operator-check.config.cjs` — 122/122 Playwright tests, gồm 13 ca Operator mới và regression Auth, components, Dashboard/map cũ, Reporter và route guards. Chromium chạy trên Next production cổng 3101 với Auth và tile OSM giả lập; config tạm không quản lý webServer để tránh teardown treo trên Windows. Lượt đầu config chuẩn có 26/27 ca qua, một selector test bị trùng Next route announcer đã sửa; kết quả 122/122 là lượt chạy lại đầy đủ sau sửa.
+- Responsive: kiểm tra 9 route ở 320/768/1440px, không tràn trang, không lỗi JavaScript; đã xem ảnh chụp hàng đợi desktop/mobile. Kiểm tra bộ lọc, phân trang, empty state, form vị trí/phân loại, lý do/kết quả bắt buộc, modal điều phối, thông báo đã đọc và không gửi business mutation trong preview.
+- NOT RUN: nghiệm thu các API nghiệp vụ, ảnh từ R2 và room/event thật, dữ liệu scope thật, Golden Flow qua BE, tải tile OSM thật trong lượt kiểm thử này. Ảnh minh chứng là mô phỏng bố cục; chưa nối upload/ảnh tài nguyên.
+- Remaining: BE handoff và contract còn mở; nối query/mutation, loading/error theo API thật, logs, SLA và kiểm thử tích hợp. Không coi UI xem thử, build hoặc tests Auth giả lập là Story DONE.

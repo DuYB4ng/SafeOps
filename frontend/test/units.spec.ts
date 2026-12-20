@@ -265,6 +265,80 @@ test('shows grouped API suggestions from Incident detail without dispatching or 
   await expect(dialog.getByRole('button', { name: 'Xác nhận & Điều phối ngay' })).toHaveCount(0);
   expect(writes).toEqual([]);
 });
+test('incident dispatch posts one unit and instruction, then reloads the incident', async ({
+  page,
+}) => {
+  await mockSession(page, 'OPERATOR');
+  await mockUnits(page);
+  const writes: unknown[] = [];
+  let detailReads = 0;
+  await page.route(`**/api/v1/incidents/${incidentId}`, async (route) => {
+    detailReads++;
+    await route.fulfill({
+      json: envelope({
+        ...incident,
+        status: writes.length ? 'DISPATCHED' : 'CONFIRMED',
+        dispatches: writes.length
+          ? [
+              {
+                id: 'dispatch-new',
+                status: 'ASSIGNED',
+                assignedAt: incident.createdAt,
+                unit: { id: unitId, name: unit.name, type: unit.type },
+              },
+            ]
+          : [],
+      }),
+    });
+  });
+  await page.route('**/api/v1/dispatches', async (route) => {
+    writes.push(route.request().postDataJSON());
+    await route.fulfill({
+      status: 201,
+      json: envelope({
+        id: 'dispatch-new',
+        incidentId,
+        unitId,
+        status: 'ASSIGNED',
+        assignedAt: incident.createdAt,
+      }),
+    });
+  });
+  await page.goto(`/incidents/${incidentId}`);
+  await page.getByRole('button', { name: 'Điều phối lực lượng', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Điều phối lực lượng', exact: true });
+  await dialog.getByRole('radio', { name: /Tổ bảo vệ E5/ }).click();
+  await dialog.getByLabel('Chỉ dẫn hiện trường (tùy chọn):').fill('  Tiếp cận cổng B  ');
+  expect(writes).toEqual([]);
+  await dialog.getByRole('button', { name: 'Xác nhận & Điều phối ngay' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toEqual([{ incidentId, unitId, instruction: 'Tiếp cận cổng B' }]);
+  expect(detailReads).toBeGreaterThan(1);
+  await expect(page.getByText('Lệnh điều phối lực lượng (1)')).toBeVisible();
+});
+
+for (const code of ['UNIT_NOT_AVAILABLE', 'INCIDENT_NOT_DISPATCHABLE']) {
+  test(`incident dispatch keeps the dialog open after ${code}`, async ({ page }) => {
+    await mockSession(page, 'OPERATOR');
+    await mockUnits(page);
+    await page.route('**/api/v1/dispatches', (route) =>
+      route.fulfill({
+        status: 409,
+        json: { error: code, message: code },
+      }),
+    );
+    await page.goto(`/incidents/${incidentId}`);
+    await page.getByRole('button', { name: 'Điều phối lực lượng', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Điều phối lực lượng', exact: true });
+    await dialog.getByRole('radio', { name: /Tổ bảo vệ E5/ }).click();
+    await dialog.getByRole('button', { name: 'Xác nhận & Điều phối ngay' }).click();
+    await expect(dialog.getByRole('alert')).toContainText(
+      code === 'UNIT_NOT_AVAILABLE' ? 'Hãy chọn lực lượng khác' : 'Hãy tải lại thông tin',
+    );
+    await expect(dialog).toBeVisible();
+  });
+}
+
 test('map uses real API incidents and units, then opens the same suggestion API', async ({
   page,
 }) => {

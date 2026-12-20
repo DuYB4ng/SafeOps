@@ -187,6 +187,25 @@
   display: flex;
   align-items: stretch;
 }
+/* Keep SOC navigation at viewport height instead of stretching with long content. */
+@media (min-width: 768px) {
+  .admin-dashboard:has(> .dashboard-warning) {
+    --dashboard-sidebar-banner-height: 33px;
+  }
+  .admin-dashboard > .dashboard-body > .safeops-sidebar.dashboard-shared-sidebar {
+    align-self: flex-start;
+    position: sticky;
+    top: 0;
+    height: var(
+      --soc-sidebar-available-height,
+      calc(100dvh - 56px - var(--dashboard-sidebar-banner-height, 0px))
+    );
+    overflow-y: auto;
+  }
+  .admin-dashboard > .dashboard-body > .dashboard-shared-sidebar > div {
+    flex-shrink: 0;
+  }
+}
 .admin-dashboard .safeops-sidebar {
   display: flex;
   flex-direction: column;

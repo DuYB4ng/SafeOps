@@ -38,6 +38,7 @@ export function readReportDraft(): ReportDraft | null {
     return null;
   return {
     ...value,
+    address: typeof value.address === 'string' ? value.address : undefined,
     building: ['uth', 'custom'].includes(String(value.building)) ? value.building : 'custom',
   } as ReportDraft;
 }

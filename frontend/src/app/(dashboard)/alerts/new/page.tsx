@@ -1,5 +1,5 @@
-import { ManualAlertScreen } from '@/features/alerts/components/ManualAlertScreen';
+import { redirect } from 'next/navigation';
 
-export default function NewAlertPage() {
-  return <ManualAlertScreen />;
+export default function ManualAlertPage() {
+  redirect('/alerts?manual=1');
 }

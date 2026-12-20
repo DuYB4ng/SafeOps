@@ -4,14 +4,13 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  BarChart3,
   Bell,
   BellRing,
-  ChartNoAxesCombined,
   ClipboardList,
   FileText,
   FolderKanban,
   LayoutDashboard,
-  LogOut,
   Map,
   Radio,
   Shield,
@@ -22,9 +21,10 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Header } from '@/components/layout/Header';
-import { Sidebar, type SidebarItem } from '@/components/layout/Sidebar';
+import type { SidebarItem } from '@/components/layout/Sidebar';
+import { DashboardSidebar, DashboardSidebarFooter } from '@/components/layout/DashboardSidebar';
+import { UserAccountMenu } from '@/components/layout/UserAccountMenu';
 import { ConnectionBanner } from '@/components/common/ConnectionBanner';
-import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { useNotificationCount } from '@/hooks/useNotificationCount';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
@@ -45,19 +45,21 @@ const NAV_ICONS: Record<string, ReactNode> = {
   units: <UsersRound size={16} />,
   'my-tasks': <ClipboardList size={16} />,
   reports: <FileText size={16} />,
-  statistics: <ChartNoAxesCombined size={16} />,
+  statistics: <BarChart3 size={16} />,
   notifications: <Bell size={16} />,
   'admin-users': <UserCog size={16} />,
   'admin-incident-types': <Tags size={16} />,
 };
 
 export function buildRoleSidebarItems(role: UserRole): SidebarItem[] {
-  return getNavItemsForRole(role).map((item) => ({
-    id: item.id,
-    label: item.label,
-    href: item.href,
-    icon: NAV_ICONS[item.id] ?? <FolderKanban size={16} />,
-  }));
+  return getNavItemsForRole(role)
+    .filter((item) => role !== 'OPERATOR' || item.id !== 'notifications')
+    .map((item) => ({
+      id: item.id,
+      label: item.label,
+      href: item.href,
+      icon: NAV_ICONS[item.id] ?? <FolderKanban size={16} />,
+    }));
 }
 
 type AppShellProps = {
@@ -68,7 +70,7 @@ type AppShellProps = {
 };
 
 export function AppShell({ children, title, headerActions, headerSearch }: AppShellProps) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const unread = useNotificationCount(user?.id);
   const pathname = usePathname() ?? '/';
   const router = useRouter();
@@ -109,12 +111,11 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
         userName={user?.fullName ?? 'Người dùng SafeOps'}
         userSubtitle={user ? ROLE_LABELS[user.role] : undefined}
         onMenuClick={toggleSidebar}
+        menuExpanded={sidebarOpen}
         search={headerSearch}
         actions={headerActions}
         onNotificationsClick={() => router.push('/notifications')}
-        onUserClick={() => {
-          void logout().catch(() => undefined);
-        }}
+        userMenu={<UserAccountMenu />}
         brand={
           <Link href={homeHref} className="dashboard-brand">
             <span>
@@ -164,8 +165,8 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
           />
         )}
 
-        <Sidebar
-          variant="dashboard"
+        <DashboardSidebar
+          role={role}
           items={navItems}
           activeId={activeItem?.id ?? ''}
           onNavigate={(id) => {
@@ -181,29 +182,13 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
             router.push(target.href);
             return false;
           }}
-          header={
-            <div className="dashboard-workspace">
-              <span>{role.slice(0, 1)}</span>
-              <div>
-                <strong>SAFEOPS SOC</strong>
-                <small>{ROLE_LABELS[role]}</small>
-              </div>
-            </div>
-          }
           footer={
-            <div className="dashboard-sidebar-footer">
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full justify-start gap-2"
-                onClick={() => {
-                  void logout().catch(() => undefined);
-                }}
-              >
-                <LogOut size={15} />
-                Đăng xuất
-              </Button>
-            </div>
+            <DashboardSidebarFooter
+              role={role}
+              onHelp={() =>
+                toast.info('SafeOps', { description: 'Chọn chức năng trong menu để tiếp tục.' })
+              }
+            />
           }
         />
 

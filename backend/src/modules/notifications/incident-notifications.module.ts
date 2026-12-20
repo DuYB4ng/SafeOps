@@ -1,47 +1,97 @@
 import { Injectable, Module } from '@nestjs/common';
-import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
+import { OnEvent } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
-import { DispatchStatus, IncidentStatus, NotificationType } from '../../common/enums';
 import {
-  BaseEventPayload,
+  AlertStatus,
+  DispatchStatus,
+  IncidentPriority,
+  IncidentStatus,
+  NotificationType,
+  UserRole,
+} from '../../common/enums';
+import {
+  AlertCreatedEvent,
+  AlertResolvedEvent,
   DispatchUpdatedEvent,
+  DispatchAssignedEvent,
   DomainEvents,
   IncidentUpdatedEvent,
 } from '../../common/events/domain-events';
-import { eventIdentity } from '../incidents/incident-effects.service';
+import {
+  AlertIncidentLinksModule,
+  AlertIncidentLinksService,
+} from '../alerts/alert-incident-links.service';
 import { UsersModule } from '../users/users.module';
 import { UsersService } from '../users/users.service';
-import { Notification } from './entities/notification.entity';
+import { NotificationsModule } from './notifications.module';
+import { NotificationsService, type NotificationCreatedEvent } from './notifications.service';
 
-export const NOTIFICATION_CREATED = 'notification.created';
-export interface NotificationCreatedPayload extends BaseEventPayload {
-  notificationId: string;
-  type: NotificationType;
-  title: string;
-  body?: string;
-  link?: string;
-}
-export interface NotificationCreatedEvent extends NotificationCreatedPayload {
-  userId: string;
-}
+// Preserve the E4/E6 imports while keeping one shared notification writer.
+export {
+  NOTIFICATION_CREATED,
+  type NotificationCreatedPayload,
+  type NotificationCreatedEvent,
+} from './notifications.service';
 
-// Minimal durable notifications required by E4. Other E8 producers and read APIs remain separate.
+// SLA records notifications atomically with its flag; it must not be recorded again here.
 @Injectable()
 export class IncidentNotificationsListener {
   constructor(
     private readonly db: DataSource,
     private readonly users: UsersService,
-    private readonly events: EventEmitter2,
+    private readonly notifications: NotificationsService,
+    private readonly links: AlertIncidentLinksService,
   ) {}
 
   @OnEvent(DomainEvents.INCIDENT_UPDATED, { suppressErrors: false })
   async closed(event: IncidentUpdatedEvent): Promise<void> {
     if (event.status !== IncidentStatus.CLOSED || !event.changedFields.includes('status')) return;
+    const recorded = await this.db.transaction(async (manager) => {
+      const links = await this.links.reportLinks(manager, event.incidentId);
+      const result: NotificationCreatedEvent[] = [];
+      for (const id of new Set(event.reporterIds)) {
+        result.push(
+          ...(await this.notifications.record(manager, [id], {
+            type: NotificationType.REPORT_UPDATED,
+            title: 'Báo cáo đã được xử lý',
+            ...(links.has(id) ? { link: links.get(id)! } : {}),
+          })),
+        );
+      }
+      return result;
+    });
+    await this.notifications.publish(recorded);
+  }
+
+  @OnEvent(DomainEvents.ALERT_CREATED, { suppressErrors: false })
+  async urgent(event: AlertCreatedEvent): Promise<void> {
+    if (event.priority !== IncidentPriority.CRITICAL && event.priority !== IncidentPriority.HIGH)
+      return;
+    const recorded = await this.db.transaction(async (manager) => {
+      const ids = await this.users.activeRoleIds(manager, [UserRole.OPERATOR]);
+      return this.notifications.record(manager, ids, {
+        type: NotificationType.ALERT_HIGH_PRIORITY,
+        title: 'Có cảnh báo mức ưu tiên cao',
+        link: '/alerts',
+      });
+    });
+    await this.notifications.publish(recorded);
+  }
+
+  @OnEvent(DomainEvents.ALERT_RESOLVED, { suppressErrors: false })
+  async reportUpdated(event: AlertResolvedEvent): Promise<void> {
+    if (
+      !event.reporterId ||
+      (event.resolution !== AlertStatus.DISMISSED && event.resolution !== AlertStatus.MERGED)
+    )
+      return;
     await this.persist(
-      event.reporterIds,
+      [event.reporterId],
       NotificationType.REPORT_UPDATED,
-      'Báo cáo đã được xử lý',
-      `/reports/${event.incidentId}`,
+      event.resolution === AlertStatus.DISMISSED
+        ? 'Báo cáo đã được xem xét'
+        : 'Báo cáo đã được liên kết với sự cố',
+      `/${event.alertId}`,
     );
   }
 
@@ -60,29 +110,61 @@ export class IncidentNotificationsListener {
     );
   }
 
+  @OnEvent(DomainEvents.DISPATCH_ASSIGNED, { suppressErrors: false })
+  async assigned(event: DispatchAssignedEvent): Promise<void> {
+    await this.persist(
+      event.recipientUserIds,
+      NotificationType.DISPATCH_ASSIGNED,
+      'Bạn có lệnh điều phối mới',
+      `/my-tasks/${event.dispatchId}`,
+    );
+  }
+
+  @OnEvent(DomainEvents.DISPATCH_UPDATED, { suppressErrors: false })
+  async declined(event: DispatchUpdatedEvent): Promise<void> {
+    if (
+      event.status !== DispatchStatus.DECLINED ||
+      event.previousStatus === DispatchStatus.DECLINED
+    )
+      return;
+    await this.persist(
+      event.recipientUserIds,
+      NotificationType.DISPATCH_DECLINED,
+      'Lực lượng đã từ chối lệnh điều phối',
+      `/incidents/${event.incidentId}`,
+    );
+  }
+
+  @OnEvent(DomainEvents.INCIDENT_UPDATED, { suppressErrors: false })
+  async resolved(event: IncidentUpdatedEvent): Promise<void> {
+    if (
+      event.status !== IncidentStatus.RESOLVED ||
+      event.previousStatus === IncidentStatus.RESOLVED
+    )
+      return;
+    await this.persist(
+      event.operatorIds ?? [],
+      NotificationType.INCIDENT_RESOLVED,
+      'Sự cố đã xử lý xong, chờ đóng',
+      `/incidents/${event.incidentId}`,
+    );
+  }
+
   private async persist(
     ids: readonly string[],
     type: NotificationType,
     title: string,
     link: string,
   ): Promise<void> {
-    const notifications = await this.db.transaction(async (manager) => {
-      const userIds = await this.users.activeIds(manager, ids);
-      const repository = manager.getRepository(Notification);
-      const result: NotificationCreatedEvent[] = [];
-      for (const userId of userIds) {
-        const item = await repository.save(
-          repository.create({ userId, type, title, link, body: null, isRead: false }),
-        );
-        result.push({ ...eventIdentity(), userId, notificationId: item.id, type, title, link });
-      }
-      return result;
-    });
-    // The notification transaction is committed before any notification.created is emitted.
-    for (const notification of notifications)
-      await this.events.emitAsync(NOTIFICATION_CREATED, notification);
+    const recorded = await this.db.transaction((manager) =>
+      this.notifications.record(manager, ids, { type, title, link }),
+    );
+    await this.notifications.publish(recorded);
   }
 }
 
-@Module({ imports: [UsersModule], providers: [IncidentNotificationsListener] })
+@Module({
+  imports: [UsersModule, NotificationsModule, AlertIncidentLinksModule],
+  providers: [IncidentNotificationsListener],
+})
 export class IncidentNotificationsModule {}

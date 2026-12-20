@@ -7,7 +7,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { AlertSource, AlertStatus, IncidentStatus, LogAction, UserRole } from '../../common/enums';
+import {
+  AlertSource,
+  AlertStatus,
+  DispatchStatus,
+  IncidentStatus,
+  LogAction,
+  UserRole,
+} from '../../common/enums';
 import {
   ConcurrentModificationError,
   InvalidTransitionError,
@@ -33,11 +40,14 @@ import {
   UpdateIncidentDto,
 } from './dto/incident.dto';
 import { Incident } from './entities/incident.entity';
+import { IncidentAttachment } from './entities/incident-attachment.entity';
 import { IncidentAccessService } from './incident-access.service';
 import { IncidentCodeService } from './incident-code.service';
 import { eventIdentity, IncidentEffectsService } from './incident-effects.service';
 import { assertIncidentTransition, EDITABLE_INCIDENT_STATUSES } from './incident-transitions';
 import { IncidentsReadService } from './incidents-read.service';
+import { deriveIncidentStatus } from './derive-incident-status';
+import { DISPATCHABLE_INCIDENT_STATUSES } from './incident-transitions';
 
 type IncidentChanges = Partial<
   Pick<
@@ -57,6 +67,8 @@ type IncidentChanges = Partial<
     | 'resolvedAt'
     | 'closedAt'
     | 'cancelledAt'
+    | 'firstDispatchedAt'
+    | 'firstOnSceneAt'
   >
 >;
 
@@ -90,14 +102,34 @@ export class IncidentsService {
     manager: EntityManager,
     input: CreateIncidentDto,
     actor: AuthenticatedUser,
-    source: { alertId: string; reporterId: string | null },
+    source: {
+      alertId: string;
+      reporterId: string | null;
+      attachments?: readonly Pick<
+        IncidentAttachment,
+        'uploadedById' | 'filePath' | 'originalName' | 'fileSize' | 'mimeType'
+      >[];
+    },
   ) {
     if (actor.role !== UserRole.OPERATOR)
       throw new ForbiddenException({
         code: 'FORBIDDEN_ROLE',
         message: 'Only OPERATOR confirms alerts',
       });
-    return this.createRecord(manager, input, actor, source);
+    const result = await this.createRecord(manager, input, actor, source);
+    if (source.attachments?.length) {
+      const attachments = manager.getRepository(IncidentAttachment);
+      await attachments.save(
+        source.attachments.map((attachment) =>
+          attachments.create({
+            ...attachment,
+            incidentId: result.item.id,
+            sourceAlertId: source.alertId,
+          }),
+        ),
+      );
+    }
+    return result;
   }
 
   // E3 manual intake calls this only for the NEW alert it created in the caller transaction.
@@ -333,6 +365,38 @@ export class IncidentsService {
       changedFields,
       ...(await this.access.audience(manager, item)),
     };
+  }
+
+  // A5: the Dispatch producer supplies its state snapshot and caller transaction.
+  async recomputeFromDispatch(
+    manager: EntityManager,
+    item: Incident,
+    dispatches: readonly { status: DispatchStatus }[],
+    at: Date,
+    milestones: { assigned?: boolean; onScene?: boolean } = {},
+  ): Promise<IncidentUpdatedEvent | null> {
+    if (!manager.queryRunner?.isTransactionActive)
+      throw new Error('Dispatch recomputation requires the caller transaction');
+    if (!DISPATCHABLE_INCIDENT_STATUSES.some((status) => status === item.status)) return null;
+    const status = deriveIncidentStatus(dispatches);
+    const changes: IncidentChanges = {};
+    if (milestones.assigned && !item.firstDispatchedAt) changes.firstDispatchedAt = at;
+    if (milestones.onScene && !item.firstOnSceneAt) changes.firstOnSceneAt = at;
+    if (status !== item.status) {
+      changes.status = status;
+      if (status === IncidentStatus.RESOLVED) changes.resolvedAt = at;
+      await this.logs.record(manager, {
+        incidentId: item.id,
+        actorId: null,
+        action: LogAction.STATUS_CHANGED,
+        fromValue: item.status,
+        toValue: status,
+      });
+    }
+    const fields = Object.keys(changes);
+    if (!fields.length) return null;
+    const updated = await this.apply(manager, item, changes);
+    return this.updatedEvent(manager, updated, item.status, fields);
   }
 
   async statusLog(

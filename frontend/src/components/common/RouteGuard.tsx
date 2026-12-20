@@ -20,12 +20,23 @@ export function RouteGuard({ children, allowedRoles }: RouteGuardProps) {
   const pathname = usePathname();
   const router = useRouter();
 
+  const isRootRedirect =
+    status === 'authenticated' &&
+    Boolean(user) &&
+    !allowedRoles &&
+    (pathname === '/' || pathname === '') &&
+    ROLE_DEFAULT_ROUTE[user!.role] !== '/';
+
   useEffect(() => {
     if (status === 'anonymous') {
       const next = pathname && pathname !== '/login' ? `?next=${encodeURIComponent(pathname)}` : '';
       router.replace(`/login${next}`);
+      return;
     }
-  }, [status, pathname, router]);
+    if (isRootRedirect && user) {
+      router.replace(ROLE_DEFAULT_ROUTE[user.role]);
+    }
+  }, [status, pathname, router, isRootRedirect, user]);
 
   if (status === 'loading' || status === 'anonymous') {
     return (
@@ -52,6 +63,17 @@ export function RouteGuard({ children, allowedRoles }: RouteGuardProps) {
   }
 
   if (!user) return null;
+
+  if (isRootRedirect) {
+    return (
+      <div
+        className="flex min-h-[60vh] items-center justify-center bg-background text-sm text-muted-foreground"
+        role="status"
+      >
+        Đang chuyển hướng về trang chính...
+      </div>
+    );
+  }
 
   const isAllowed = allowedRoles
     ? allowedRoles.includes(user.role)

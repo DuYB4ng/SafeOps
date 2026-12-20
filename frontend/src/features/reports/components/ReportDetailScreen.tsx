@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { ArrowLeft, Camera, Clock3, FileText, MapPin } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
+import { LocationPickerMap } from '@/components/common/LocationPickerMap';
 import { useAuth } from '@/hooks/useAuth';
 import { queryKeys } from '@/lib/query-keys';
 import { ApiError } from '@/services/api-client';
@@ -59,7 +61,7 @@ function EvidencePhoto({
       width={320}
       height={220}
       unoptimized
-      className="h-auto max-w-full rounded-lg"
+      className="h-56 w-full rounded-xl border border-border bg-muted object-contain"
     />
   );
 }
@@ -75,7 +77,10 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
   return (
     <div className="reporter-create">
       <nav className="reporter-breadcrumb" aria-label="Đường dẫn">
-        <Link href="/">Báo cáo của tôi</Link>
+        <Link href="/">
+          <ArrowLeft size={14} /> Báo cáo của tôi
+        </Link>
+        <span>/ Chi tiết báo cáo</span>
       </nav>
       {query.isPending && <p role="status">Đang tải báo cáo…</p>}
       {query.isError &&
@@ -98,39 +103,114 @@ function ReportContent({ report }: { report: LiveReport }) {
     ? report.description.slice(title.length + 2)
     : report.description;
   return (
-    <article className="space-y-4">
-      <header className="reporter-report-card space-y-2 p-4">
-        <Badge>{alertLabels[report.status]}</Badge>
-        {report.priority && <SeverityBadge priority={report.priority} />}
-        <h1 className="text-xl font-semibold">{title}</h1>
-        <p>Mã báo cáo {report.id}</p>
-        <p>
-          Tiếp nhận <time dateTime={report.receivedAt}>{formatReportTime(report.receivedAt)}</time>
-        </p>
+    <article className="reporter-live-detail space-y-5">
+      <header className="reporter-live-panel border-t-4 border-t-primary">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge>{alertLabels[report.status]}</Badge>
+          {report.priority && <SeverityBadge priority={report.priority} />}
+        </div>
+        <h1 className="mt-4 break-words text-2xl font-semibold tracking-tight sm:text-3xl">
+          {title}
+        </h1>
+        <p className="mt-2 break-all text-xs text-muted-foreground">Mã báo cáo: {report.id}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+          <span className="inline-flex items-center gap-2">
+            <Clock3 size={16} />
+            <time dateTime={report.receivedAt}>{formatReportTime(report.receivedAt)}</time>
+          </span>
+          <span>{report.incidentType?.name ?? 'Chưa phân loại'}</span>
+          <span className="inline-flex items-center gap-2">
+            <Camera size={16} />
+            {report.attachments.length} ảnh minh chứng
+          </span>
+        </div>
       </header>
-      <section className="reporter-report-card space-y-2 p-4">
-        <h2 className="font-semibold">Thông tin phản ánh</h2>
-        <p className="whitespace-pre-wrap">{body}</p>
-        <p>{report.incidentType?.name ?? 'Chưa phân loại'}</p>
-        {report.locationDescription && <p>{report.locationDescription}</p>}
-        <p>
-          {report.latitude}, {report.longitude}
-        </p>
-        {report.handledAt && <p>Cập nhật lúc {formatReportTime(report.handledAt)}</p>}
-        {report.dismissReason && <p>Lý do loại bỏ · {report.dismissReason}</p>}
-      </section>
-      <section className="reporter-report-card space-y-2 p-4">
-        <h2 className="font-semibold">Ảnh minh chứng</h2>
-        {report.attachments.length ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {report.attachments.map((photo) => (
-              <EvidencePhoto key={photo.id} reportId={report.id} photo={photo} />
-            ))}
+      <div className="reporter-live-panel grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-8">
+        <section className="min-w-0">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <FileText size={18} className="text-primary" />
+            Thông tin phản ánh
+          </h2>
+          <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7">{body}</p>
+          {report.handledAt && (
+            <p className="mt-4 text-xs text-muted-foreground">
+              Cập nhật lúc {formatReportTime(report.handledAt)}
+            </p>
+          )}
+          {report.dismissReason && (
+            <p className="mt-4 rounded-lg bg-muted p-3 text-sm">
+              Lý do loại bỏ: {report.dismissReason}
+            </p>
+          )}
+          <div className="mt-6 border-t border-border pt-5">
+            <ReportEvidence report={report} />
           </div>
-        ) : (
-          <p>Báo cáo chưa có ảnh đính kèm.</p>
-        )}
-      </section>
+        </section>
+        <section className="min-w-0 border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <MapPin size={18} className="text-primary" />
+            Vị trí sự cố
+          </h2>
+          <div className="mt-4 overflow-hidden rounded-xl" style={{ height: 220 }}>
+            <LocationPickerMap value={report} readOnly height={220} zoom={16} />
+          </div>
+          <dl className="mt-4 space-y-4 text-sm">
+            <div>
+              <dt className="mb-1 text-xs text-muted-foreground">Địa chỉ / vị trí chi tiết</dt>
+              <dd className="break-words leading-6">
+                {report.locationDescription || 'Chưa cung cấp địa chỉ'}
+              </dd>
+            </div>
+            <div>
+              <dt className="mb-1 text-xs text-muted-foreground">Tọa độ</dt>
+              <dd>
+                {report.latitude.toFixed(5)}, {report.longitude.toFixed(5)}
+              </dd>
+            </div>
+          </dl>
+          <a
+            className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
+            href={`https://www.openstreetmap.org/?mlat=${report.latitude}&mlon=${report.longitude}#map=18/${report.latitude}/${report.longitude}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Xem vị trí trên bản đồ ↗
+          </a>
+        </section>
+      </div>
     </article>
+  );
+}
+
+function ReportEvidence({ report }: { report: LiveReport }) {
+  return (
+    <section>
+      <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
+        <Camera size={18} className="text-primary" />
+        Ảnh minh chứng{' '}
+        <span className="text-sm font-normal text-muted-foreground">
+          ({report.attachments.length})
+        </span>
+      </h2>
+      {report.attachments.length ? (
+        <div
+          className={report.attachments.length === 1 ? 'grid gap-3' : 'grid gap-3 sm:grid-cols-2'}
+        >
+          {report.attachments.map((photo) => (
+            <figure key={photo.id} className="min-w-0 space-y-2">
+              <EvidencePhoto reportId={report.id} photo={photo} />
+              <figcaption className="break-words text-xs text-muted-foreground">
+                {photo.originalName}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      ) : (
+        <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
+          <Camera size={28} aria-hidden="true" />
+          <p>Báo cáo chưa có ảnh đính kèm.</p>
+        </div>
+      )}
+    </section>
   );
 }

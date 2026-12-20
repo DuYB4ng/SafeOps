@@ -936,8 +936,8 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 
 **AC:**
 
-- Cron job chạy mỗi `SLA_CHECK_INTERVAL_SECONDS` (mặc định 30s) quét `alerts` ở `NEW` quá hạn xác nhận và `incidents` đang mở quá hạn phản hồi/xử lý theo `sla.constants.ts`.
-- Đánh dấu mốc breach một lần (không gửi spam lặp lại, không reset SLA khi reopen); lưu notification và phát `sla.breached` + `notification.created` tới `role:OPERATOR`, `role:COMMANDER`.
+- Cron job chạy mỗi `SLA_CHECK_INTERVAL_SECONDS` (mặc định 30s) quét `alerts` ở `NEW` quá hạn xác nhận và `incidents` đã xác nhận, chưa điều phối lần đầu, quá hạn điều phối theo `sla.constants.ts`. Phạm vi hai SLA theo SRS/ERD được người dùng xác nhận ngày 15/12/2026; không bổ sung SLA xử lý.
+- Đánh dấu mốc breach một lần (không gửi spam lặp lại, không reset SLA khi reopen); lưu notification và phát `sla.breached` tới `role:OPERATOR`, `role:COMMANDER`. `notification.created` chỉ tới `user:{userId}` sau khi lưu thông báo cá nhân, theo quyết định người dùng 15/12/2026 và architecture realtime §4.2.
 - Frontend hiển thị badge/cảnh báo vi phạm SLA trên danh sách & Dashboard.
 
 **Tech note:** `@nestjs/schedule` · `src/modules/sla/sla.constants.ts`, `sla.service.ts`.

@@ -53,6 +53,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     socket.on('connect', () => {
       setConnectionStatus('connected');
+      invalidator.clear();
       // NFR-06 / FR-RT-03: Đồng bộ lại toàn bộ truy vấn đang hoạt động sau mỗi lần kết nối/kết nối lại.
       void queryClient.invalidateQueries();
     });

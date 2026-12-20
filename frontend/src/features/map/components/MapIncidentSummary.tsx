@@ -1,22 +1,27 @@
 'use client';
 
 import { Clock3, MapPin, X } from 'lucide-react';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
 import type { MapIncident } from '@/types/map';
+import type { IncidentDetail } from '@/types/incidents';
+import { DispatchStatusBadge } from '@/components/common/DispatchStatusBadge';
 
 import { mapStatusLabels } from '../presentation';
 
 export function MapIncidentSummary({
   incident,
+  detail,
+  loading,
   onClose,
-  onDetails,
   onDispatch,
 }: {
   incident: MapIncident;
+  detail?: IncidentDetail;
+  loading?: boolean;
   onClose: () => void;
-  onDetails: () => void;
   onDispatch: (trigger: HTMLButtonElement) => void;
 }) {
   const status = mapStatusLabels[incident.status];
@@ -32,25 +37,6 @@ export function MapIncidentSummary({
         </Button>
       </header>
       <div className="operator-map-summary-body">
-        <div
-          className="operator-map-incident-illustration"
-          aria-label="Ảnh minh họa phòng kỹ thuật"
-        >
-          <svg viewBox="0 0 300 100" aria-hidden="true">
-            <rect width="300" height="100" fill="#cbd5e1" />
-            <path d="M0 100L65 50H235L300 100" fill="#94a3b8" />
-            <rect x="112" y="10" width="77" height="76" rx="3" fill="#475569" />
-            <path d="M119 25H181M119 34H181M119 44H181" stroke="#94a3b8" strokeWidth="3" />
-            <path
-              d="M149 57Q124 29 143 3M172 51Q189 24 176 1"
-              stroke="#64748b"
-              strokeWidth="9"
-              opacity=".4"
-              fill="none"
-            />
-          </svg>
-          <span>Ảnh minh họa</span>
-        </div>
         <small>#{incident.code}</small>
         <h2>{incident.title}</h2>
         <p>
@@ -65,13 +51,78 @@ export function MapIncidentSummary({
             hour: '2-digit',
             minute: '2-digit',
             hourCycle: 'h23',
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
           }).format(new Date(incident.receivedAt))}{' '}
           · Sự cố
         </p>
+        {loading && <p role="status">Đang cập nhật chi tiết sự cố…</p>}
+        <div className="operator-map-summary-description">
+          <h3>Mô tả sự cố</h3>
+          <p>{incident.description || (loading ? 'Đang tải mô tả…' : 'Chưa có mô tả.')}</p>
+        </div>
+        <dl className="operator-map-summary-metadata">
+          <div>
+            <dt>Loại sự cố</dt>
+            <dd>{detail?.incidentType?.name ?? 'Chưa phân loại'}</dd>
+          </div>
+          <div>
+            <dt>Tọa độ</dt>
+            <dd>
+              {incident.latitude.toFixed(5)}, {incident.longitude.toFixed(5)}
+            </dd>
+          </div>
+          {detail?.reporter && (
+            <div>
+              <dt>Người báo cáo</dt>
+              <dd>{detail.reporter.fullName}</dd>
+            </div>
+          )}
+          {detail?.updatedAt && (
+            <div>
+              <dt>Cập nhật gần nhất</dt>
+              <dd>
+                {new Intl.DateTimeFormat('vi-VN', {
+                  timeZone: 'Asia/Ho_Chi_Minh',
+                  dateStyle: 'short',
+                  timeStyle: 'short',
+                }).format(new Date(detail.updatedAt))}
+              </dd>
+            </div>
+          )}
+        </dl>
+        {detail && (
+          <div className="operator-map-summary-dispatches">
+            <h3>Lực lượng điều phối ({detail.dispatches?.length ?? 0})</h3>
+            {detail.dispatches?.length ? (
+              detail.dispatches.map((dispatch) => (
+                <div key={dispatch.id}>
+                  <span>{dispatch.unit?.name ?? 'Chưa có thông tin lực lượng'}</span>
+                  <DispatchStatusBadge status={dispatch.status} />
+                </div>
+              ))
+            ) : (
+              <p>Chưa có lệnh điều phối.</p>
+            )}
+          </div>
+        )}
+        {detail?.resolutionNote && (
+          <div className="operator-map-summary-description">
+            <h3>Kết quả xử lý</h3>
+            <p>{detail.resolutionNote}</p>
+          </div>
+        )}
+        {detail?.cancelReason && (
+          <div className="operator-map-summary-description">
+            <h3>Lý do hủy</h3>
+            <p>{detail.cancelReason}</p>
+          </div>
+        )}
       </div>
       <footer>
-        <Button variant="outline" onClick={onDetails}>
-          Xem chi tiết
+        <Button variant="outline" asChild>
+          <Link href={`/incidents/${encodeURIComponent(incident.id)}`}>Xem chi tiết</Link>
         </Button>
         {incident.allowedActions.includes('DISPATCH') && (
           <Button onClick={(event) => onDispatch(event.currentTarget)}>Gợi ý lực lượng</Button>
