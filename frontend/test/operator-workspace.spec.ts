@@ -169,18 +169,22 @@ test('map selection and filters synchronize markers with the list', async ({ pag
   await expect(page.locator('.op-map-marker')).toHaveCount(0);
 });
 
-test('the removed statistics page returns not found and is absent from navigation', async ({
+test('statistics page is reachable from navigation and loads live API without preview fixtures', async ({
   page,
 }) => {
+  const requested: string[] = [];
+  await page.route('**/api/v1/statistics/*', (route) => {
+    requested.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ json: { data: [] } });
+  });
   await page.goto('/alerts?preview=1');
-  await expect(page.getByRole('link', { name: /Thống kê & SLA/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Thống kê & SLA/ })).toBeVisible();
   await page.goto('/statistics?preview=1');
-  await expect(
-    page.getByRole('heading', { name: 'Không tìm thấy nội dung yêu cầu' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thống kê & SLA', exact: true })).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Xem giao diện với dữ liệu minh họa' }),
   ).toHaveCount(0);
+  expect(requested.filter((path) => path.endsWith('/response-times'))).toEqual([]);
 });
 
 for (const width of [320, 768, 1440]) {

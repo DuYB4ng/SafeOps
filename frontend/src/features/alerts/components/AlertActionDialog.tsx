@@ -16,12 +16,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { useActiveIncidentTypes, useIncidents } from '@/features/incidents/hooks/useIncidents';
+import { useActiveIncidentTypes, useIncidents } from '@/hooks/useIncidentsRead';
 import {
   INCIDENT_PRIORITIES,
   INCIDENT_PRIORITY_LABELS,
   INCIDENT_STATUS_LABELS,
-} from '@/features/incidents/schemas';
+} from '@/lib/incident-labels';
 import { queryKeys } from '@/lib/query-keys';
 import { formatDateTimeVN } from '@/lib/datetime';
 import { ApiError } from '@/services/api-client';

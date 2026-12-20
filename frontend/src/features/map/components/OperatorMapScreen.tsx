@@ -63,7 +63,7 @@ const LeafletCanvas = dynamic(() => import('./LeafletCanvas'), {
   ),
 });
 export function OperatorMapScreen() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const connectionStatus = useUiStore((store) => store.connectionStatus);
   const router = useRouter();
   const role = user?.role ?? 'OPERATOR';
@@ -127,13 +127,7 @@ export function OperatorMapScreen() {
           router.push(target.href);
           return false;
         }}
-        footer={
-          <DashboardSidebarFooter
-            role={role}
-            onHelp={() => setHelpOpen(true)}
-            onLogout={() => void logout().catch(() => undefined)}
-          />
-        }
+        footer={<DashboardSidebarFooter role={role} onHelp={() => setHelpOpen(true)} />}
       />
       <div className="operator-map-mobile-header">
         <Button

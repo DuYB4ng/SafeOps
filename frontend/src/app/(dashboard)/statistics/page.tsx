@@ -1,5 +1,5 @@
-import { notFound } from 'next/navigation';
+import { StatisticsScreen } from '@/features/statistics/components/StatisticsScreen';
 
 export default function StatisticsPage() {
-  notFound();
+  return <StatisticsScreen />;
 }

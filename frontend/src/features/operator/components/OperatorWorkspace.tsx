@@ -22,7 +22,7 @@ export const previewHref = (href: string) => `${href}?preview=1`;
 
 function OperatorShell({ children, preview }: { children: ReactNode; preview: boolean }) {
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const pathname = usePathname();
   const connection = useUiStore((state) => state.connectionStatus);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -89,12 +89,7 @@ function OperatorShell({ children, preview }: { children: ReactNode; preview: bo
           activeId={activeItem?.id ?? ''}
           onNavigate={() => setMobileOpen(false)}
           footer={
-            <DashboardSidebarFooter
-              role={role}
-              preview={preview}
-              onHelp={() => setHelp(!help)}
-              onLogout={() => void logout().catch(() => undefined)}
-            />
+            <DashboardSidebarFooter role={role} preview={preview} onHelp={() => setHelp(!help)} />
           }
         />
       </div>

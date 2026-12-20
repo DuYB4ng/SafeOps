@@ -1,7 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef } from 'react';
-import { ChevronDown, CircleHelp, LogOut, Megaphone } from 'lucide-react';
+import { ChevronDown, CircleHelp, Megaphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Sidebar, type SidebarProps } from './Sidebar';
@@ -86,12 +86,10 @@ export function DashboardSidebarFooter({
   role,
   preview = false,
   onHelp,
-  onLogout,
 }: {
   role: UserRole;
   preview?: boolean;
   onHelp: () => void;
-  onLogout: () => void;
 }) {
   return (
     <div className="dashboard-sidebar-footer">
@@ -119,16 +117,6 @@ export function DashboardSidebarFooter({
         <CircleHelp size={15} />
         Trợ giúp & hướng dẫn
       </button>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="w-full justify-start gap-2"
-        onClick={onLogout}
-      >
-        <LogOut size={14} />
-        Đăng xuất
-      </Button>
     </div>
   );
 }
