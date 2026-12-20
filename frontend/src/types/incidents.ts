@@ -43,6 +43,7 @@ export type IncidentSummary = {
   version: number;
   createdAt: string;
   activeDispatchesCount?: number;
+  dispatchSlaBreachedAt?: string | null;
 };
 
 export type IncidentReporterInfo = {
@@ -84,7 +85,6 @@ export type IncidentDetail = IncidentSummary & {
   resolvedAt?: string | null;
   closedAt?: string | null;
   cancelledAt?: string | null;
-  dispatchSlaBreachedAt?: string | null;
   allowedActions: string[];
   updatedAt?: string;
 };

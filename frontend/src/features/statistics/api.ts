@@ -5,6 +5,7 @@ export type StatisticsPeriod = 'day' | 'week' | 'month';
 
 const totals = z.number().int().nonnegative();
 const duration = z.number().nonnegative().nullable();
+const rate = z.number().min(0).max(100).nullable();
 
 const overviewSchema = z.object({
   activeIncidentsCount: totals,
@@ -32,7 +33,9 @@ const responseTimes = z.object({
   averageDispatchMinutes: duration,
   averageOnSceneMinutes: duration,
   averageResolutionMinutes: duration,
-  slaComplianceRatePercent: z.number().min(0).max(100).nullable(),
+  slaComplianceRatePercent: rate,
+  slaBreachRatePercent: rate.optional(),
+  falseAlarmRatePercent: rate.optional(),
 });
 
 async function fetchStatistics<T>(

@@ -15,6 +15,7 @@ const items = Array.from({ length: 12 }, (_, index) => ({
   createdAt: '2026-12-15T08:00:00Z',
   version: 1,
   activeDispatchesCount: index === 0 ? 2 : 0,
+  dispatchSlaBreachedAt: index === 0 ? '2026-12-15T08:15:00Z' : null,
 }));
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jB1kAAAAASUVORK5CYII=',
@@ -114,6 +115,7 @@ test('shows real API KPIs, rows, total and server pagination without sample cont
   const table = page.getByRole('table', { name: 'Luồng sự cố điều hành' });
   await expect(table.locator('tbody tr')).toHaveCount(10);
   await expect(table).toContainText('Phản ánh thực tế từ API');
+  await expect(table.getByText('Quá hạn SLA', { exact: true })).toHaveCount(1);
   await expect(page.locator('.feed-count')).toHaveText('12');
   await expect(page.getByTestId('operator-leaflet-map')).toBeVisible();
   await page.screenshot({ path: '../output/dashboard-live-desktop.png', fullPage: true });
