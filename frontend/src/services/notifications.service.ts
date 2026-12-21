@@ -13,8 +13,8 @@ export type PersonalNotification = {
 const unreadCountSchema = z.object({ count: z.number().int().nonnegative() });
 
 export const notificationsApi = {
-  list(page: number, unreadOnly: boolean, signal: AbortSignal) {
-    const params = new URLSearchParams({ page: String(page), limit: '20' });
+  list(page: number, unreadOnly: boolean, signal: AbortSignal, limit = 20) {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (unreadOnly) params.set('isRead', 'false');
     return apiClient.requestPaginated<PersonalNotification>(`/notifications?${params}`, {
       signal,

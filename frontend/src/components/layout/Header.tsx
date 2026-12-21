@@ -10,6 +10,7 @@ type HeaderProps = {
   title?: string;
   connectionStatus: ConnectionStatus;
   notificationCount?: number | null;
+  notificationMenu?: ReactNode;
   userName?: string;
   onNotificationsClick?: () => void;
   onUserClick?: () => void;
@@ -29,6 +30,7 @@ export function Header({
   title = 'Trung tâm điều hành an ninh SafeOps',
   connectionStatus,
   notificationCount = 0,
+  notificationMenu,
   userName = 'Trực ban A',
   onNotificationsClick,
   onUserClick,
@@ -71,26 +73,28 @@ export function Header({
         <span className="header-divider" aria-hidden="true">
           |
         </span>
-        <button type="button" className="header-action" onClick={onNotificationsClick}>
-          {variant === 'dashboard' ? (
-            <>
-              <Bell size={17} aria-hidden="true" />
-              {notificationCount !== null && (
-                <span aria-hidden="true" className="dashboard-notification-count">
-                  {notificationCount}
+        {notificationMenu ?? (
+          <button type="button" className="header-action" onClick={onNotificationsClick}>
+            {variant === 'dashboard' ? (
+              <>
+                <Bell size={17} aria-hidden="true" />
+                {notificationCount !== null && (
+                  <span aria-hidden="true" className="dashboard-notification-count">
+                    {notificationCount}
+                  </span>
+                )}
+                <span className="sr-only">
+                  Thông báo{notificationCount === null ? '' : ` (${notificationCount})`}
                 </span>
-              )}
-              <span className="sr-only">
-                Thông báo{notificationCount === null ? '' : ` (${notificationCount})`}
-              </span>
-            </>
-          ) : (
-            <>
-              <span aria-hidden="true">🔔</span> Thông báo
-              {notificationCount === null ? '' : ` (${notificationCount})`}
-            </>
-          )}
-        </button>
+              </>
+            ) : (
+              <>
+                <span aria-hidden="true">🔔</span> Thông báo
+                {notificationCount === null ? '' : ` (${notificationCount})`}
+              </>
+            )}
+          </button>
+        )}
         <span className="header-divider" aria-hidden="true">
           |
         </span>

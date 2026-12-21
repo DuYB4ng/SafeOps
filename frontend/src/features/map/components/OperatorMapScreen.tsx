@@ -110,7 +110,6 @@ export function OperatorMapScreen() {
         onClick={() => setNavOpen(false)}
       />
       <DashboardSidebar
-        role={role}
         className="operator-map-sidebar"
         activeId="map"
         items={navItems}

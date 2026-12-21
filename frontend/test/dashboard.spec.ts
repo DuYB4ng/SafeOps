@@ -235,22 +235,25 @@ test('keeps overflow in the table on mobile and opens the full online map', asyn
   ).toBeVisible();
 });
 
-test('fills the visible sidebar area while scrolling without covering the footer', async ({
-  page,
-}) => {
+test('keeps header and sidebar fixed while scrolling the main content pane', async ({ page }) => {
   await expect(page.locator('.dashboard-body > .dashboard-shared-sidebar')).toBeVisible();
   for (const height of [1000, 600]) {
     await page.setViewportSize({ width: 1440, height });
     for (const position of [0, 250, 100000, 0]) {
-      await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), position);
+      await page.evaluate((top) => {
+        const scroller = document.querySelector('.dashboard-content');
+        if (scroller) scroller.scrollTo({ top, behavior: 'instant' });
+      }, position);
       await expect
         .poll(async () =>
           page.evaluate(() => {
+            const header = document.querySelector('.safeops-header')!.getBoundingClientRect();
             const body = document.querySelector('.dashboard-body')!.getBoundingClientRect();
             const sidebar = document
               .querySelector('.dashboard-body > .dashboard-shared-sidebar')!
               .getBoundingClientRect();
             return Math.max(
+              Math.abs(header.top),
               Math.abs(sidebar.top - Math.max(0, body.top)),
               Math.abs(sidebar.bottom - Math.min(innerHeight, body.bottom)),
             );
