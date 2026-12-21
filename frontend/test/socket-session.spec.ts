@@ -2,8 +2,9 @@ import { EventEmitter } from 'node:events';
 import { expect, test } from '@playwright/test';
 import type { Socket } from 'socket.io-client';
 import { attachSocketSession } from '../src/lib/realtime/session-lifecycle';
+import { ApiError } from '../src/services/api-client';
 
-function fixture() {
+function fixture(refreshImplementation?: () => Promise<string>) {
   const emitter = new EventEmitter();
   let connects = 0;
   let disconnects = 0;
@@ -30,7 +31,7 @@ function fixture() {
   const cleanup = attachSocketSession(socket as unknown as Socket, {
     refresh: () => {
       refreshes++;
-      return refresh;
+      return refreshImplementation ? refreshImplementation() : refresh;
     },
     logout: () => {
       logouts++;
@@ -96,4 +97,42 @@ test('a disposed provider cannot reconnect after its refresh resolves', async ()
   expect(f.stats().connects).toBe(0);
   expect(f.socket.listenerCount('session.invalidated')).toBe(0);
   expect(f.socket.listenerCount('disconnect')).toBe(0);
+});
+
+test('a temporary refresh outage keeps the session and reconnects only after auth recovers', async () => {
+  let attempts = 0;
+  const f = fixture(async () => {
+    if (++attempts === 1) throw new ApiError(503, 'AUTH_UNAVAILABLE', 'Unavailable');
+    return 'recovered-token';
+  });
+  f.socket.emit('session.expired');
+  await expect.poll(() => attempts).toBe(1);
+  expect(f.stats()).toEqual({ connects: 0, disconnects: 0, refreshes: 1, logouts: 0 });
+  await expect.poll(() => f.stats().connects).toBe(1);
+  expect(f.socket.auth).toEqual({ token: 'recovered-token' });
+  expect(f.stats().logouts).toBe(0);
+  f.cleanup();
+});
+
+test('session invalidation cancels a scheduled network retry without refreshing revoked credentials', async () => {
+  const f = fixture(async () => {
+    throw new ApiError(0, 'NETWORK_ERROR', 'Offline');
+  });
+  f.socket.emit('session.expired');
+  await expect.poll(() => f.states.at(-1)).toBe('reconnecting');
+  // Flush the rejection handler that schedules the retry.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  f.socket.emit('session.invalidated', { reason: 'ACCOUNT_LOCKED' });
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  expect(f.stats()).toEqual({ connects: 0, disconnects: 1, refreshes: 1, logouts: 1 });
+  f.cleanup();
+});
+
+test('a server rejecting the refreshed handshake ends the session instead of looping refresh', async () => {
+  const f = fixture(async () => 'still-rejected');
+  f.socket.emit('connect_error', new Error('UNAUTHORIZED'));
+  await expect.poll(() => f.stats().connects).toBe(1);
+  f.socket.emit('connect_error', new Error('UNAUTHORIZED'));
+  expect(f.stats()).toEqual({ connects: 1, disconnects: 1, refreshes: 1, logouts: 1 });
+  f.cleanup();
 });

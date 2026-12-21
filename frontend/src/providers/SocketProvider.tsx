@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Socket } from 'socket.io-client';
 import { useAuth } from '@/hooks/useAuth';
@@ -22,10 +22,19 @@ import {
 
 const ALL_SOCKET_EVENTS: readonly SocketEventName[] = Object.values(SOCKET_EVENTS);
 
+export const SocketContext = createContext<{ reconnect: () => void } | null>(null);
+
 export function SocketProvider({ children }: { children: ReactNode }) {
   const { status, accessToken } = useAuth();
   const queryClient = useQueryClient();
   const socketRef = useRef<Socket | null>(null);
+  const reconnect = useCallback(() => {
+    const socket = socketRef.current;
+    if (!socket || socket.connected) return;
+    useUiStore.getState().setConnectionStatus('reconnecting');
+    socket.connect();
+  }, []);
+  const context = useMemo(() => ({ reconnect }), [reconnect]);
 
   useEffect(() => {
     const setConnectionStatus = useUiStore.getState().setConnectionStatus;
@@ -75,7 +84,10 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     setConnectionStatus('reconnecting');
     socket.connect();
 
-    return () => {
+    let stopped = false;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
       detachSession();
       invalidator.clear();
       dedupe.clear();
@@ -86,7 +98,20 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         socketRef.current = null;
       }
     };
+    // End the transport in the same turn as logout/session invalidation, rather
+    // than waiting for React to render while the logout HTTP request is pending.
+    const unsubscribe = authService.session.subscribe(() => {
+      if (authService.session.getSnapshot().status !== 'authenticated') {
+        stop();
+        setConnectionStatus('disconnected');
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      stop();
+    };
   }, [status, accessToken, queryClient]);
 
-  return <>{children}</>;
+  return <SocketContext.Provider value={context}>{children}</SocketContext.Provider>;
 }
