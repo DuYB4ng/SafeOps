@@ -21,8 +21,13 @@ const Toaster = ({ className, style, toastOptions, ...props }: ToasterProps) => 
       closeButton
       duration={5000}
       gap={12}
-      offset={24}
-      mobileOffset={16}
+      offset={{ top: 'calc(var(--header-height) + 1rem)', right: 24, bottom: 24, left: 24 }}
+      mobileOffset={{
+        top: 'calc(var(--header-height) + 0.75rem)',
+        right: 16,
+        bottom: 16,
+        left: 16,
+      }}
       containerAriaLabel="Thông báo hệ thống"
       icons={{
         success: <CircleCheckIcon className="size-5" aria-hidden="true" />,

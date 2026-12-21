@@ -10,8 +10,7 @@ import { Button } from '@/components/ui/button';
 import { IncidentStatusBadge } from '@/components/common/IncidentStatusBadge';
 import { queryKeys } from '@/lib/query-keys';
 import { incidentMapView, unitMapViews } from '@/lib/map/live-map';
-import { incidentsReadApi } from '@/services/incidents-read.service';
-import { unitsApi } from '@/services/units.service';
+import { mapDataApi } from '@/services/map-data.service';
 
 const MapCanvas = dynamic(() => import('@/components/common/OperationalMapCanvas'), {
   ssr: false,
@@ -27,14 +26,14 @@ export function DashboardMap() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showUnits, setShowUnits] = useState(true);
   const incidents = useQuery({
-    queryKey: queryKeys.incidents.list({ limit: 100 }),
-    queryFn: incidentsReadApi.list,
+    queryKey: queryKeys.incidents.list({ view: 'map', scope: 'open' }),
+    queryFn: ({ signal }) => mapDataApi.incidents(signal),
   });
   const units = useQuery({
-    queryKey: queryKeys.units.list({ limit: 100 }),
-    queryFn: () => unitsApi.list({ limit: 100 }),
+    queryKey: queryKeys.units.list({ view: 'map' }),
+    queryFn: ({ signal }) => mapDataApi.units(signal),
   });
-  const selected = incidents.data?.data.find((item) => item.id === selectedId);
+  const selected = incidents.data?.find((item) => item.id === selectedId);
   const loading = incidents.isPending || units.isPending;
   const error = incidents.isError || units.isError;
   return (
@@ -90,8 +89,8 @@ export function DashboardMap() {
           style={{ height: 430 }}
         >
           <MapCanvas
-            incidents={incidents.data?.data.map(incidentMapView) ?? []}
-            units={unitMapViews(units.data?.data ?? [])}
+            incidents={incidents.data?.map(incidentMapView) ?? []}
+            units={unitMapViews(units.data ?? [])}
             showUnits={showUnits}
             selectedId={selectedId}
             onSelect={setSelectedId}
@@ -133,10 +132,9 @@ export function DashboardMap() {
       {!loading && !error && (
         <footer className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
           <span>
-            {incidents.data?.data.length ?? 0} sự cố · {units.data?.data.length ?? 0} lực lượng
-            trong trang bản đồ
+            {incidents.data?.length ?? 0} sự cố đang mở · {units.data?.length ?? 0} lực lượng
           </span>
-          <span>Hiển thị tối đa 100 sự cố và 100 lực lượng; chỉ lực lượng có tọa độ có ghim.</span>
+          <span>Chỉ lực lượng có tọa độ có ghim; không hiển thị sự cố đã đóng hoặc hủy.</span>
         </footer>
       )}
     </section>

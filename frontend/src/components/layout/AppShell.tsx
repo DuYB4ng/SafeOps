@@ -25,6 +25,7 @@ import { Header } from '@/components/layout/Header';
 import type { SidebarItem } from '@/components/layout/Sidebar';
 import { DashboardSidebar, DashboardSidebarFooter } from '@/components/layout/DashboardSidebar';
 import { NotificationDropdown } from '@/components/layout/NotificationDropdown';
+import { AlertSoundControl } from '@/components/layout/AlertSoundControl';
 import { UserAccountMenu } from '@/components/layout/UserAccountMenu';
 import { ConnectionBanner } from '@/components/common/ConnectionBanner';
 import { useAuth } from '@/hooks/useAuth';
@@ -84,6 +85,8 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
   const connectionStatus = useUiStore((state) => state.connectionStatus);
   const slaAlerts = useUiStore((state) => state.slaAlerts);
   const dismissSlaAlert = useUiStore((state) => state.dismissSlaAlert);
+  const criticalAlerts = useUiStore((state) => state.criticalAlerts);
+  const dismissCriticalAlert = useUiStore((state) => state.dismissCriticalAlert);
 
   useKeyboardShortcut('Escape', () => setSidebarOpen(false));
 
@@ -117,7 +120,12 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
           onMenuClick={toggleSidebar}
           menuExpanded={sidebarOpen}
           search={headerSearch}
-          actions={headerActions}
+          actions={
+            <>
+              {user && ['OPERATOR', 'COMMANDER'].includes(user.role) && <AlertSoundControl />}
+              {headerActions}
+            </>
+          }
           notificationMenu={<NotificationDropdown count={unread.data ?? null} />}
           userMenu={<UserAccountMenu />}
           brand={
@@ -138,6 +146,24 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
           </div>
         )}
 
+        {criticalAlerts.length > 0 && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-xs font-medium text-destructive"
+          >
+            <span className="min-w-0 break-words">
+              Cảnh báo nguy cấp: {criticalAlerts[0].summary}
+            </span>
+            <button
+              type="button"
+              className="shrink-0 rounded p-1 hover:bg-destructive/15"
+              aria-label="Đóng cảnh báo nguy cấp"
+              onClick={() => dismissCriticalAlert(criticalAlerts[0].eventId)}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        )}
         {slaAlerts.length > 0 && (
           <div
             className="flex flex-wrap items-center justify-between gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-xs font-medium text-destructive"

@@ -47,7 +47,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { useUiStore } from '@/stores/ui.store';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
-import { isImplementedRoute } from '@/lib/permissions';
+import { isImplementedRoute, ROLE_DEFAULT_ROUTE } from '@/lib/permissions';
 import { mapCategories } from '../config';
 import { mapStatusLabels, mapUnitLabels } from '../presentation';
 import { useOperatorMap } from '../hooks/useOperatorMap';
@@ -113,6 +113,14 @@ export function OperatorMapScreen() {
         className="operator-map-sidebar"
         activeId="map"
         items={navItems}
+        header={
+          <Link href={ROLE_DEFAULT_ROUTE[role]} className="operator-map-brand">
+            <Shield size={28} aria-hidden="true" />
+            <span>
+              SafeOps<small>SECURITY OPERATIONS</small>
+            </span>
+          </Link>
+        }
         onNavigate={(id) => {
           setNavOpen(false);
           const target = navItems.find((item) => item.id === id);

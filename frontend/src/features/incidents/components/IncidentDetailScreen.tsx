@@ -160,7 +160,7 @@ export function IncidentDetailScreen({ id }: { id: string }) {
     <AppShell title={incident ? `Sự cố ${incident.code}` : 'Chi tiết sự cố'}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="outline" className="safeops-back-control">
             <Link href="/incidents">
               <ArrowLeft className="size-4" aria-hidden="true" />
               Danh sách sự cố

@@ -2,10 +2,10 @@
 .operator-workspace,
 .operator-dialog,
 .operator-dispatch-dialog {
-  --primary: #004ac6;
+  --primary: var(--dark-link, #004ac6);
   --primary-foreground: #fff;
-  --accent: #eef4ff;
-  --accent-foreground: #004ac6;
+  --accent: var(--dark-accent, #eef4ff);
+  --accent-foreground: var(--dark-link, #004ac6);
   --op-muted: var(--muted-foreground);
   --op-soft: var(--secondary);
   --op-danger: #b91c1c;
@@ -24,10 +24,10 @@
 .dark .operator-workspace,
 .dark .operator-dialog,
 .dark .operator-dispatch-dialog {
-  --primary: #93baff;
-  --primary-foreground: #10223f;
-  --accent: #203859;
-  --accent-foreground: #93baff;
+  --primary: var(--dark-link, #93baff);
+  --primary-foreground: var(--dark-canvas, #10223f);
+  --accent: var(--dark-accent, #203859);
+  --accent-foreground: var(--dark-link, #93baff);
   --op-danger: #fca5a5;
   --op-danger-bg: #42252d;
   --op-warning: #fdba74;
@@ -1117,7 +1117,7 @@
   .op-backdrop {
     position: fixed;
     inset: 0;
-    background: #0f172a66;
+    background: var(--dark-overlay, #0f172a66);
     z-index: 35;
     border: 0;
   }

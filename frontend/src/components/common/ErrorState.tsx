@@ -74,7 +74,8 @@ export function ErrorState({
           </Button>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
+            className="safeops-back-control"
             onClick={() => {
               if (typeof window !== 'undefined') window.history.back();
             }}

@@ -11,6 +11,6 @@ const statusVariants = {
   CANCELLED: 'canceled',
 } as const satisfies Record<IncidentStatus, string>;
 
-export function IncidentStatusBadge({ status }: { status: IncidentStatus }) {
-  return <Badge variant={statusVariants[status]}>{status}</Badge>;
+export function IncidentStatusBadge({ status, label }: { status: IncidentStatus; label?: string }) {
+  return <Badge variant={statusVariants[status]}>{label ?? status}</Badge>;
 }

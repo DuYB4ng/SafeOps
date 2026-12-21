@@ -2,6 +2,50 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
+/* Shared return navigation, including links inside legacy feature layouts. */
+:root :is(a, button).safeops-back-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding: 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 8%, transparent);
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+:root :is(a, button).safeops-back-control:hover {
+  background: color-mix(in srgb, var(--primary) 18%, var(--card));
+  border-color: var(--primary);
+}
+:root :is(a, button).safeops-back-control:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}
+:root :is(a, button).safeops-back-control > svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
 /* Source: Figma SafeOps / 02-Components. Shared by all shadcn primitives. */
 :root {
   --background: #f8fafc;
@@ -56,24 +100,40 @@
 
 .dark {
   color-scheme: dark;
-  --background: #0f172a;
-  --foreground: #e2e8f0;
-  --card: #182235;
-  --card-foreground: #e2e8f0;
-  --popover: #182235;
-  --popover-foreground: #e2e8f0;
-  --secondary: #243247;
-  --secondary-foreground: #cbd5e1;
-  --muted: #243247;
-  --muted-foreground: #a4b3c8;
-  --accent: #243858;
-  --accent-foreground: #93c5fd;
-  --primary: #60a5fa;
-  --primary-foreground: #0f172a;
-  --destructive: #f87171;
-  --border: #334155;
-  --input: #475569;
-  --sidebar-foreground: #cbd5e1;
+  /* GitHub Dark / Primer neutral surfaces. */
+  --background: #0d1117;
+  --foreground: #f0f6fc;
+  --card: #151b23;
+  --card-foreground: #f0f6fc;
+  --popover: #151b23;
+  --popover-foreground: #f0f6fc;
+  --secondary: #212830;
+  --secondary-foreground: #f0f6fc;
+  --muted: #212830;
+  --muted-foreground: #9198a1;
+  --accent: #1f6feb26;
+  --accent-foreground: #4493f8;
+  --primary: #4493f8;
+  --primary-foreground: #0d1117;
+  --destructive: #f85149;
+  --border: #3d444d;
+  --input: #3d444d;
+  --ring: #4493f8;
+  --sidebar: #151b23;
+  --sidebar-foreground: #f0f6fc;
+
+  /* Legacy feature CSS keeps its exact light colors as fallbacks. These aliases
+     resolve here before inheritance, including features with local tokens. */
+  --dark-canvas: var(--background);
+  --dark-surface: var(--card);
+  --dark-inset: #010409;
+  --dark-overlay: #010409cc;
+  --dark-soft: var(--secondary);
+  --dark-text: var(--foreground);
+  --dark-muted: var(--muted-foreground);
+  --dark-border: var(--border);
+  --dark-accent: var(--accent);
+  --dark-link: var(--primary);
 }
 
 @theme inline {

@@ -4,11 +4,11 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {
   AlertTriangle,
+  ArrowLeft,
   Building2,
   Camera,
   ChevronRight,
   FileText,
-  House,
   Info,
   LocateFixed,
   MapPin,
@@ -42,7 +42,6 @@ import { UTH_MAIN_CAMPUS } from '@/lib/locations';
 import { useImageAttachments } from '@/hooks/useImageAttachments';
 import type { IncidentPriority } from '@/types/enums';
 import { useReportForm } from '../hooks/useReportForm';
-import { ReporterContact } from './ReporterContact';
 
 const priorities: readonly { value: IncidentPriority; label: string }[] = [
   { value: 'LOW', label: 'Bình thường' },
@@ -64,11 +63,10 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
           <strong>Hướng dẫn gửi phản ánh:</strong> Mô tả rõ sự việc, chọn vị trí và bổ sung ảnh khi
           bạn ở nơi an toàn.
         </p>
-        <ReporterContact label="Liên hệ BQL" />
       </div>
       <nav className="reporter-breadcrumb" aria-label="Đường dẫn">
-        <Link href="/">
-          <House size={12} />
+        <Link href="/" className="safeops-back-control">
+          <ArrowLeft aria-hidden="true" />
           Báo cáo của tôi
         </Link>
         <ChevronRight size={12} />
@@ -366,7 +364,9 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
           </section>
         </div>
         <div className="reporter-action-dock">
-          <Link href="/">← Quay lại</Link>
+          <Link href="/" className="safeops-back-control">
+            <ArrowLeft aria-hidden="true" /> Quay lại
+          </Link>
           <div>
             <Button type="button" variant="outline" onClick={form.saveDraft}>
               <Save size={15} />

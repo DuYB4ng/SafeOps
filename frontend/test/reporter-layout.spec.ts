@@ -108,8 +108,8 @@ test('grid and list views preserve filters and pagination with API report data',
     });
   });
   await page.goto('/');
-  await expect(page.locator('.reporter-report-card')).toHaveCount(3);
-  await expect(page.locator('.reporter-report-card').first()).toContainText('Chờ xác minh');
+  await expect(page.locator('.reporter-live-card')).toHaveCount(3);
+  await expect(page.locator('.reporter-live-card').first()).toContainText('Chờ xác minh');
   await page
     .getByRole('navigation', { name: 'Phân trang báo cáo' })
     .getByRole('button', { name: 'Sau', exact: true })
@@ -117,13 +117,13 @@ test('grid and list views preserve filters and pagination with API report data',
   await expect(
     page.getByRole('link', { name: 'Báo cáo API trang 2 mục 1', exact: true }),
   ).toBeVisible();
-  const reportLinks = page.locator('.reporter-report-card h3 a');
+  const reportLinks = page.locator('.reporter-live-card h3 a');
   const ids = await reportLinks.allTextContents();
   await page.getByRole('button', { name: 'Dạng danh sách', exact: true }).click();
   await expect(page.locator('.reporter-card-grid')).toHaveAttribute('data-view', 'list');
   expect(await reportLinks.allTextContents()).toEqual(ids);
   await page.getByLabel('Tìm báo cáo của tôi').fill('khoi boc');
-  await expect(page.locator('.reporter-report-card')).toHaveCount(1);
+  await expect(page.locator('.reporter-live-card')).toHaveCount(1);
   await expect(
     page.getByRole('link', { name: 'Khói bốc lên từ tủ điện', exact: true }),
   ).toBeVisible();
@@ -137,23 +137,19 @@ test('grid and list views preserve filters and pagination with API report data',
   }
   await page.getByRole('button', { name: 'Dạng lưới', exact: true }).click();
   await expect(page.getByLabel('Tìm báo cáo của tôi')).toHaveValue('khoi boc');
-  await expect(page.locator('.reporter-report-card')).toHaveCount(1);
+  await expect(page.locator('.reporter-live-card')).toHaveCount(1);
 });
 
-test('hotline rail button opens a directory and the supplied sample number has a tel link', async ({
-  page,
-}) => {
+test('sample hotline is removed and the real workflow help remains available', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.reporter-hotline-number')).toHaveAttribute('href', 'tel:1900113114');
+  await expect(page.locator('a[href="tel:1900113114"]')).toHaveCount(0);
+  await expect(page.locator('.reporter-hotline-card')).toHaveCount(0);
   await page.getByRole('button', { name: 'Thu gọn thanh điều hướng' }).click();
-  await page.getByRole('button', { name: 'Thông tin trực ban Ban Quản lý', exact: true }).click();
-  const directory = page.getByRole('dialog', { name: 'Liên hệ Ban Quản lý' });
-  await expect(directory).toBeVisible();
-  await expect(directory.getByRole('link', { name: '1900 113 114' })).toHaveAttribute(
-    'href',
-    'tel:1900113114',
-  );
-  await expect(directory).toContainText('Số mẫu');
-  await expect(directory).toContainText('PCCC cơ sở');
-  await expect(directory).toContainText('Công an khu vực');
+  await expect(
+    page.getByRole('button', { name: 'Thông tin trực ban Ban Quản lý', exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Trợ giúp & hướng dẫn', exact: true }).click();
+  const help = page.getByRole('dialog', { name: 'Hướng dẫn gửi phản ánh', exact: true });
+  await expect(help).toContainText('Quy trình');
+  await expect(help).not.toContainText('bản xem thử');
 });

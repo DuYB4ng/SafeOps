@@ -8,6 +8,8 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
+import { useAuth } from '@/hooks/useAuth';
+import { canAccessRoute } from '@/lib/permissions';
 import { queryKeys } from '@/lib/query-keys';
 import { incidentsReadApi } from '@/services/incidents-read.service';
 import type { IncidentPriority } from '@/types/enums';
@@ -17,6 +19,7 @@ import { DashboardMap } from './DashboardMap';
 import { IncidentFeed } from './IncidentFeed';
 
 export function AdminDashboard() {
+  const { user } = useAuth();
   const router = useRouter();
   const searchInput = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
@@ -73,10 +76,16 @@ export function AdminDashboard() {
         </div>
       }
       headerActions={
-        <Button className="dashboard-sos" size="sm" onClick={() => router.push('/alerts?manual=1')}>
-          <Siren size={14} />
-          SOS
-        </Button>
+        user && canAccessRoute(user.role, '/alerts') ? (
+          <Button
+            className="dashboard-sos"
+            size="sm"
+            onClick={() => router.push('/alerts?manual=1')}
+          >
+            <Siren size={14} />
+            SOS
+          </Button>
+        ) : undefined
       }
     >
       <h1 className="sr-only">Tổng quan điều hành SafeOps</h1>

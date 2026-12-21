@@ -4,19 +4,7 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
-import {
-  Bell,
-  Building2,
-  ChevronDown,
-  CircleHelp,
-  Globe,
-  LockKeyhole,
-  LogOut,
-  MapPin,
-  Moon,
-  Phone,
-  UserRound,
-} from 'lucide-react';
+import { Bell, ChevronDown, CircleHelp, LogOut, Moon, Phone, UserRound } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import {
@@ -108,10 +96,6 @@ export function ReporterAccountMenu({ onHelp }: { onHelp: () => void }) {
               {user?.phone && (
                 <p className="pl-5 text-[10px]">Chưa có thông tin xác thực số điện thoại</p>
               )}
-              <p className="flex items-center gap-2">
-                <MapPin size={13} />
-                Chưa thiết lập vị trí mặc định
-              </p>
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator className={separator} />
@@ -123,26 +107,14 @@ export function ReporterAccountMenu({ onHelp }: { onHelp: () => void }) {
                 <span>Hồ sơ cá nhân</span>
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/profile#residence">
-                <Building2 />
-                <span>Căn hộ / Vị trí mặc định</span>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="/profile#security">
-                <LockKeyhole />
-                <span>Bảo mật tài khoản</span>
-              </Link>
-            </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator className={separator} />
           <DropdownMenuGroup aria-label="Tùy chỉnh">
             <DropdownMenuLabel className={groupLabel}>Tùy chỉnh</DropdownMenuLabel>
             <DropdownMenuItem asChild>
-              <Link href="/profile#notifications">
+              <Link href="/notifications">
                 <Bell />
-                <span>Cài đặt cảnh báo & Thông báo</span>
+                <span>Thông báo</span>
               </Link>
             </DropdownMenuItem>
             <DropdownMenuCheckboxItem
@@ -161,13 +133,6 @@ export function ReporterAccountMenu({ onHelp }: { onHelp: () => void }) {
                 />
               </span>
             </DropdownMenuCheckboxItem>
-            <DropdownMenuItem disabled>
-              <Globe />
-              <span className="flex-1">
-                Ngôn ngữ · Tiếng Việt
-                <small className="mt-0.5 block text-[10px]">English · Sắp có</small>
-              </span>
-            </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator className={separator} />
           <DropdownMenuGroup aria-label="Trợ giúp">

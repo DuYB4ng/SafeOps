@@ -1,17 +1,17 @@
 /* Shared Dashboard geometry, independent of a page's surrounding theme. */
 .safeops-sidebar.dashboard-shared-sidebar {
-  --dash-muted: #515f74;
+  --dash-muted: var(--dark-muted, #515f74);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   width: 256px;
   min-height: 0;
   padding: 12px;
-  background: #fff;
-  border: solid #c3c6d7;
+  background: var(--dark-surface, #fff);
+  border: solid var(--dark-border, #c3c6d7);
   border-width: 0 1px 0 0;
   flex-shrink: 0;
-  color: #131b2e;
+  color: var(--dark-text, #131b2e);
   font-family: var(--font-sans), Arial, sans-serif;
 }
 .safeops-sidebar.dashboard-shared-sidebar nav {
@@ -40,8 +40,8 @@
 }
 .safeops-sidebar.dashboard-shared-sidebar .safeops-nav-item[aria-current='page'],
 .safeops-sidebar.dashboard-shared-sidebar .safeops-nav-item:hover {
-  background: #eaedff;
-  color: #004ac6;
+  background: var(--dark-accent, #eaedff);
+  color: var(--dark-link, #004ac6);
 }
 .safeops-sidebar.dashboard-shared-sidebar .safeops-nav-item[aria-current='page']::after {
   content: '';
@@ -59,9 +59,9 @@
   margin: 0 0 12px;
   min-height: 46px;
   padding: 8px;
-  border: 1px solid #c3c6d799;
+  border: 1px solid var(--dark-border, #c3c6d799);
   border-radius: 8px;
-  background: #f2f3ff;
+  background: var(--dark-accent, #f2f3ff);
 }
 .dashboard-shared-sidebar .dashboard-workspace > span {
   display: grid;
@@ -71,7 +71,7 @@
   flex-shrink: 0;
   border-radius: 4px;
   background: #004ac61a;
-  color: #004ac6;
+  color: var(--dark-link, #004ac6);
   font-weight: 700;
   font-size: 12px;
 }
@@ -81,7 +81,7 @@
   font-weight: 700;
   line-height: 14px;
   letter-spacing: 0.44px;
-  color: #131b2e;
+  color: var(--dark-text, #131b2e);
 }
 .dashboard-shared-sidebar .dashboard-workspace small {
   display: block;
@@ -146,9 +146,9 @@
   line-height: 20px;
   font-weight: 500;
   padding: 6px 12px;
-  background: #fff;
+  background: var(--dark-surface, #fff);
   color: var(--dash-muted);
-  border: 1px solid #c3c6d7;
+  border: 1px solid var(--dark-border, #c3c6d7);
   border-radius: 8px;
 }
 @media (max-width: 1199px) {

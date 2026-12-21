@@ -54,7 +54,7 @@ export function ManualAlertDialog() {
   return (
     <Dialog open={open || params.get('manual') === '1'} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <Button>
+        <Button className="h-10 w-full rounded-lg px-4 text-sm sm:w-auto">
           <Plus size={16} />
           Nhập cảnh báo thủ công
         </Button>

@@ -2,7 +2,7 @@
 
 import { create } from 'zustand';
 import type { IncidentPriority, IncidentStatus } from '@/types/enums';
-import type { SlaBreachedPayload } from '@/types/socket-events';
+import type { AlertCreatedPayload, SlaBreachedPayload } from '@/types/socket-events';
 import type { ConnectionStatus } from '@/types/ui';
 
 export type MapFilterState = {
@@ -18,6 +18,12 @@ type UiStoreState = {
   selectedMapIncidentId: string | null;
   mapFilters: MapFilterState;
   slaAlerts: SlaBreachedPayload[];
+  criticalAlerts: AlertCreatedPayload[];
+  alertSoundEnabled: boolean;
+  setAlertSoundEnabled: (enabled: boolean) => void;
+  pushCriticalAlert: (alert: AlertCreatedPayload) => void;
+  dismissCriticalAlert: (eventId: string) => void;
+  clearCriticalAlerts: () => void;
 
   setSidebarOpen: (open: boolean) => void;
   toggleSidebar: () => void;
@@ -43,6 +49,20 @@ export const useUiStore = create<UiStoreState>((set) => ({
   selectedMapIncidentId: null,
   mapFilters: defaultMapFilters,
   slaAlerts: [],
+  criticalAlerts: [],
+  alertSoundEnabled: false,
+  setAlertSoundEnabled: (alertSoundEnabled) => set({ alertSoundEnabled }),
+  pushCriticalAlert: (alert) =>
+    set((state) => ({
+      criticalAlerts: state.criticalAlerts.some((item) => item.eventId === alert.eventId)
+        ? state.criticalAlerts
+        : [alert, ...state.criticalAlerts].slice(0, 10),
+    })),
+  dismissCriticalAlert: (eventId) =>
+    set((state) => ({
+      criticalAlerts: state.criticalAlerts.filter((item) => item.eventId !== eventId),
+    })),
+  clearCriticalAlerts: () => set({ criticalAlerts: [] }),
 
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
   toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),

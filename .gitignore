@@ -17,4 +17,5 @@ test-results/
 
 .husky/_/
 /uploads/
+/output/
 .DS_Store
