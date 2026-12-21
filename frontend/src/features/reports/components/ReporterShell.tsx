@@ -17,7 +17,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Header } from '@/components/layout/Header';
 import { Sidebar, type SidebarItem } from '@/components/layout/Sidebar';
 import { ConnectionBanner } from '@/components/common/ConnectionBanner';
@@ -30,8 +29,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import type { ConnectionStatus } from '@/types/ui';
+import { useUiStore } from '@/stores/ui.store';
 import { useAuth } from '@/hooks/useAuth';
+import { useSocket } from '@/hooks/useSocket';
 import { ReporterAccountMenu } from './ReporterAccountMenu';
 
 const navigation: readonly SidebarItem[] = [
@@ -56,6 +56,7 @@ const navigation: readonly SidebarItem[] = [
 export function ReporterShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user } = useAuth();
+  const { reconnect } = useSocket();
   const compact = pathname !== '/';
   const [mobileNav, setMobileNav] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -63,7 +64,7 @@ export function ReporterShell({ children }: { children: ReactNode }) {
   const wide = useMediaQuery('(min-width: 1280px)');
   const [collapsedChoice, setCollapsedChoice] = useState<boolean | null>(null);
   const collapsed = collapsedChoice ?? !wide;
-  const connection: ConnectionStatus = 'reconnecting';
+  const connection = useUiStore((state) => state.connectionStatus);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [topic, setTopic] = useState<'help' | 'hotline' | 'profile' | 'notifications' | null>(null);
   const showTopic = (next: typeof topic) => {
@@ -246,17 +247,10 @@ export function ReporterShell({ children }: { children: ReactNode }) {
             )
           }
         />
-        {!compact && !bannerDismissed && (
+        {!compact && connection !== 'connected' && !bannerDismissed && (
           <div className="reporter-connection-banner">
             <ConnectionBanner status={connection} />
-            <Button
-              size="sm"
-              onClick={() => {
-                toast.info('Chưa thể kết nối lại', {
-                  description: 'Kết nối thời gian thực chưa được cấu hình.',
-                });
-              }}
-            >
+            <Button size="sm" onClick={reconnect}>
               Thử kết nối lại
             </Button>
             <button

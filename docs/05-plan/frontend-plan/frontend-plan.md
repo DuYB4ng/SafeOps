@@ -232,17 +232,17 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 ### S1.3 — Refresh & logout
 
-**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** MERGED
+**Owner tham chiếu:** FE1 · **Assignee thực tế:** — · **Status:** IN_PROGRESS (follow-up S1.3 ngày 18/12; nền tảng đã MERGED)
 
-**Branch thực tế / PR / Evidence:** PR #16; refresh rotation và logout HTTP trong lượt 37/37 với backend `0fc66c4`; Socket lifecycle có test riêng. · **Branch gợi ý:** `feature/fe-s1.3-refresh-logout`
+**Branch thực tế / PR / Evidence:** Follow-up `feat/fe-e1`, Codex thực hiện theo yêu cầu người dùng, chưa commit/PR. Evidence nền tảng: PR #16; refresh rotation và logout HTTP trong lượt 37/37 với backend `0fc66c4`; Socket lifecycle có test riêng. · **Branch gợi ý:** `feature/fe-s1.3-refresh-logout`
 
 **Development dependency:** — (cộng foundation/contract mặc định §0.2).
 
 **Integration dependency (Master §0.9, lấy phần liên quan):** S1.2-BE, A1; S7.1-BE cho socket logout FE.
 
-**Blocker / owner / handoff:** HTTP đã xác nhận với API thật; còn xác nhận logout ngắt socket trong cùng phiên trình duyệt trên bản tích hợp.
+**Blocker / owner / handoff:** API Auth/Gateway đang chạy local thật; đã xác nhận rotation/replay/logout/ngắt Socket và JWT hết hạn tự nhiên → một refresh → reconnect trong browser. Không còn blocker tích hợp local S1.3; follow-up chưa commit/review/merge.
 
-**UI Status:** N/A · **Integration Status:** IN_PROGRESS
+**UI Status:** N/A · **Integration Status:** VERIFIED (local trên `feat/fe-e1`, 18/12/2026; chưa nghiệm thu sau merge follow-up)
 
 **BE handoff cần kiểm tra:** S1.3, S7.1 (socket logout test) (Backend Plan §0.8).
 
@@ -250,12 +250,17 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 
 - [x] Nối `POST /api/v1/auth/logout` (xóa phiên + ngắt Socket).
 - [x] Kiểm tra phía client: refresh/401, phục hồi phiên sau reload, logout, hết hạn/ngắt Socket với fetch/socket giả lập; `auth-client`, `auth-session`, `socket-session` PASS ngày 14/12/2026.
-- [ ] Nghiệm thu refresh rotation/401, hết hạn và ngắt Socket trên browser nối BE thật trong cùng phiên.
+- [x] Nghiệm thu refresh rotation/401, hết hạn và ngắt Socket trên browser nối BE thật trong cùng phiên; evidence follow-up 18/12 bên dưới.
+- [x] Follow-up 18/12: ReporterShell dùng trạng thái thật từ SocketProvider/Zustand; bỏ `reconnecting` cố định và Toast báo chưa cấu hình. Nút thử kết nối lại dùng `useSocket().reconnect()`; banner ẩn khi đã kết nối.
+- [x] Follow-up 18/12: ngắt transport ngay khi AuthSession bị xóa, không chờ React render hoặc HTTP logout hoàn tất. Hủy listener/timer/reconnect của phiên đã kết thúc; refresh tạm lỗi mạng/429/5xx thử lại với backoff 1–10 giây, không coi là token bị thu hồi. Refresh bị từ chối hoặc `session.invalidated` kết thúc phiên.
+- Evidence follow-up: frontend lint/typecheck PASS; production build `corepack pnpm build --webpack` PASS trên bản sao cô lập, giữ nguyên `.next`/dev server người dùng. 52/52 test liên quan Auth/Socket/account menu PASS, 30.0s, Chromium/Next production 3108. API/Auth/Socket giả lập theo từng ca, trình duyệt chặn DNS localhost để token giả không chạm backend thật; không thay assertions test cũ. Không chạy lại toàn bộ suite ngoài scope có lỗi selector/mock đã ghi ở audit.
+- Live follow-up: `frontend/playwright.live.config.ts` + `frontend/test-live/auth-socket.spec.ts`; chạy `corepack pnpm test --config=playwright.live.config.ts` trong frontend, nhận `E2E_AUTH_EMAIL`, `E2E_AUTH_PASSWORD` từ môi trường cho REPORTER local; `E2E_WAIT_FOR_EXPIRY=1` bật ca chờ TTL. Không lưu credential trong test, không trace/video/screenshot mạng Auth. **3 ca live PASS** (chạy riêng theo ca): rotation/logout (4.4s), refresh bị thu hồi (2.5s), JWT hết hạn tự nhiên (15.0 phút). Cookie HttpOnly thay sau reload, replay refresh cũ 401, logout proxy 204, transport đóng, token refresh sau rotation bị revoke 401; thu hồi refresh thật từ backend rồi reload nhận 401/xóa cookie/về login. Với JWT hết hạn: backend phát `session.expired`, đúng một refresh thành công sau sự kiện, Socket kết nối lại, giữ phiên trên `/`, cuối ca logout thật. Giữ nguyên TTL/backend/Docker/frontend, không chỉnh clock hay dữ liệu nghiệp vụ.
+- Giới hạn lượt đầu: ca chờ JWT đã nhận sự kiện thật và snapshot đã kết nối lại, nhưng FAIL vì đếm 2 refresh trong cả khoảng có dev reload khi đang sửa code. Đã đổi phép đo thành số refresh sau sự kiện hết hạn và chạy lại đủ TTL khi code ổn định; ca mới PASS 15.1 phút cả runner. Không coi lượt FAIL đầu là PASS hoặc khẳng định mọi lần refresh trong lượt đó là do hết hạn. Hồi quy 52 ca mô phỏng và ba ca live trên không thay thế CI/review/merge hay chứng nhận toàn bộ G1.
 
 **Verification / integration (bổ sung):**
 
-- [ ] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập trước nếu cần.
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` theo Rule 60 (xác nhận script), `pnpm build`; Playwright khi liên quan.
+- [x] Đối chiếu AC/error paths, contract và dependency thật; kiểm thử phần độc lập, browser và backend thật theo evidence S1.3 ngày 18/12.
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test` (52 ca liên quan + 3 ca live), `pnpm build --webpack`; xem môi trường và giới hạn ở evidence follow-up.
 - [ ] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S1.5 — RouteGuard & Navigation
@@ -1222,6 +1227,87 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 - Kiểm thử đầu: 140/146 PASS, 6 FAIL do kỳ vọng trước đồng bộ (Statistics còn biểu đồ, trang thường còn placeholder, chặn preview bằng placeholder và Reporter còn card/progress fixture). Cập nhật kiểm thử theo hành vi đã thống nhất: Statistics 404 và không gọi API; trang thường dùng màn hình/API, preview chỉ opt-in, vai trò khác nhận lỗi scope từ backend; Reporter grid/list giữ bộ lọc/phân trang trên response API giả lập. Không tắt hoặc skip test.
 - PASS: `corepack pnpm --dir frontend lint`, `corepack pnpm --dir frontend typecheck`, `corepack pnpm --dir frontend build`; chạy lại toàn bộ Playwright **146/146 PASS** (khoảng 2 phút 36 giây), không retry. Chromium/Next production tại port 3106; Auth/API/Socket/GPS/tile giả lập theo test. Dùng cấu hình tạm tương đương `frontend/playwright.config.ts`, chỉ đổi port và quản lý server bên ngoài; cấu hình đã được dọn sau kiểm tra.
 - PASS: không còn marker conflict; `git diff --name-only --diff-filter=U` rỗng và `git diff --cached --check` sạch sau stage các file đã giải quyết. Chưa nghiệm thu BE/R2/Socket thật, chưa xác nhận CI/GitHub và chưa có merge commit mới. Giữ nguyên bằng chứng nghiệm thu lịch sử của các Story.
+
+### Kiểm tra hệ thống thật — 18/12/2026, development sau PR #32
+
+**Phạm vi / môi trường:** Người dùng đã chạy Docker/frontend và yêu cầu kiểm tra lại toàn dự án, đối chiếu Story/Epic FE. Codex kiểm tra `development` tại `9236832`, giữ nguyên phần audit 17/12 chưa commit. Docker `backend-backend-1`/`backend-db-1` là môi trường local, PostgreSQL 16, frontend dev `http://localhost:3000`, API `http://localhost:3001/api/v1`. Không mock trong các kiểm tra live dưới đây; không sửa code sản phẩm, `.env`, contract/schema/permission, owner/status Story, commit hoặc push.
+
+**Sự cố môi trường đã xử lý:** Container backend đang Up nhưng TypeScript lỗi thiếu `@nestjs/schedule`, API đóng kết nối. Đã được phép chạy `docker exec -e CI=true backend-backend-1 pnpm install --frozen-lockfile --ignore-scripts` và restart riêng backend. Cài đúng bốn package từ lockfile, health sau đó HTTP 200. Không migration/seed/reset volume hoặc xóa dữ liệu.
+
+**Kết quả live, evidence quan sát trực tiếp:**
+
+- Đăng nhập UI thật đủ ADMIN/COMMANDER/OPERATOR/RESPONDER/REPORTER bằng tài khoản seed; reload khôi phục phiên, logout qua proxy thật. Socket.IO nhận handshake thật ở cả năm vai trò. 35 lượt đi trang (30 lượt trang chức năng + 5 kiểm tra Statistics/quyền) trên desktop 1440/mobile 390px; không thấy lỗi JavaScript hoặc tràn ngang. Một lượt tile OSM không tải được và UI hiển thị thử lại/giữ ghim; không coi tile mạng ngoài đã được nghiệm thu ổn định.
+- 35 lượt đọc REST theo role: 34 HTTP 200; OPERATOR đọc `/statistics/response-times` trả 403 đúng contract, COMMANDER/ADMIN trả 200. Đọc Incident/Unit/User/danh mục/nhiệm vụ/inbox/unread/KPI thật, không fallback fixture.
+- Golden Flow hoàn toàn qua UI, bộ dữ liệu `AUDIT-20261218-993640`: Reporter chọn ảnh/gửi báo cáo (upload R2 và create đều 201) → Operator thấy Alert xuất hiện qua Socket không reload → confirm (200) → giao một lực lượng đang AVAILABLE (201) → Responder thấy lệnh không reload, accept/en-route/on-scene (200) → DONE với ảnh R2 (200, 1 ảnh) → Operator thấy thumbnail/ghi chú ảnh Responder tự cập nhật, phóng to được → close Incident (200). Incident kiểm thử `01a287a4-0570-74e0-8023-0975b84e302f` kết thúc CLOSED, Dispatch DONE, Unit trở lại AVAILABLE. Không đổi trạng thái sự cố/lệnh cũ để chạy thử.
+- Ảnh private đọc bằng OPERATOR trả 200 `image/png`; REPORTER khác đọc ảnh trên trả 404. Incident DTO của ADMIN không có SĐT Reporter, OPERATOR/COMMANDER có khi dữ liệu hiện hữu cung cấp; Responder trong luồng thử không nhận SĐT. Notification đóng sự cố được tạo cho Reporter; mở notification qua UI gọi PATCH read 200.
+- Admin live, bộ dữ liệu `AUDIT-20261218-2130595`: tạo tài khoản từ form (201), sửa thông tin từ form (200), đổi role tài khoản thử qua REST (200), khóa từ UI (200); token cũ và đăng nhập mới của tài khoản thử đều 401 sau khóa. Tạo loại sự cố từ form (201), vô hiệu hóa từ UI (204). Tài khoản/loại thử đã để không hoạt động; giữ lịch sử theo quy chuẩn, không hard delete.
+- PASS: frontend lint/typecheck, backend lint và unit test 16 suites/86 tests. Không chạy production build đè `.next` của dev server người dùng đang dùng.
+- Hồi quy UI trên Next dev: **178/184 PASS, 6 FAIL, 6 phút**, không retry/skip. Chạy bản sao tạm của 184 test, giữ nguyên assertions, thêm fixture chặn Socket và trả 503 cho API chưa được từng test mock để token giả không chạm backend thật; đây không phải suite gốc chạy nguyên trạng hay kiểm thử tích hợp thật. Lượt chạy nguyên trạng trước đó đã dừng vì token mock gặp API/Socket thật và bị logout. Bốn lỗi selector/mock cũ vẫn tồn tại: `reporter-layout.spec.ts:76` dùng `.reporter-report-card`, ba role trong `route-guard.spec.ts:63` thiếu Incident/Unit mock. Hai lỗi còn lại ở `incident-responder-evidence.spec.ts:141,177`: test mong thấy lỗi của request 503 đầu tiên nhưng snapshot đã hiển thị response thành công/empty của lần đọc sau; cần kiểm tra vòng đời request trên dev và tính ổn định của test, chưa kết luận là lỗi ảnh production. Luồng ảnh R2 thực tế ở trên đã PASS. Không sửa test gốc hoặc ghi toàn bộ suite PASS; test/config/output tạm được dọn sau kiểm tra.
+
+**Khoảng thiếu đã xác nhận / cần thực hiện tiếp:**
+
+| Story      | Hiện trạng sau kiểm tra thật                                                                                                                                                  | Phần còn lại                                                                                                                                                                                            |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S6.2       | Backend có cancel, nhưng UI production và service FE chưa có thu hồi từng lệnh; recall chỉ nằm trong preview.                                                                 | Nút theo quyền/action, ReasonDialog, gọi cancel, xử lý lỗi và refetch. Hủy Incident không thay thế thu hồi một Dispatch.                                                                                |
+| S6.3       | Đọc/accept/progress thật hoạt động. FE vẫn lấy một trang `/dispatches/my-tasks`, bỏ meta, lọc trạng thái client.                                                              | Nối phân trang và status query; giới hạn 20 bản ghi/trang có thể bỏ sót nhiệm vụ. Chưa tạo 21 lệnh trên DB thật; vấn đề pagination đã được tái hiện bằng API giả lập ngày 17/12 và code hiện không đổi. |
+| S8.2, S1.2 | Inbox và read API thật hoạt động, notification từ Golden Flow được tạo. ReporterShell vẫn hiện chuông 3 dù API unread=0, lời chào An!, chuông/mục Thông báo chỉ mở hướng dẫn. | Dùng user/count thật và nối điểm mở inbox của Reporter, thay thông tin cố định.                                                                                                                         |
+| S9.1       | `/statistics/overview` HTTP 200 trả 2 Incident active trong lượt đo, Dashboard hiển thị cố định 24; các KPI/trend khác cũng là mẫu.                                           | Nối KPI thật, phân quyền chỉ số; Dashboard map còn giới hạn trang đầu 100 Incident/Unit và khác `/map` về lọc terminal.                                                                                 |
+| S1.5/S9.1  | Đã bấm thử SOS ở Dashboard ADMIN: dẫn tới `/alerts?manual=1` rồi hiện không có quyền.                                                                                         | Ẩn/điều chỉnh action theo quyền ADMIN; không mở quyền tạo Alert backend cho ADMIN để hợp thức hóa UI.                                                                                                   |
+| S8.3       | Toast/banner có code và sự kiện thật hoạt động trong hệ thống; chưa chủ động tạo breach trong lượt live. Không có âm báo, AlertQueue chưa render cờ SLA REST.                 | Âm báo/badge/breach REST; nghiệm thu cron, reconnect và mở lại trang khi có breach. Không tự backdate DB hoặc đổi clock để ép SLA trong môi trường người dùng.                                          |
+| S9.2       | UI Statistics vẫn chủ động hiển thị not-found theo yêu cầu gỡ trước đây; API thống kê backend hoạt động.                                                                      | Chỉ khôi phục UI khi người dùng đổi quyết định; không tính trang đã gỡ là regression mới hoặc tự nhận triển khai.                                                                                       |
+
+**Story/Epic, giữ nguyên metadata và không tự nâng DONE:** 31 Story FE trong plan vẫn gồm 3 DONE, 5 MERGED, 1 TODO, 22 IN_PROGRESS (28 chưa DONE). Các status/handoff cũ không phản ánh đầy đủ code sau PR #32; nhiều mục không còn bị chặn vì thiếu API.
+
+| Epic | Story chưa DONE theo plan | Kết luận sau lần live này                                                                                                                                                                                        |
+| ---- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E1   | S1.3, S1.5                | Login/refresh/reload/logout và role routes đã chạy thật; còn hoàn thiện UX tên Reporter/SOS ADMIN và các error paths/DoD chưa kiểm hết. S1.1 register giữ evidence cũ, chưa đăng ký Reporter mới trong lượt này. |
+| E2   | S2.1–S2.3                 | Tạo/sửa/đổi role/khóa tài khoản, tạo/vô hiệu hóa danh mục đã kiểm thật. Không còn là chưa nối API; còn các nhánh lỗi, sắp xếp gợi ý, mở khóa/kích hoạt lại và DoD/review.                                        |
+| E3   | S3.1–S3.5                 | Upload R2, Reporter submit/read, queue/confirm và đọc ảnh private đã kiểm thật. S3.1 TODO/chưa upload là cũ; còn manual/dismiss/merge/duplicate và các giới hạn/error paths chưa thử đủ trên live.               |
+| E4   | S4.1–S4.5                 | List/detail/timeline, scope, close và ảnh hoàn thành Responder đã có dữ liệu thật. Còn nghiệm thu riêng tạo trực tiếp/confirm NEW, update/priority, cancel/reopen, concurrency và error paths đầy đủ.            |
+| E5   | S5.1–S5.3                 | Đọc directory/ca trực/vị trí/gợi ý và giao đúng Unit thật đạt; Unit được giải phóng sau DONE. Còn CRUD/đổi ca–tọa độ từ UI live và error paths chưa thử hết.                                                     |
+| E6   | S6.1–S6.4                 | Giao/nhận/tiến độ/DONE + ảnh đã chạy xuyên UI/API/DB/Socket/R2. Còn chức năng thu hồi và pagination/filter; decline/cancel/concurrency/rollback cần nghiệm thu riêng.                                            |
+| E7   | S7.3, S7.4                | Browser–Socket–REST thật nhận Alert/lệnh/hoàn thành và tự làm mới ảnh, không reload. Còn reconnect/missed updates/scope/expired sessions với BE thật và độ ổn định tile ngoài.                                   |
+| E8   | S8.2, S8.3                | Notification được tạo/đọc thật; còn Reporter entry, SLA/audio và các nhánh lỗi/đánh dấu tất cả/phân trang thực tế.                                                                                               |
+| E9   | S9.1, S9.2                | API statistics đã có và đọc thật được; KPI frontend chưa nối. Statistics giữ quyết định gỡ UI.                                                                                                                   |
+
+**Giới hạn / bàn giao:** Đây là kiểm tra local theo các case nêu rõ, không phải chứng nhận mọi AC/DoD/G0–G4, production hoặc CI/review. Dữ liệu thử đã CLOSED hoặc bị khóa/vô hiệu hóa; ảnh và audit log của bộ AUDIT được giữ cùng lịch sử, không xóa bảng/log. Giữ Docker/backend/frontend người dùng đang chạy. Không tự sửa Epic tracker/owner/status; cần người tổng hợp đồng bộ metadata/evidence sau review thay vì tiếp tục dùng blocker API đã cũ.
+
+### Rà soát toàn bộ frontend — 17/12/2026, sau PR #32
+
+**Phạm vi / checkout:** Người dùng giao chạy thử toàn bộ UI `development`, kiểm kê màn hình còn thiếu, lỗi giao diện và điểm chưa nối API. Codex kiểm tra tại HEAD `9236832` (Merge PR #32); local/remote trùng nhau, working tree ban đầu sạch. Không sửa code sản phẩm, owner/status Story, commit hoặc push; không coi test giả lập là nghiệm thu tích hợp thật.
+
+**Kết quả kiểm tra:** PASS `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`. Toàn bộ Playwright: **180/184 PASS, 4 FAIL, 4.4 phút**, không retry/skip. Một ca `reporter-layout.spec.ts:76` dùng class `.reporter-report-card` cũ, trong khi code/card đã đổi thành `.reporter-live-card`; screenshot vẫn có đủ ba card. Ba ca `route-guard.spec.ts:63` cho OPERATOR/COMMANDER/ADMIN chỉ mock Auth nhưng kỳ vọng bảng Dashboard, không cấp mock Incident/Unit, nên UI hiện đúng lỗi mạng. Không sửa hoặc che lỗi bốn test gốc.
+
+**Kiểm tra bổ sung:** 8/8 ca kiểm chứng độc lập PASS (19.7s): bản sao Reporter layout đổi đúng selector và chạy lọc/grid-list/pagination/mobile; Dashboard guard với API mock riêng cho ba role; Admin users/incident types đọc danh sách/mở form ở 1440/390/320px, không tràn viewport/lỗi JavaScript; tái hiện thiếu trang My Tasks và dữ liệu cố định ở Reporter header. Đã xem ảnh Admin mobile và Reporter notification. Ca tái hiện vấn đề PASS chỉ chứng minh vấn đề tồn tại. Config/test tạm được dọn. Auth/API/Socket/GPS/upload/tile được giả lập theo từng ca. Backend `http://127.0.0.1:3001/api/v1/health` không truy cập được lúc kiểm tra. **NOT RUN:** browser ↔ Nest/PostgreSQL/R2/Socket thật, CRUD Admin trên DB thật, Golden Flow xuyên hệ thống, CI/review/merge.
+
+**Phát hiện cụ thể:**
+
+| Ưu tiên         | Story     | Kết quả / việc còn lại                                                                                                                                                                                                                                                           |
+| --------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P0              | S6.2      | Chưa có thu hồi từng Dispatch trên production qua `POST /dispatches/:id/cancel`; FE service không có cancel, hộp thoại recall chỉ ở preview. Hủy Incident không thay thế thu hồi một lệnh.                                                                                       |
+| P0              | S6.3      | My Tasks chỉ gọi `/dispatches/my-tasks` một lần, bỏ meta phân trang và lọc trạng thái trên mảng trang đầu. Đã tái hiện 21 nhiệm vụ/hai trang: chỉ hiện 20, chọn DONE báo rỗng dù trang sau có DONE; không gửi query status/page.                                                 |
+| P1              | S8.2/S1.2 | ReporterShell gán `notificationCount={3}`, lời chào `An!`, chuông/mục Thông báo mở dialog hướng dẫn. Tái hiện với user UI REPORTER và unread mock 0: vẫn hiện 3, không gọi notification API. Các trang AppShell đã có API count/list/read/mark-all-read; còn nối luồng Reporter. |
+| P1              | S9.1      | Bốn KPI/trend Dashboard hardcode (24, 08, 18, 04:32), đã gắn nhãn minh họa; chưa gọi `/statistics/overview` dù BE đã có implementation trên development. Bảng Incident và bản đồ đã gọi API.                                                                                     |
+| P1              | S8.3      | Đã có toast/event, banner SLA ở AppShell, badge `dispatchSlaBreachedAt` trong Incident detail. Chưa có âm báo; AlertQueue chưa render cờ breach REST. Còn nghiệm thu cron thật và hiển thị khi mở lại trang sau sự kiện.                                                         |
+| Giới hạn        | S9.1/S7.4 | DashboardMap chỉ tải trang đầu tối đa 100 Incident/Unit, không lọc CLOSED/CANCELLED như `/map`; `/map` đã tải đủ trang và lọc terminal. Cần thống nhất phạm vi hai bản đồ.                                                                                                       |
+| Theo yêu cầu cũ | S9.2      | `/statistics` chủ động trả 404, không render StatisticsScreen/gọi API. Đây là yêu cầu gỡ UI trước đây; không tự khôi phục hoặc tính là regression mới.                                                                                                                           |
+| Kiểm thử        | S1.5/S3.2 | Cần sửa selector/mock của bốn test gốc và chạy lại suite. Suite gốc hiện vẫn FAIL; không ghi toàn bộ test PASS.                                                                                                                                                                  |
+
+**Story/Epic còn lại theo metadata, không thay đổi trạng thái:** Có 31 Story FE: 3 DONE (`S0.4`, `S1.1`, `S1.2`), 5 MERGED (`S1.3`, `S1.5`, `S2.1`–`S2.3`), 1 TODO (`S3.1`), 22 IN_PROGRESS. Còn 28 Story chưa DONE, không đồng nghĩa chưa có 28 giao diện. Chỉ E0 ghi DONE; E1–E9 còn phần thực hiện hoặc nghiệm thu. Bảng Epic E8 ghi TODO trong khi hai Story E8 đã IN_PROGRESS.
+
+| Epic | Story chưa DONE | Hiện trạng và phần còn lại                                                                                                                                                                           |
+| ---- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E1   | S1.3, S1.5      | Code phiên/refresh/logout/guard đã có và test FE chạy; còn phiên–Socket/backend thật, sửa lời chào Reporter cố định.                                                                                 |
+| E2   | S2.1–S2.3       | Trang, form và API client có; đọc/mở form desktop/mobile đạt, còn CRUD/RBAC/khóa–thu hồi phiên với BE thật.                                                                                          |
+| E3   | S3.1–S3.5       | Reporter/manual/queue/action, multipart upload, ảnh private và chọn/tra địa chỉ đã có production API calls. Còn R2 thật và chuỗi Report → Alert → Incident. S3.1 ghi TODO/chưa upload máy chủ là cũ. |
+| E4   | S4.1–S4.5       | List/detail/workflows/timeline/API và ảnh Responder đã có; còn nghiệm thu permission/error paths/chuyển trạng thái trên hệ thống thật.                                                               |
+| E5   | S5.1–S5.3       | Directory/ca trực/tọa độ/gợi ý có API và evidence VERIFIED local; còn DoD/handoff/nghiệm thu liên module.                                                                                            |
+| E6   | S6.1–S6.4       | Giao lệnh từ detail, nhận/từ chối, tiến độ/DONE + upload đã gọi API. Còn thu hồi production, pagination/filter My Tasks và Golden Flow thật. Blocker S6.1 nói BE chưa có controller đã cũ.           |
+| E7   | S7.3, S7.4      | Map API và đồng bộ Engine.IO/Socket.IO giả lập đạt; còn browser–backend thật, reconnect/missed update/scope cùng môi trường.                                                                         |
+| E8   | S8.2, S8.3      | Inbox/count/read API có ngoài ReporterShell; còn notification entry Reporter, âm báo/SLA REST và nghiệm thu thật.                                                                                    |
+| E9   | S9.1, S9.2      | Còn KPI thật, thống nhất giới hạn Dashboard map; Statistics giữ 404 theo quyết định cũ, chỉ triển khai lại khi có yêu cầu mới.                                                                       |
+
+**Plan cần đồng bộ ở lượt tổng hợp tiến độ:** bảng Epic E3 vẫn ghi Alerts TODO/chưa nối report-upload; E6 ghi chỉ có landing; E7 ghi DONE_FIXTURE; E8 ghi TODO/chưa nối. Checklist S3.1/S6.3/S6.4/S8.2 nói chưa gọi API trong khi code/test đã có. Bảng evidence ngày 14/12 là lịch sử, không dùng làm mô tả sau PR #32. Không tự sửa bảng tổng hợp/owner hoặc nâng DONE khi chưa đủ nghiệm thu thật.
 
 ### Rà soát toàn bộ frontend — 14/12/2026
 

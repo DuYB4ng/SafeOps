@@ -1,4 +1,5 @@
 import type { Socket } from 'socket.io-client';
+import { ApiError } from '@/services/api-client';
 
 export const SESSION_EVENTS = {
   INVALIDATED: 'session.invalidated',
@@ -17,17 +18,25 @@ export function attachSocketSession(socket: Socket, actions: SessionActions): ()
   let terminal = false;
   let retried = false;
   let recovering = false;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryDelay = 1000;
+
+  const clearRetry = () => {
+    clearTimeout(retryTimer);
+    retryTimer = undefined;
+  };
 
   const logout = () => {
     if (terminal || disposed) return;
     terminal = true;
+    clearRetry();
     socket.disconnect();
     actions.setConnectionStatus('disconnected');
     void actions.logout().catch(() => undefined);
   };
 
   const recover = () => {
-    if (disposed || terminal || recovering) return;
+    if (disposed || terminal || recovering || retryTimer) return;
     if (retried) {
       logout();
       return;
@@ -42,7 +51,25 @@ export function attachSocketSession(socket: Socket, actions: SessionActions): ()
         socket.auth = { token };
         socket.connect();
       })
-      .catch(logout)
+      .catch((error: unknown) => {
+        if (disposed || terminal) return;
+        // A transport outage is not evidence that the refresh session was revoked.
+        // Keep the expired socket offline and retry auth before reconnecting.
+        if (
+          error instanceof ApiError &&
+          (error.statusCode === 0 || error.statusCode === 429 || error.statusCode >= 500)
+        ) {
+          actions.setConnectionStatus('reconnecting');
+          retryTimer = setTimeout(() => {
+            retryTimer = undefined;
+            retried = false;
+            recover();
+          }, retryDelay);
+          retryDelay = Math.min(retryDelay * 2, 10000);
+          return;
+        }
+        logout();
+      })
       .finally(() => {
         recovering = false;
       });
@@ -50,6 +77,8 @@ export function attachSocketSession(socket: Socket, actions: SessionActions): ()
 
   const connected = () => {
     retried = false;
+    retryDelay = 1000;
+    clearRetry();
   };
   const disconnected = (reason: string) => {
     actions.setConnectionStatus('disconnected');
@@ -68,6 +97,7 @@ export function attachSocketSession(socket: Socket, actions: SessionActions): ()
 
   return () => {
     disposed = true;
+    clearRetry();
     socket.off('connect', connected);
     socket.off('disconnect', disconnected);
     socket.off('connect_error', connectError);
