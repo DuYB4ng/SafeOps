@@ -10,10 +10,7 @@ import { cn } from '@/lib/utils';
 import './dashboard-sidebar.css';
 
 /** The Dashboard sidebar is the shared navigation design for the SOC workspace. */
-export function DashboardSidebar({
-  className,
-  ...props
-}: Omit<SidebarProps, 'variant' | 'header'>) {
+export function DashboardSidebar({ className, ...props }: Omit<SidebarProps, 'variant'>) {
   const sidebarRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const sidebar = sidebarRef.current;

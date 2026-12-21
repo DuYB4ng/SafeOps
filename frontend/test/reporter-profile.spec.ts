@@ -32,7 +32,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('profile reads own API data and keeps unsupported settings as a local preview', async ({
+test('profile reads own API data without sample statistics or unsupported settings', async ({
   page,
 }) => {
   await page.goto('/profile');
@@ -43,29 +43,27 @@ test('profile reads own API data and keeps unsupported settings as a local previ
   await expect(page.getByLabel('Số điện thoại liên hệ')).toHaveValue(user.phone);
   await expect(page.getByLabel('Họ và tên')).toHaveAttribute('readonly', '');
   await expect(page.getByLabel('Số điện thoại liên hệ')).toHaveAttribute('readonly', '');
-  await expect(page.locator('.profile-account-row')).toContainText(['REPORTER', 'Đang hoạt động']);
-  await page.getByRole('switch', { name: 'Hoàn tất xử lý', exact: true }).uncheck();
-  await page.getByRole('button', { name: 'Lưu bản xem thử' }).click();
-  await expect(page.locator('.profile-saved')).toContainText('chưa được lưu vào tài khoản');
-  await page.getByRole('button', { name: 'Khôi phục ban đầu' }).click();
-  await expect(page.getByLabel('Họ và tên')).toHaveValue(user.fullName);
-  await expect(page.getByRole('switch', { name: 'Hoàn tất xử lý', exact: true })).toBeChecked();
-  await page.getByLabel('Căn hộ / Phòng').fill('Bản nháp chưa lưu');
+  await expect(page.locator('.profile-account-row')).toContainText('REPORTER');
+  await expect(page.locator('.profile-account-row')).toContainText('Đang hoạt động');
+  await expect(page.getByRole('switch')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Lưu bản xem thử' })).toHaveCount(0);
+  await expect(page.getByText('Thống kê minh họa', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Căn hộ / Phòng')).toHaveCount(0);
   await page.reload();
   await expect(page.getByLabel('Họ và tên')).toHaveValue(user.fullName);
-  await expect(page.getByLabel('Căn hộ / Phòng')).toHaveValue('');
+  await expect(
+    page.locator('.reporter-profile').getByRole('link', { name: 'Thông báo', exact: true }),
+  ).toHaveAttribute('href', '/notifications');
 });
 
-test('profile is reachable from the header and explains unavailable password updates', async ({
+test('profile is reachable from the header without a placeholder password dialog', async ({
   page,
 }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Mở menu tài khoản' }).click();
   await page.getByRole('menuitem', { name: 'Hồ sơ cá nhân', exact: true }).click();
   await expect(page).toHaveURL(/\/profile#personal-info$/);
-  await page.getByRole('button', { name: /Đổi mật khẩu Bảo vệ/ }).click();
-  await expect(page.getByRole('dialog')).toContainText('chưa được kết nối');
-  await page.getByRole('button', { name: 'Đã hiểu', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Đổi mật khẩu/ })).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByLabel('Email tài khoản')).toHaveAttribute('readonly', '');
 });

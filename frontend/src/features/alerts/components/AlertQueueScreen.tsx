@@ -3,13 +3,23 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { BellRing, Clock3, MapPin, ShieldCheck, UserRound, Zap } from 'lucide-react';
+import {
+  BellRing,
+  Clock3,
+  FileSearch,
+  MapPin,
+  Merge,
+  ShieldCheck,
+  UserRound,
+  Zap,
+} from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   AlertActionDialog,
   alertActionLabels,
+  alertActionButtonStyles,
   type AlertAction,
   type AlertResolution,
 } from './AlertActionDialog';
@@ -24,6 +34,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { queryKeys } from '@/lib/query-keys';
+import { formatDateTimeVN } from '@/lib/datetime';
 import { apiClient } from '@/services/auth.service';
 import type { AlertSource, AlertStatus, IncidentPriority } from '@/types/enums';
 
@@ -36,6 +47,7 @@ type QueueAlert = {
   locationDescription: string | null;
   receivedAt: string;
   handledAt: string | null;
+  confirmSlaBreachedAt?: string | null;
   allowedActions?: AlertAction[];
 };
 
@@ -67,12 +79,6 @@ const priorityBorders = {
   HIGH: 'var(--high-fg)',
   MEDIUM: 'var(--medium-fg)',
   LOW: 'var(--low-fg)',
-};
-const actionStyles: Record<AlertAction, string> = {
-  CONFIRM: 'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
-  DISMISS: 'border-destructive/20 bg-destructive/5 text-destructive hover:bg-destructive/10',
-  MERGE:
-    'border-[var(--processing-fg)]/20 bg-[var(--processing-bg)] text-[var(--processing-fg)] hover:opacity-80',
 };
 
 function formatWaitingTime(alert: QueueAlert, now: number) {
@@ -130,12 +136,12 @@ export function AlertQueueScreen() {
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="grid w-full items-end gap-3 sm:w-auto sm:grid-cols-[auto_auto]">
             <ManualAlertDialog />
             <label className="grid gap-1 text-sm font-medium">
               Trạng thái
               <select
-                className="h-10 rounded-lg border border-primary/20 bg-card px-3 text-foreground shadow-sm"
+                className="h-10 w-full rounded-lg border border-primary/20 bg-card px-3 text-foreground shadow-sm"
                 value={status}
                 onChange={(event) => {
                   setStatus(event.target.value as AlertStatus);
@@ -262,6 +268,15 @@ export function AlertQueueScreen() {
                             <Clock3 size={14} />
                             {formatWaitingTime(alert, now)}
                           </span>
+                          {status === 'NEW' && alert.confirmSlaBreachedAt && (
+                            <Badge
+                              variant="critical"
+                              className="mt-2 w-auto px-2"
+                              title={`Quá hạn SLA xác nhận lúc ${formatDateTimeVN(alert.confirmSlaBreachedAt)}`}
+                            >
+                              Quá hạn SLA
+                            </Badge>
+                          )}
                         </TableCell>
                         {status === 'NEW' && (
                           <TableCell className="w-64">
@@ -269,14 +284,16 @@ export function AlertQueueScreen() {
                               <Button
                                 variant="outline"
                                 size="sm"
+                                className="safeops-alert-action safeops-alert-duplicate"
                                 onClick={() => setDuplicateAlert(alert)}
                               >
+                                <FileSearch size={16} aria-hidden="true" />
                                 Kiểm tra trùng
                               </Button>
                               {(alert.allowedActions ?? []).map((action) => (
                                 <Button
                                   key={action}
-                                  className={actionStyles[action]}
+                                  className={alertActionButtonStyles[action]}
                                   variant="outline"
                                   size="sm"
                                   onClick={() => {
@@ -285,6 +302,7 @@ export function AlertQueueScreen() {
                                   }}
                                 >
                                   {action === 'CONFIRM' && <ShieldCheck size={14} />}
+                                  {action === 'MERGE' && <Merge size={16} aria-hidden="true" />}
                                   {alertActionLabels[action]}
                                 </Button>
                               ))}

@@ -316,7 +316,7 @@ function ActionForm({
         </p>
       )}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button type="button" variant="outline" className="safeops-back-control" onClick={onClose}>
           Quay lại
         </Button>
         <Button type="submit" variant={isDanger ? 'destructive' : 'default'}>

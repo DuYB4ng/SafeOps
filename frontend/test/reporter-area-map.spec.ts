@@ -37,25 +37,12 @@ test('area map opens from the resident sidebar without exposing operational data
     'Chưa có dữ liệu cảnh báo cộng đồng',
   );
   await expect(page.locator('.area-incident-marker')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Xem lớp minh họa', exact: true }).click();
-  await expect(page.locator('.area-example-card')).toHaveCount(3);
-  await expect(page.locator('.area-incident-marker')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Xem lớp minh họa', exact: true })).toHaveCount(0);
   await page.getByLabel('Bán kính quanh tâm', { exact: true }).click();
   await page.getByRole('option', { name: '500 m', exact: true }).click();
-  await expect(page.locator('.area-example-card')).toHaveCount(2);
-  await page.getByLabel('Chỉ hiện sự cố mẫu đang xử lý').uncheck();
-  await expect(page.locator('.area-example-card')).toHaveCount(3);
-  await page.getByTitle('Minh họa: Khói bất thường', { exact: true }).click();
-  await expect(page.locator('.area-example-card[aria-pressed=true]')).toContainText(
-    'Khói bất thường',
-  );
-  await expect(page.locator('.area-example-card[aria-pressed=true]')).toContainText(
-    'không phải cảnh báo thực tế',
-  );
-  await page.getByLabel('Loại sự cố minh họa', { exact: true }).click();
-  await page.getByRole('option', { name: 'Hỏa hoạn & mùi khét bất thường', exact: true }).click();
-  await expect(page.locator('.area-incident-marker')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Tắt lớp minh họa', exact: true }).click();
+  await expect(page.locator('.area-map-legend')).toContainText('500m');
+  await expect(page.locator('.area-example-card')).toHaveCount(0);
+  await expect(page.getByLabel('Loại sự cố minh họa', { exact: true })).toHaveCount(0);
   await expect(page.locator('.area-incident-marker')).toHaveCount(0);
   expect(privateRequests).toEqual([]);
   expect(errors).toEqual([]);
@@ -72,8 +59,7 @@ test('GPS, choosing an area and returning to UTH work across mobile and desktop 
   await expect(map).toHaveClass(/leaflet-container/);
   await page.getByRole('button', { name: 'Dùng vị trí của tôi', exact: true }).click();
   await expect(page.locator('.area-center')).toContainText('10.76000, 106.66000');
-  await page.getByRole('button', { name: 'Xem lớp minh họa', exact: true }).click();
-  await expect(page.getByText('Không có điểm mẫu phù hợp', { exact: true })).toBeVisible();
+  await expect(page.getByText('Chưa có dữ liệu cộng đồng', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Về UTH', exact: true }).click();
   await expect(page.locator('.area-center')).toContainText('10.80460, 106.71650');
   await map.click({ position: { x: 180, y: 200 } });

@@ -13,6 +13,7 @@ import {
   getInvalidationKeys,
 } from '@/lib/realtime/event-handlers';
 import { notifyRealtimeEvent } from '@/lib/realtime/notify';
+import { disableAlertSound } from '@/lib/realtime/alert-sound';
 import { useUiStore } from '@/stores/ui.store';
 import {
   SOCKET_EVENTS,
@@ -40,6 +41,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     const setConnectionStatus = useUiStore.getState().setConnectionStatus;
 
     if (status !== 'authenticated' || !accessToken) {
+      disableAlertSound();
+      useUiStore.getState().clearSlaAlerts();
+      useUiStore.getState().clearCriticalAlerts();
       if (socketRef.current) {
         socketRef.current.removeAllListeners();
         socketRef.current.disconnect();
@@ -102,6 +106,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     // than waiting for React to render while the logout HTTP request is pending.
     const unsubscribe = authService.session.subscribe(() => {
       if (authService.session.getSnapshot().status !== 'authenticated') {
+        disableAlertSound();
+        useUiStore.getState().clearSlaAlerts();
+        useUiStore.getState().clearCriticalAlerts();
         stop();
         setConnectionStatus('disconnected');
       }

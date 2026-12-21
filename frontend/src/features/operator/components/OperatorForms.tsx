@@ -37,7 +37,7 @@ export function OperatorForms({ manual }: { manual: boolean }) {
   }
   return (
     <>
-      <Link className="op-back-link" href={previewHref(back)}>
+      <Link className="op-back-link safeops-back-control" href={previewHref(back)}>
         <ArrowLeft size={16} />
         Quay lại {manual ? 'Hàng đợi cảnh báo' : 'Danh sách sự cố'}
       </Link>
