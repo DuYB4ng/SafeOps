@@ -6,10 +6,19 @@
   --border: #c3c6d7;
   --input: #c3c6d7;
   --dash-muted: #515f74;
-  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   background: #faf8ff;
   color: #131b2e;
   font-size: 14px;
+}
+.dashboard-top-chrome {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  flex-shrink: 0;
+  background: white;
 }
 .dashboard-skip {
   position: fixed;
@@ -184,26 +193,41 @@
   color: inherit;
 }
 .dashboard-body {
+  flex: 1;
   display: flex;
   align-items: stretch;
+  min-width: 0;
 }
-/* Keep SOC navigation at viewport height instead of stretching with long content. */
+.dashboard-content {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+}
+/* Keep Header and SOC sidebar fixed at viewport height; only the main content pane scrolls. */
 @media (min-width: 768px) {
-  .admin-dashboard:has(> .dashboard-warning) {
-    --dashboard-sidebar-banner-height: 33px;
+  .admin-dashboard {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .admin-dashboard > .dashboard-body {
+    min-height: 0;
+    overflow: hidden;
   }
   .admin-dashboard > .dashboard-body > .safeops-sidebar.dashboard-shared-sidebar {
-    align-self: flex-start;
-    position: sticky;
-    top: 0;
-    height: var(
-      --soc-sidebar-available-height,
-      calc(100dvh - 56px - var(--dashboard-sidebar-banner-height, 0px))
-    );
+    height: 100%;
     overflow-y: auto;
+    flex-shrink: 0;
   }
   .admin-dashboard > .dashboard-body > .dashboard-shared-sidebar > div {
     flex-shrink: 0;
+  }
+  .admin-dashboard > .dashboard-body > .dashboard-content {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: clip;
   }
 }
 .admin-dashboard .safeops-sidebar {
@@ -338,8 +362,9 @@
 }
 .dashboard-main {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
+  width: 100%;
   min-width: 0;
   max-width: 1720px;
   padding: 20px;

@@ -169,14 +169,38 @@ test('responder follows backend actions and submits evidence with the completion
   expect(writes).toEqual(['accept', 'en-route', 'on-scene', 'upload', 'done']);
 });
 
-test('notification inbox updates the bell and refuses navigation outside SafeOps', async ({
+test('notification bell opens a dropdown and navigates to /notifications only via Xem thêm', async ({
   page,
 }) => {
   await mockSession(page, 'ADMIN');
   const items = [
     { id: 'n1', title: 'Kiểm tra đường dẫn', link: '//external.test', isRead: false },
-    { id: 'n2', title: 'Tổng quan ca trực', link: '/dashboard', isRead: false },
+    { id: 'n2', title: 'Sự cố mới tại cổng A', link: '/incidents', isRead: false },
   ];
+  await page.route('**/api/v1/statistics/overview', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          activeIncidentsCount: 0,
+          pendingAlertsCount: 0,
+          availableUnitsCount: 0,
+          busyUnitsCount: 0,
+          criticalIncidentsCount: 0,
+          slaBreachedCount: 0,
+        },
+      },
+    }),
+  );
+  await page.route('**/api/v1/incidents**', (route) =>
+    route.fulfill({
+      json: { data: [], meta: { page: 1, limit: 10, total: 0, totalPages: 0 } },
+    }),
+  );
+  await page.route('**/api/v1/units**', (route) =>
+    route.fulfill({
+      json: { data: [], meta: { page: 1, limit: 100, total: 0, totalPages: 0 } },
+    }),
+  );
   await page.route('**/api/v1/notifications/unread-count', (route) =>
     route.fulfill({
       json: { data: { count: items.filter((item) => !item.isRead).length } },
@@ -193,7 +217,9 @@ test('notification inbox updates the bell and refuses navigation outside SafeOps
   });
   await page.route('**/api/v1/notifications/*/read', (route) => {
     expect(route.request().method()).toBe('PATCH');
-    items[0].isRead = true;
+    const id = new URL(route.request().url()).pathname.split('/').at(-2);
+    const target = items.find((item) => item.id === id);
+    if (target) target.isRead = true;
     return route.fulfill({ status: 204 });
   });
   await page.route('**/api/v1/notifications/mark-all-read', (route) => {
@@ -206,15 +232,30 @@ test('notification inbox updates the bell and refuses navigation outside SafeOps
 
   await page.goto('/dashboard');
   await page.getByRole('button', { name: 'Thông báo (2)', exact: true }).click();
+  await expect(page).toHaveURL('/dashboard');
+  const dropdown = page.getByRole('menu', { name: 'Thông báo (2)' });
+  await expect(dropdown).toBeVisible();
+  await expect(dropdown.getByText('2 chưa đọc', { exact: true })).toBeVisible();
+  await expect(dropdown.getByRole('button', { name: /Kiểm tra đường dẫn/ })).toBeVisible();
+  await expect(dropdown.getByRole('button', { name: /Sự cố mới tại cổng A/ })).toBeVisible();
+  await dropdown.getByRole('button', { name: 'Xem thêm', exact: true }).click();
   await expect(page).toHaveURL('/notifications');
+
   await page.getByRole('button', { name: 'Chưa đọc', exact: true }).click();
   await page.getByRole('button', { name: /Kiểm tra đường dẫn/ }).click();
   await expect(page.getByRole('button', { name: 'Thông báo (1)', exact: true })).toBeVisible();
   await expect(page).toHaveURL('/notifications');
   await expect(page.getByRole('button', { name: /Kiểm tra đường dẫn/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' }).click();
-  await expect(page.getByText('Không có thông báo chưa đọc trên trang này.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Thông báo (1)', exact: true }).click();
+  const dropdownAfterRead = page.getByRole('menu', { name: 'Thông báo (1)' });
+  await dropdownAfterRead.getByRole('button', { name: /Sự cố mới tại cổng A/ }).click();
+  await expect(page).toHaveURL('/incidents');
   await expect(page.getByRole('button', { name: 'Thông báo (0)', exact: true })).toBeVisible();
+
+  await page.goto('/notifications');
+  await page.getByRole('button', { name: 'Chưa đọc', exact: true }).click();
+  await expect(page.getByText('Không có thông báo chưa đọc trên trang này.')).toBeVisible();
 });
 
 for (const role of ['COMMANDER', 'OPERATOR'] as const) {
