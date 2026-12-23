@@ -1,1 +1,1 @@
-export { GET, POST } from '@/services/auth-proxy.server';
+export { GET, POST, PATCH } from '@/services/auth-proxy.server';

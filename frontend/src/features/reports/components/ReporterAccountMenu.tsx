@@ -102,6 +102,12 @@ export function ReporterAccountMenu({ onHelp }: { onHelp: () => void }) {
           <DropdownMenuGroup aria-label="Tài khoản & Định danh">
             <DropdownMenuLabel className={groupLabel}>Tài khoản & Định danh</DropdownMenuLabel>
             <DropdownMenuItem asChild>
+              <Link href="/change-password">
+                <UserRound />
+                <span>Đổi mật khẩu</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
               <Link href="/profile#personal-info">
                 <UserRound />
                 <span>Hồ sơ cá nhân</span>

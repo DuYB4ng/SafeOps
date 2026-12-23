@@ -1,5 +1,7 @@
 # Sự kiện thời gian thực (Socket.IO)
 
+**Mở rộng mật khẩu S1.6/S2.4 (22/12/2026):** sự kiện nội bộ `user.sessions-invalidated` và control event `session.invalidated` nhận thêm reason `PASSWORD_CHANGED`; phát sau commit để ngắt mọi Socket của user. Giữ nguyên 9 sự kiện nghiệp vụ.
+
 **Đọc file này khi:** làm module `realtime` và `notifications` ở backend, `SocketProvider` ở frontend, hoặc thêm bất kỳ chức năng nào cần đẩy dữ liệu tức thì.
 
 **Nguồn yêu cầu:** [`overview.md`](../00-requirements/overview.md) mục 6 (bảng sự kiện), FR-RT-01 đến FR-RT-05, FR-NOTI-01 đến FR-NOTI-03, NFR-05, NFR-06, BR-09.

@@ -28,7 +28,8 @@ test('area map opens from the resident sidebar without exposing operational data
   await expect(page).toHaveURL(/\/area-map$/);
   await expect(page.getByRole('heading', { name: 'Bản đồ khu vực', exact: true })).toBeVisible();
   await expect(page.getByLabel('Bản đồ khu vực xung quanh')).toHaveClass(/leaflet-container/);
-  await expect(page.locator('.area-center')).toContainText('10.80460, 106.71650');
+  await expect(page.locator('.area-center')).toContainText('10.76250, 106.66000');
+  await expect(page.getByRole('button', { name: 'Về UTH', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Bản đồ khu vực', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
@@ -48,7 +49,7 @@ test('area map opens from the resident sidebar without exposing operational data
   expect(errors).toEqual([]);
 });
 
-test('GPS, choosing an area and returning to UTH work across mobile and desktop with tile failures', async ({
+test('GPS, choosing an area and resetting the map work without a campus preset', async ({
   page,
   context,
 }) => {
@@ -60,8 +61,8 @@ test('GPS, choosing an area and returning to UTH work across mobile and desktop 
   await page.getByRole('button', { name: 'Dùng vị trí của tôi', exact: true }).click();
   await expect(page.locator('.area-center')).toContainText('10.76000, 106.66000');
   await expect(page.getByText('Chưa có dữ liệu cộng đồng', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Về UTH', exact: true }).click();
-  await expect(page.locator('.area-center')).toContainText('10.80460, 106.71650');
+  await page.getByRole('button', { name: 'Đặt lại bản đồ', exact: true }).click();
+  await expect(page.locator('.area-center')).toContainText('10.76250, 106.66000');
   await map.click({ position: { x: 180, y: 200 } });
   await expect(page.locator('.area-center')).toContainText('Khu vực đã chọn trên bản đồ');
   for (const width of [1440, 1024, 768, 390, 320]) {

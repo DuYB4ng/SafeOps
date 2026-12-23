@@ -1,11 +1,7 @@
 import type { GeoPoint } from '@/types/geo';
 
-// Main campus: https://iec.ut.edu.vn/vi/
-// Coordinates: https://www.wikidata.org/wiki/Q10829043
-export const UTH_MAIN_CAMPUS = {
-  id: 'uth',
-  name: 'UTH — Cơ sở chính (Võ Oanh)',
-  address: 'Số 2 Võ Oanh, TP. Hồ Chí Minh',
-  latitude: 10.8046,
-  longitude: 106.7165,
-} satisfies GeoPoint & { id: string; name: string; address: string };
+// Initial map viewport only; never an automatically selected incident location.
+export const DEFAULT_MAP_CENTER = {
+  latitude: 10.7625,
+  longitude: 106.66,
+} satisfies GeoPoint;

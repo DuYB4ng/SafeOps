@@ -34,7 +34,7 @@ export interface BaseEventPayload {
 
 export interface UserSessionsInvalidatedEvent extends BaseEventPayload {
   userId: string;
-  reason: 'ROLE_CHANGED' | 'ACCOUNT_LOCKED' | 'UNIT_CHANGED';
+  reason: 'ROLE_CHANGED' | 'ACCOUNT_LOCKED' | 'UNIT_CHANGED' | 'PASSWORD_CHANGED';
 }
 
 export interface AlertCreatedEvent extends BaseEventPayload {

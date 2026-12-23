@@ -1,5 +1,9 @@
 # Đặc tả Yêu cầu Phần mềm (Software Requirements Specification - SRS)
 
+**Mở rộng người dùng duyệt 23/12/2026 — S1.4/S3.2:** Reporter được chỉnh họ tên và số điện thoại của chính mình tại Cá nhân & tài khoản; email chỉ đọc, mật khẩu qua form riêng. Có Lưu/Hủy, kiểm tra dữ liệu, giữ nội dung khi lỗi và đồng bộ tên hiển thị khi lưu thành công. Backend thực thi scope own và chỉ cho sửa hai trường liên hệ theo API Contract mục Cập nhật hồ sơ Reporter. Không bổ sung schema hoặc quyền quản trị.
+
+**Mở rộng do người dùng yêu cầu 22/12/2026 — S1.6/S2.4:** cả 5 vai trò được đổi mật khẩu với mật khẩu hiện tại; khôi phục bằng liên kết email một lần hạn 15 phút; ADMIN đặt lại mật khẩu sau khi xác thực lại mật khẩu của mình. Mọi thay đổi thu hồi access/refresh/Socket cũ, không tự đăng nhập; SMTP được cấu hình riêng. AC và lỗi theo API Contract mục Mở rộng mật khẩu. Đây là phạm vi mở rộng sau MVP, không thay đổi các Story gốc.
+
 **Dự án:** SafeOps — Hệ thống Quản lý và Điều phối Sự cố An ninh theo Thời gian thực  
 **Mã đề tài:** G1.1  
 **Phiên bản:** 1.0  

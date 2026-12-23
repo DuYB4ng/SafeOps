@@ -120,9 +120,7 @@ test('registration shows duplicate email and permits retry with a corrected addr
   expect(requests).toBe(2);
 });
 
-test('SSO and password recovery give honest feedback and restore keyboard focus', async ({
-  page,
-}) => {
+test('SSO restores focus and password recovery opens the real form', async ({ page }) => {
   await page.goto('/login');
   const sso = page.getByRole('button', { name: 'Tiếp tục với Google Workspace' });
   await sso.click();
@@ -131,11 +129,10 @@ test('SSO and password recovery give honest feedback and restore keyboard focus'
   );
   await page.keyboard.press('Escape');
   await expect(sso).toBeFocused();
-  await page.getByRole('button', { name: 'Quên mật khẩu?', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText(
-    'Không có email đặt lại mật khẩu nào được gửi',
-  );
-  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Quên mật khẩu?', exact: true }).click();
+  await expect(page).toHaveURL(/\/forgot-password$/);
+  await expect(page.getByLabel('Email tài khoản')).toBeVisible();
+  await page.goto('/login');
   await page.getByRole('link', { name: 'Đăng ký ngay', exact: true }).click();
   await page.getByRole('button', { name: 'Điều khoản sử dụng', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('Nội dung điều khoản chính thức');

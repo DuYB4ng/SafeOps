@@ -10,12 +10,16 @@ import { Unit } from '../../units/entities/unit.entity';
   "(role = 'RESPONDER' AND unit_id IS NOT NULL) OR (role <> 'RESPONDER' AND unit_id IS NULL)",
 )
 @Check('CHK_users_role', "role IN ('REPORTER', 'OPERATOR', 'RESPONDER', 'COMMANDER', 'ADMIN')")
+@Check('CHK_users_password_version', 'password_version >= 0')
 export class User extends BaseUuidEntity {
   @Column({ type: 'varchar', length: 255 })
   email!: string;
 
   @Column({ type: 'varchar', length: 255, select: false })
   passwordHash!: string;
+
+  @Column({ type: 'integer', default: 0, select: false })
+  passwordVersion!: number;
 
   @Column({ type: 'varchar', length: 255 })
   fullName!: string;

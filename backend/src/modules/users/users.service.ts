@@ -13,6 +13,7 @@ export class UsersService {
     const matches = await this.users
       .createQueryBuilder('user')
       .addSelect('user.passwordHash')
+      .addSelect('user.passwordVersion')
       .where('LOWER(BTRIM(user.email)) = :email', { email: email.trim().toLowerCase() })
       .take(2)
       .getMany();
@@ -23,8 +24,45 @@ export class UsersService {
     if (manager && lock)
       return manager
         .getRepository(User)
-        .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
-    return (manager?.getRepository(User) ?? this.users).findOneBy({ id });
+        .createQueryBuilder('user')
+        .addSelect('user.passwordVersion')
+        .where('user.id = :id', { id })
+        .setLock('pessimistic_write')
+        .getOne();
+    return (manager?.getRepository(User) ?? this.users)
+      .createQueryBuilder('user')
+      .addSelect('user.passwordVersion')
+      .where('user.id = :id', { id })
+      .getOne();
+  }
+
+  passwordUsersForUpdate(manager: EntityManager, ids: string[]) {
+    return manager
+      .getRepository(User)
+      .createQueryBuilder('user')
+      .addSelect(['user.passwordHash', 'user.passwordVersion'])
+      .where('user.id IN (:...ids)', { ids: [...new Set(ids)] })
+      .orderBy('user.id', 'ASC')
+      .setLock('pessimistic_write')
+      .getMany();
+  }
+
+  async replacePassword(manager: EntityManager, user: User, passwordHash: string) {
+    await manager.getRepository(User).update(user.id, {
+      passwordHash,
+      passwordVersion: user.passwordVersion + 1,
+    });
+  }
+
+  async updateContact(
+    manager: EntityManager,
+    id: string,
+    changes: { fullName?: string; phone?: string | null },
+  ): Promise<void> {
+    await manager.getRepository(User).update(id, {
+      ...(changes.fullName !== undefined ? { fullName: changes.fullName } : {}),
+      ...(changes.phone !== undefined ? { phone: changes.phone } : {}),
+    });
   }
 
   async responderIdsForUnits(

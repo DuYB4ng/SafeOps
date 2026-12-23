@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ArrowLeft, Info, LocateFixed, MapPin, Navigation, Plus, RotateCcw } from 'lucide-react';
@@ -13,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { UTH_MAIN_CAMPUS } from '@/lib/locations';
 import { locateReporter } from '@/services/geolocation.service';
 import { useReporterAreaMapStore } from '@/stores/reporter-area-map.store';
 import type { GeoPoint } from '@/types/geo';
@@ -32,22 +31,34 @@ export function ReporterAreaMap() {
   const { center, centerLabel, radius, update, reset } = useReporterAreaMapStore();
   const [locating, setLocating] = useState(false);
   const [gpsMessage, setGpsMessage] = useState('');
-  useEffect(() => () => reset(), [reset]);
+  const locationRequest = useRef(0);
+  useEffect(
+    () => () => {
+      locationRequest.current++;
+      reset();
+    },
+    [reset],
+  );
   function chooseCenter(point: GeoPoint) {
+    locationRequest.current++;
+    setLocating(false);
     update({ center: point, centerLabel: 'Khu vực đã chọn trên bản đồ' });
     setGpsMessage('Đã thay đổi tâm khu vực. Bán kính được tính từ điểm màu xanh.');
   }
   async function locate() {
+    const request = ++locationRequest.current;
     setLocating(true);
     setGpsMessage('Đang lấy vị trí hiện tại...');
     try {
       const point = await locateReporter();
+      if (request !== locationRequest.current) return;
       update({ center: point, centerLabel: 'Quanh vị trí hiện tại của bạn' });
       setGpsMessage('Đã cập nhật tâm bản đồ theo GPS.');
     } catch (error) {
+      if (request !== locationRequest.current) return;
       setGpsMessage(error instanceof Error ? error.message : 'Chưa lấy được vị trí hiện tại.');
     } finally {
-      setLocating(false);
+      if (request === locationRequest.current) setLocating(false);
     }
   }
   return (
@@ -95,14 +106,13 @@ export function ReporterAreaMap() {
         <Button
           variant="outline"
           onClick={() => {
-            update({
-              center: { latitude: UTH_MAIN_CAMPUS.latitude, longitude: UTH_MAIN_CAMPUS.longitude },
-              centerLabel: 'UTH — Cơ sở chính, số 2 Võ Oanh',
-            });
-            setGpsMessage('Đã trở về khu vực UTH.');
+            locationRequest.current++;
+            setLocating(false);
+            reset();
+            setGpsMessage('Đã đặt lại khung nhìn TP.HCM. Dùng GPS hoặc chọn tâm trên bản đồ.');
           }}
         >
-          <RotateCcw size={15} /> Về UTH
+          <RotateCcw size={15} /> Đặt lại bản đồ
         </Button>
       </div>
       {gpsMessage && (

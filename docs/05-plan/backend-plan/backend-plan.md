@@ -1,5 +1,29 @@
 # SafeOps — Backend Execution Plan (NestJS + TypeORM + Socket.IO)
 
+## S1.4-BE follow-up — Hồ sơ Reporter (23/12/2026)
+
+Assignee: Người dùng / Codex hỗ trợ. Status: IN_PROGRESS. Branch: `feature/password-management`. Commit/PR: —. Người dùng duyệt phương án sửa họ tên/SĐT; checkout chưa có API self-update, chỉ có PATCH users dành ADMIN. Scope: bổ sung PATCH auth/me, DTO strict, UsersService cập nhật own trong transaction, không schema/migration/revoke/event mới. Contract: API Contract mục Cập nhật hồ sơ Reporter. Development dependency: Auth/JWT/Roles/Users hiện hữu đã kiểm tra; PostgreSQL thật và FE đã nghiệm thu local, evidence bên dưới. Handoff PARTIAL vì chưa review/merge; không nâng Story/Epic DONE.
+
+- [x] `PATCH /api/v1/auth/me` giới hạn REPORTER/own, DTO strict, trim tên/SĐT và xóa SĐT bằng null; role/active kiểm lại dưới khóa User, response allowlist.
+- [x] PASS `pnpm.cmd lint`, `pnpm.cmd test` (17 suites / 90 tests), `pnpm.cmd build`. Lượt đầu lỗi TypeScript do spread entity làm mất prototype; sửa bằng Object.assign trên entity đã khóa. Lint test được sửa kiểu body response rồi chạy lại PASS.
+- [x] Jest qua `pnpm.cmd test:e9:isolated` báo 16 suites / 233 tests PASS, gồm hai ca HTTP mới cho cập nhật/lưu DB/xóa SĐT/giữ phiên và 401/403/field bảo vệ/input sai/không mutation. PostgreSQL 16 riêng có migration thật; runner đã dọn container test. [Log local](../../../output/password-management/profile-backend-e2e.log) ignored; wrapper PowerShell chuyển stderr cảnh báo vào file trả exit 1 dù Jest báo toàn bộ PASS, không suy diễn CI.
+- [x] Browser ↔ proxy ↔ Nest ↔ PostgreSQL development thật: 1/1 PASS cùng form đổi mật khẩu; profile lưu, header đổi tên, reload còn dữ liệu, GET với access token cũ vẫn 200; không mock API/Socket. Tài khoản test riêng được soft-delete/vô hiệu hóa và thu hồi refresh token sau test, không sửa tài khoản hiện có.
+- [ ] Commit/review/merge và handoff AVAILABLE. Chưa xác minh CI hoặc nghiệm thu trên nhánh tích hợp, giữ IN_PROGRESS/PARTIAL.
+
+## S1.6-BE / S2.4-BE — Mở rộng mật khẩu (22/12/2026)
+
+Assignee: Người dùng / Codex hỗ trợ. Status: IN_PROGRESS. Branch: `feature/password-management`. PR/commit: —.
+Scope: Auth/Users password workflows, SMTP adapter, migration và session invalidation; contract: API Contract mục Mở rộng mật khẩu, ERD extension. Foundation E1/E2 hiện diện trong code; SMTP chưa có dịch vụ theo xác nhận người dùng.
+
+**Follow-up Docker local 22/12/2026:** sửa lỗi 503 do container vẫn giữ node_modules cũ, Nest watch lỗi TS2307 thiếu Nodemailer dù container Up. Đã chạy `docker exec backend-backend-1 pnpm install --frozen-lockfile`, restart riêng backend; xác minh NODE_ENV=development, DB host=db, database=safeops_db trước khi áp dụng migration PasswordManagement1797897600000. Migration đã COMMIT, `migration:show` cả hai mục [X], không reset/seed/xóa volume. Health qua localhost và 127.0.0.1 cổng 3001 đều 200; frontend `/api/auth/refresh` với cookie giả trả 401 đúng contract, không còn 503. Chưa kiểm SMTP thật hoặc nâng trạng thái DONE.
+
+- [x] Endpoint change/forgot/reset/admin-reset, DTO, RBAC, throttle và che dữ liệu; 17 ca password E2E trên PostgreSQL/HTTP/JWT/Socket thật.
+- [x] Migration lên/xuống và giữ tài khoản cũ, single-use/expiry/cooldown/concurrency, thu hồi JWT/refresh/Socket; kiểm rollback khi DB từ chối ghi, không emit khi rollback.
+- [x] `pnpm.cmd lint`, `pnpm.cmd test` (17 suites / 90 tests), `pnpm.cmd build`; `pnpm.cmd test:e9:isolated` (16 suites / 231 tests) PASS ngày 22/12/2026.
+- [ ] SMTP thật, consumer FE, review/merge/handoff. Không tự đánh dấu DONE.
+
+Handoff: PARTIAL. Consumer: FE Auth/Admin. Bốn endpoint theo API Contract mục Mở rộng mật khẩu, reason `PASSWORD_CHANGED`; chưa commit/PR/merge, chưa chuyển AVAILABLE. Test SMTP thay transport, không gửi email ra ngoài; các lớp DB/HTTP/JWT/Socket giữ thật. [Log E2E local](../../../output/password-management/backend-e2e.log) là artifact ignored, chưa thuộc Git/CI. Lượt đầu phát hiện 5 assertion E1 chưa có claim `pv`, đã cập nhật theo contract rồi chạy lại toàn bộ đạt 231/231. Docker test container được dọn; không migrate/reset database phát triển. Còn cấu hình SMTP và nghiệm thu email thật, consumer end-to-end/review/merge. Không nâng gate/Epic hoặc sửa tiến độ Story khác.
+
 > **Master Plan:** [`../implementation-plan.md`](../implementation-plan.md)  
 > **Quy chuẩn bắt buộc:** [`AGENTS.md`](../../../AGENTS.md), [`.agent/rules/10-backend-nestjs.md`](../../../.agent/rules/10-backend-nestjs.md), [`.agent/rules/30-database-typeorm.md`](../../../.agent/rules/30-database-typeorm.md), [`.agent/rules/40-realtime-socketio.md`](../../../.agent/rules/40-realtime-socketio.md), [`.agent/rules/50-security-rbac.md`](../../../.agent/rules/50-security-rbac.md).
 

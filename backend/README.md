@@ -509,6 +509,20 @@ Use the dedicated-database setup above for E2 HTTP/PostgreSQL tests and all
 E0/E1 regressions. The frontend Epic 2
 screens remain a separate handoff; no frontend story is marked complete here.
 
+## Password management extension — S1.6 / S2.4
+
+Run `pnpm migration:run` on your verified development database before starting the new backend. The new migration adds `users.password_version` and `password_reset_tokens`; `synchronize` stays false. Review/backup and run migrations through your deployment process for production; no live database was migrated by this task.
+
+All roles can use `/change-password`; `/forgot-password` and `/reset-password` are public. Admin user management offers reset after entering the acting Admin's current password. Password changes invalidate access JWTs, refresh tokens, pending reset tokens and connected Sockets. Login is required again. Existing JWTs without `pv` remain valid only for accounts with password_version=0.
+
+No email provider has been configured yet. Fill `PUBLIC_APP_URL`, `SMTP_HOST`, `SMTP_PORT` (587 STARTTLS or 465 TLS), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` in your private environment, using `.env.example` as a template. HTTPS is required for PUBLIC_APP_URL with SMTP in production. Never commit credentials. SMTP uses Nodemailer with mandatory encryption and certificate validation. See [Nodemailer SMTP](https://nodemailer.com/smtp).
+
+Until SMTP is configured, forgot-password returns 503 for every address. Once configured, it returns the same 202 acceptance for existing/missing/disabled accounts and does not report delivery success. One-time recovery links expire in 15 minutes; requesting again replaces the old link after a 60-second cooldown. Email delivery is asynchronous after DB commit, with a generic failure log and no durable retry; users can request again after cooldown. Only token digests are stored. Links use a URL fragment, cleared by the client and never placed in browser storage.
+
+Docker development containers keep their own node_modules volume. After dependency changes, restarting an old container alone does not install new packages: run `docker compose exec backend pnpm install --frozen-lockfile`, then `docker compose restart backend` from `backend/`. If TypeScript reports a missing module, the container can remain Up while no HTTP server is listening. Apply pending migrations on the verified development DB using `docker compose exec backend pnpm migration:run`; check `/api/v1/health` afterwards. Keep the database volume intact.
+
+Verification: `pnpm lint`, `pnpm test`, `pnpm build`, `pnpm test:e9:isolated`. The isolated runner clears SMTP settings and password tests replace only mail transport, while PostgreSQL/HTTP/JWT/Socket remain real. Actual SMTP delivery requires separate integration acceptance.
+
 ## Production image (commands)
 
 ```powershell

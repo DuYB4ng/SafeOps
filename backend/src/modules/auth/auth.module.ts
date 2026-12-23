@@ -11,10 +11,15 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { ttlSeconds } from './token.util';
+import { PasswordController, AdminPasswordController } from './password.controller';
+import { PasswordService } from './password.service';
+import { PasswordEmailService } from './password-email.service';
+import { SessionsModule } from './sessions.service';
 
 @Module({
   imports: [
     UsersModule,
+    SessionsModule,
     PassportModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
@@ -27,9 +32,11 @@ import { ttlSeconds } from './token.util';
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, PasswordController, AdminPasswordController],
   providers: [
     AuthService,
+    PasswordService,
+    PasswordEmailService,
     JwtStrategy,
     ApiKeyGuard,
     { provide: APP_GUARD, useClass: JwtAuthGuard },

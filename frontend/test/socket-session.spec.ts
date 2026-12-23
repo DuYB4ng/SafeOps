@@ -4,6 +4,30 @@ import type { Socket } from 'socket.io-client';
 import { attachSocketSession } from '../src/lib/realtime/session-lifecycle';
 import { ApiError } from '../src/services/api-client';
 
+test('password invalidation requests silent logout once and never refreshes revoked credentials', () => {
+  const emitter = new EventEmitter();
+  let refreshes = 0;
+  const logouts: (boolean | undefined)[] = [];
+  const socket = Object.assign(emitter, { disconnect: () => socket, connect: () => socket });
+  const detach = attachSocketSession(socket as unknown as Socket, {
+    refresh: () => {
+      refreshes++;
+      return Promise.resolve('must-not-refresh');
+    },
+    logout: (passwordChanged) => {
+      logouts.push(passwordChanged);
+      return Promise.resolve();
+    },
+    setConnectionStatus: () => undefined,
+  });
+  socket.emit('session.invalidated', { reason: 'PASSWORD_CHANGED' });
+  socket.emit('disconnect', 'io server disconnect');
+  socket.emit('session.invalidated', { reason: 'PASSWORD_CHANGED' });
+  expect(logouts).toEqual([true]);
+  expect(refreshes).toBe(0);
+  detach();
+});
+
 function fixture(refreshImplementation?: () => Promise<string>) {
   const emitter = new EventEmitter();
   let connects = 0;

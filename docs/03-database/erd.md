@@ -1,5 +1,11 @@
 # Thiết kế cơ sở dữ liệu
 
+## Mở rộng mật khẩu — S1.6 / S2.4 (22/12/2026)
+
+Mở rộng được người dùng yêu cầu, thêm migration kế tiếp; không sửa migration 12 bảng ban đầu.
+`users.password_version integer NOT NULL DEFAULT 0 CHECK >= 0` dùng để từ chối access JWT trước lần thay mật khẩu gần nhất; không đưa vào response hồ sơ.
+Thêm bảng kỹ thuật thứ 13 `password_reset_tokens`: `id uuid PK`, `created_at timestamptz`, `user_id uuid NOT NULL UNIQUE` (FK users, RESTRICT), `token_hash varchar(64) NOT NULL UNIQUE`, `expires_at timestamptz NOT NULL`, `consumed_at timestamptz NULL`. Một token hiện hành cho mỗi user; yêu cầu tiếp theo thay hash/created_at/expiry và xóa consumed_at dưới khóa User. Token không phải bản ghi nghiệp vụ, không chứa token rõ hoặc mật khẩu. Giữ synchronize=false.
+
 **Đọc file này khi:** tạo entity, viết migration, viết truy vấn, hoặc cần biết bảng nào chứa dữ liệu gì.
 
 **Nguồn yêu cầu:** [`overview.md`](../00-requirements/overview.md) mục 4–7, [`roles-permissions.md`](../00-requirements/roles-permissions.md), [`user-stories.md`](../00-requirements/user-stories.md), [`incident-state-machine.md`](../02-architecture/incident-state-machine.md), [`realtime-events.md`](../02-architecture/realtime-events.md).

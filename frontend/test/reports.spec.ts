@@ -43,7 +43,59 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+test('new reports have no preset location and cannot submit the initial map viewport', async ({
+  page,
+}) => {
+  await page.goto('/new');
+  await expect(page.getByLabel('Địa chỉ đường / khu vực')).toHaveValue('');
+  await expect(page.locator('.reporter-map-coordinates')).toContainText('Chưa chọn vị trí sự cố');
+  await expect(page.locator('.reporter-location-map .safeops-picker-pin')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Về vị trí UTH', exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Chọn địa điểm', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Tiêu đề sự cố', { exact: false }).fill('Khói gần lối vào');
+  await page
+    .getByLabel('Chi tiết sự cố / Ghi chú', { exact: false })
+    .fill('Có khói ở tủ điện cạnh cửa chính.');
+  await page.getByLabel('Tầng / Vị trí chi tiết', { exact: false }).fill('Sảnh chính');
+  await page.getByRole('button', { name: /Kiểm tra & gửi phản ánh/ }).click();
+  await expect(page.locator('#report-location-error')).toContainText('chọn vị trí trên bản đồ');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('legacy preset drafts preserve text but require selecting the incident location again', async ({
+  page,
+}) => {
+  await page.goto('/new');
+  await page.evaluate(() =>
+    sessionStorage.setItem(
+      'safeops:report-draft:v1',
+      JSON.stringify({
+        title: 'Nội dung nháp cũ',
+        description: 'Mô tả sự cố trong nháp cũ',
+        category: '',
+        priority: null,
+        building: 'uth',
+        address: 'Số 2 Võ Oanh, TP. Hồ Chí Minh',
+        location: 'Sảnh chính',
+        latitude: 10.8046,
+        longitude: 106.7165,
+      }),
+    ),
+  );
+  await page.getByRole('button', { name: 'Khôi phục nháp', exact: true }).click();
+  await expect(page.getByLabel('Tiêu đề sự cố', { exact: false })).toHaveValue('Nội dung nháp cũ');
+  await expect(page.getByLabel('Địa chỉ đường / khu vực')).toHaveValue('');
+  await expect(page.locator('.reporter-map-coordinates')).toContainText('Chưa chọn vị trí sự cố');
+  await expect(page.locator('.reporter-location-map .safeops-picker-pin')).toHaveCount(0);
+});
+
 async function enterReport(page: Page) {
+  // A viewport is not an incident location: select a pin explicitly.
+  const map = page.locator('.reporter-location-map .leaflet-container');
+  await expect(map).toBeVisible();
+  await map.click({ position: { x: 180, y: 170 } });
+  await expect(page.locator('.reporter-map-coordinates')).not.toContainText('Chưa chọn');
+  await page.getByLabel('Địa chỉ đường / khu vực').fill('12 Nguyễn Gia Trí, TP. Hồ Chí Minh');
   await page.getByLabel('Tiêu đề sự cố', { exact: false }).fill('Khói gần lối vào');
   await page
     .getByLabel('Chi tiết sự cố / Ghi chú', { exact: false })
@@ -83,7 +135,7 @@ test('sends one multipart upload then submits its ID and reads the private image
   const writes: string[] = [];
   const submittedReport = {
     ...report,
-    locationDescription: 'Số 2 Võ Oanh, TP. Hồ Chí Minh · Sảnh chính',
+    locationDescription: '12 Nguyễn Gia Trí, TP. Hồ Chí Minh · Sảnh chính',
   };
   await page.route(/\/api\/v1\/uploads(?:\/[^?]+)?$/, async (route) => {
     const req = route.request();
@@ -116,7 +168,9 @@ test('sends one multipart upload then submits its ID and reads the private image
     .setInputFiles({ name: 'smoke.png', mimeType: 'image/png', buffer: png });
   await enterReport(page);
   const review = page.getByRole('dialog');
-  await expect(review.getByText('Số 2 Võ Oanh, TP. Hồ Chí Minh', { exact: true })).toBeVisible();
+  await expect(
+    review.getByText('12 Nguyễn Gia Trí, TP. Hồ Chí Minh', { exact: true }),
+  ).toBeVisible();
   await expect(review.getByRole('img', { name: 'smoke.png', exact: true })).toBeVisible();
   expect(writes).toEqual([]);
   await page.getByRole('button', { name: 'Gửi báo cáo', exact: true }).click();
@@ -347,7 +401,7 @@ test('keeps GPS and manual input available when geocoding fails and retries on d
   await expect(page.getByLabel('Địa chỉ đường / khu vực')).toHaveValue('Địa chỉ nhập tay');
 });
 
-test('looks up an address for a map pin and ignores it after returning to UTH', async ({
+test('clearing the selected location removes the pin and ignores a late reverse lookup', async ({
   page,
 }) => {
   let release!: () => void;
@@ -365,12 +419,11 @@ test('looks up an address for a map pin and ignores it after returning to UTH', 
   await expect(map).toBeVisible();
   await map.click({ position: { x: 180, y: 170 } });
   await expect.poll(() => requested).toBe(true);
-  await page.getByRole('button', { name: 'Về vị trí UTH', exact: true }).click();
+  await page.getByRole('button', { name: 'Xóa vị trí đã chọn', exact: true }).click();
   release();
-  await expect(page.getByLabel('Địa chỉ đường / khu vực')).toHaveValue(
-    'Số 2 Võ Oanh, TP. Hồ Chí Minh',
-  );
-  await expect(page.locator('.reporter-map-coordinates')).toContainText('10.80460, 106.71650');
+  await expect(page.getByLabel('Địa chỉ đường / khu vực')).toHaveValue('');
+  await expect(page.locator('.reporter-map-coordinates')).toContainText('Chưa chọn vị trí sự cố');
+  await expect(page.locator('.reporter-location-map .safeops-picker-pin')).toHaveCount(0);
   await expect(page.getByText('Đang tìm địa chỉ gần vị trí đã chọn…', { exact: true })).toHaveCount(
     0,
   );

@@ -542,7 +542,8 @@
   gap: 4px;
   color: var(--dark-muted, #7c899d);
 }
-.auth-login-options > button {
+.auth-login-options > button,
+.auth-login-options > a {
   color: var(--dark-link, #2563eb);
   font-weight: 600;
 }

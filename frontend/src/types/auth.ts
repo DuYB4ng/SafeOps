@@ -25,6 +25,7 @@ export type AuthUser = {
 
 export type LoginRequest = { email: string; password: string };
 export type RegisterRequest = LoginRequest & { fullName: string; phone?: string };
+export type UpdateProfileRequest = { fullName?: string; phone?: string | null };
 export type AccessTokenResponse = { accessToken: string; expiresIn: number };
 export type LoginResponse = AccessTokenResponse & { user: AuthUser };
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous' | 'error';

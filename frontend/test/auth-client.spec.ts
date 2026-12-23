@@ -38,6 +38,21 @@ function signedIn() {
   session.authenticate('old', user, session.getRevision());
   return session;
 }
+
+test('password invalidation clears the local session without reporting expected revoked-token logout as an error', async () => {
+  const session = signedIn();
+  let notices = 0;
+  const service = createAuthService({
+    session,
+    fetcher: () => Promise.resolve(denied()),
+    notify: () => {
+      notices++;
+    },
+  });
+  await service.logout(true);
+  expect(session.getSnapshot().status).toBe('anonymous');
+  expect(notices).toBe(0);
+});
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
