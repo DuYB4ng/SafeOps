@@ -18,11 +18,12 @@ function error(statusCode: number, code: string, message: string) {
 
 async function proxy(request: NextRequest, context: { params: Promise<{ action: string }> }) {
   const { action } = await context.params;
-  if (!['register', 'login', 'refresh', 'logout', 'me'].includes(action))
+  const passwordAction = ['change-password', 'forgot-password', 'reset-password'].includes(action);
+  if (!['register', 'login', 'refresh', 'logout', 'me'].includes(action) && !passwordAction)
     return error(404, 'NOT_FOUND', 'Không tìm thấy API.');
-  if (request.method !== (action === 'me' ? 'GET' : 'POST'))
+  if (!(action === 'me' ? ['GET', 'PATCH'] : ['POST']).includes(request.method))
     return error(405, 'METHOD_NOT_ALLOWED', 'Phương thức không hợp lệ.');
-  if (request.method === 'POST') {
+  if (request.method === 'POST' || request.method === 'PATCH') {
     // Next.js can normalize 127.0.0.1 to localhost internally. Compare with the
     // incoming Host rather than that internal URL; never trust forwarded-host.
     let sameOrigin = false;
@@ -85,6 +86,42 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
         ...('phone' in body ? { phone: body.phone } : {}),
       };
     } else body = { email: body.email, password: body.password };
+  } else if (action === 'me' && request.method === 'PATCH') {
+    try {
+      body = await request.json();
+    } catch {
+      return error(400, 'VALIDATION_FAILED', 'Dữ liệu không hợp lệ.');
+    }
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      Array.isArray(body) ||
+      Object.keys(body).length === 0 ||
+      Object.keys(body).some((key) => !['fullName', 'phone'].includes(key)) ||
+      ('fullName' in body && typeof body.fullName !== 'string') ||
+      ('phone' in body && body.phone !== null && typeof body.phone !== 'string')
+    )
+      return error(400, 'VALIDATION_FAILED', 'Họ tên hoặc số điện thoại không hợp lệ.');
+  } else if (passwordAction) {
+    try {
+      body = await request.json();
+    } catch {
+      return error(400, 'VALIDATION_FAILED', 'Dữ liệu không hợp lệ.');
+    }
+    const fields =
+      action === 'forgot-password'
+        ? ['email']
+        : action === 'reset-password'
+          ? ['token', 'newPassword']
+          : ['currentPassword', 'newPassword'];
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      Array.isArray(body) ||
+      Object.keys(body).some((key) => !fields.includes(key)) ||
+      fields.some((key) => typeof (body as Record<string, unknown>)[key] !== 'string')
+    )
+      return error(400, 'VALIDATION_FAILED', 'Dữ liệu không hợp lệ.');
   } else if (action === 'refresh' || action === 'logout') {
     const refreshToken = request.cookies.get(cookieName)?.value;
     if (!refreshToken)
@@ -99,7 +136,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
     const headers = new Headers({ Accept: 'application/json' });
     if (body) headers.set('Content-Type', 'application/json');
     const bearer = request.headers.get('authorization');
-    if ((action === 'me' || action === 'logout') && bearer) headers.set('Authorization', bearer);
+    if ((action === 'me' || action === 'logout' || action === 'change-password') && bearer)
+      headers.set('Authorization', bearer);
     const response = await fetch(`${upstream.replace(/\/$/, '')}/auth/${action}`, {
       method: request.method,
       headers,
@@ -121,18 +159,28 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
           : typeof upstreamError?.code === 'string'
             ? upstreamError.code
             : 'AUTH_FAILED';
+      const passwordMessages: Record<string, string> = {
+        CURRENT_PASSWORD_INVALID: 'Mật khẩu hiện tại không đúng.',
+        PASSWORD_UNCHANGED: 'Mật khẩu mới phải khác mật khẩu hiện tại.',
+        PASSWORD_RESET_INVALID:
+          'Liên kết không hợp lệ hoặc đã hết hạn. Vui lòng yêu cầu liên kết mới.',
+        PASSWORD_EMAIL_UNAVAILABLE:
+          'Email khôi phục chưa sẵn sàng. Vui lòng liên hệ quản trị viên.',
+      };
       const message =
-        response.status === 401
-          ? action === 'login'
-            ? 'Email hoặc mật khẩu không đúng.'
-            : 'Phiên đăng nhập đã hết hạn.'
-          : response.status === 409 && code === 'EMAIL_ALREADY_EXISTS'
-            ? 'Email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác.'
-            : response.status === 400
-              ? 'Thông tin không hợp lệ. Vui lòng kiểm tra email, họ tên, số điện thoại và mật khẩu.'
-              : response.status === 429
-                ? 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.'
-                : 'Yêu cầu xác thực thất bại. Vui lòng thử lại.';
+        passwordAction && passwordMessages[code]
+          ? passwordMessages[code]
+          : response.status === 401
+            ? action === 'login'
+              ? 'Email hoặc mật khẩu không đúng.'
+              : 'Phiên đăng nhập đã hết hạn.'
+            : response.status === 409 && code === 'EMAIL_ALREADY_EXISTS'
+              ? 'Email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác.'
+              : response.status === 400
+                ? 'Thông tin không hợp lệ. Vui lòng kiểm tra email, họ tên, số điện thoại và mật khẩu.'
+                : response.status === 429
+                  ? 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.'
+                  : 'Yêu cầu xác thực thất bại. Vui lòng thử lại.';
       const result = error(response.status, code, message);
       return action === 'logout' || (action === 'refresh' && [401, 403].includes(response.status))
         ? expireCookie(result)
@@ -142,6 +190,27 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
       return expireCookie(
         new NextResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }),
       );
+    if (passwordAction) {
+      const expected = action === 'forgot-password' ? 'accepted' : 'changed';
+      const payload: unknown = await response.json();
+      if (
+        !payload ||
+        typeof payload !== 'object' ||
+        !('data' in payload) ||
+        !payload.data ||
+        typeof payload.data !== 'object' ||
+        (payload.data as Record<string, unknown>)[expected] !== true
+      )
+        return error(502, 'INVALID_RESPONSE', 'Phản hồi không hợp lệ.');
+      const result = NextResponse.json(
+        { data: { [expected]: true } },
+        {
+          status: action === 'forgot-password' ? 202 : 200,
+          headers: { 'Cache-Control': 'no-store' },
+        },
+      );
+      return action === 'forgot-password' ? result : expireCookie(result);
+    }
     const payload = (await response.json()) as { data?: Record<string, unknown> };
     const data = payload?.data;
     if (!data) return error(502, 'INVALID_RESPONSE', 'Phản hồi xác thực không hợp lệ.');
@@ -219,3 +288,4 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
 
 export const GET = proxy;
 export const POST = proxy;
+export const PATCH = proxy;

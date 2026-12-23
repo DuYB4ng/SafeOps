@@ -1,5 +1,7 @@
 # Vai trò và phân quyền
 
+**Mở rộng người dùng duyệt 23/12/2026 — S1.4/S3.2:** REPORTER được tự sửa họ tên và số điện thoại qua `PATCH /auth/me`, scope own lấy từ JWT. Không được sửa email, role, trạng thái, unit hoặc mật khẩu qua endpoint này. Mật khẩu dùng luồng riêng đã đặc tả; quyền quản trị hiện hữu giữ nguyên. Validation/response theo API Contract mục Cập nhật hồ sơ Reporter.
+
 **Đọc file này khi:** làm xác thực, phân quyền (guard, decorator), kiểm tra "ai được làm gì", hoặc chuyển trạng thái sự cố.
 Bối cảnh và quy trình xem [`overview.md`](overview.md); yêu cầu chi tiết xem [`user-stories.md`](user-stories.md).
 
@@ -27,6 +29,9 @@ Ký hiệu: ✔ được phép · — không · (own) chỉ với dữ liệu c�
 | Chức năng                                                     | REPORTER | OPERATOR   | RESPONDER   | COMMANDER | ADMIN       |
 | ------------------------------------------------------------- | -------- | ---------- | ----------- | --------- | ----------- |
 | Đăng ký / đăng nhập                                           | ✔        | ✔          | ✔           | ✔         | ✔           |
+| Đổi mật khẩu của mình (xác thực mật khẩu hiện tại)            | ✔        | ✔          | ✔           | ✔         | ✔           |
+| Quên/khôi phục mật khẩu qua email (public, token một lần)     | ✔        | ✔          | ✔           | ✔         | ✔           |
+| Đặt lại mật khẩu người dùng (xác thực lại Admin)              | —        | —          | —           | —         | ✔           |
 | Gửi báo cáo sự cố                                             | ✔        | ✔          | ✔           | ✔         | —           |
 | Xem báo cáo đã gửi                                            | (own)    | ✔          | —           | ✔         | —           |
 | Xem hàng đợi cảnh báo                                         | —        | ✔          | —           | ✔         | —           |
@@ -52,7 +57,7 @@ Ký hiệu: ✔ được phép · — không · (own) chỉ với dữ liệu c�
 
 **E5, quyền chi tiết đã chốt 13/12/2026:** danh bạ GET cho OPERATOR/COMMANDER/ADMIN; POST/PATCH thông tin cho OPERATOR/ADMIN. Status cho OPERATOR/COMMANDER và RESPONDER đúng đơn vị; location cho OPERATOR và RESPONDER đúng đơn vị. RESPONDER được GET chi tiết duy nhất đơn vị mình để tự phục vụ; không được xem danh bạ hoặc gợi ý của đội khác. ADMIN không thay status/location; COMMANDER không POST/PATCH thông tin/location. `allowedActions` do backend quyết định, kiểm tra scope ở service và guard ở controller.
 
-`/area-map` là bản đồ địa lý riêng cho cư dân, mặc định tại UTH Võ Oanh, hỗ trợ GPS/bán kính và lớp minh họa tùy chọn. Chưa có API công khai sự cố cộng đồng: không gọi API điều hành hoặc mở quyền xem báo cáo của người khác. Không diễn giải việc chưa có dữ liệu thành khu vực an toàn. Lớp minh họa mặc định tắt, mỗi điểm được ghi rõ dữ liệu mẫu.
+`/area-map` là bản đồ địa lý riêng cho cư dân, khung nhìn ban đầu tại TP.HCM, hỗ trợ GPS/bán kính. Theo yêu cầu mới của người dùng, bỏ preset UTH và nút quay về UTH. Chưa có API công khai sự cố cộng đồng: không gọi API điều hành hoặc mở quyền xem báo cáo của người khác. Không diễn giải việc chưa có dữ liệu thành khu vực an toàn.
 
 ---
 

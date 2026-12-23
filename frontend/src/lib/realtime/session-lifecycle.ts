@@ -8,7 +8,7 @@ export const SESSION_EVENTS = {
 
 interface SessionActions {
   refresh: () => Promise<string>;
-  logout: () => Promise<void>;
+  logout: (passwordChanged?: boolean) => Promise<void>;
   setConnectionStatus: (status: 'connected' | 'reconnecting' | 'disconnected') => void;
 }
 
@@ -26,13 +26,13 @@ export function attachSocketSession(socket: Socket, actions: SessionActions): ()
     retryTimer = undefined;
   };
 
-  const logout = () => {
+  const logout = (passwordChanged?: boolean) => {
     if (terminal || disposed) return;
     terminal = true;
     clearRetry();
     socket.disconnect();
     actions.setConnectionStatus('disconnected');
-    void actions.logout().catch(() => undefined);
+    void (passwordChanged ? actions.logout(true) : actions.logout()).catch(() => undefined);
   };
 
   const recover = () => {
@@ -92,7 +92,9 @@ export function attachSocketSession(socket: Socket, actions: SessionActions): ()
   socket.on('connect', connected);
   socket.on('disconnect', disconnected);
   socket.on('connect_error', connectError);
-  socket.on(SESSION_EVENTS.INVALIDATED, logout);
+  const invalidated = (payload?: { reason?: string }) =>
+    logout(payload?.reason === 'PASSWORD_CHANGED');
+  socket.on(SESSION_EVENTS.INVALIDATED, invalidated);
   socket.on(SESSION_EVENTS.EXPIRED, recover);
 
   return () => {
@@ -101,7 +103,7 @@ export function attachSocketSession(socket: Socket, actions: SessionActions): ()
     socket.off('connect', connected);
     socket.off('disconnect', disconnected);
     socket.off('connect_error', connectError);
-    socket.off(SESSION_EVENTS.INVALIDATED, logout);
+    socket.off(SESSION_EVENTS.INVALIDATED, invalidated);
     socket.off(SESSION_EVENTS.EXPIRED, recover);
   };
 }

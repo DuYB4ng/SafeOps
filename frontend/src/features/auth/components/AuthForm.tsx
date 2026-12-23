@@ -27,21 +27,14 @@ import { PasswordField } from './PasswordField';
 import type { AuthMode } from '@/types/auth';
 import { useAuthForm } from '../hooks/useAuthForm';
 import { useAuth } from '@/hooks/useAuth';
-import { ROLE_DEFAULT_ROUTE } from '@/lib/permissions';
 
-type InfoTopic = 'sso' | 'reset' | 'terms' | 'privacy';
+type InfoTopic = 'sso' | 'terms' | 'privacy';
 const infoContent: Record<InfoTopic, { title: string; description: string; content: string }> = {
   sso: {
     title: 'Google Workspace',
     description: 'Đăng nhập Google Workspace chưa được kết nối.',
     content:
       'Hệ thống cần cấu hình SSO của đơn vị trước khi sử dụng. Hiện bạn có thể xem form đăng nhập bằng email và mật khẩu.',
-  },
-  reset: {
-    title: 'Quên mật khẩu?',
-    description: 'Liên hệ quản trị viên để yêu cầu đặt lại mật khẩu.',
-    content:
-      'Chức năng gửi email khôi phục chưa được kết nối. Không có email đặt lại mật khẩu nào được gửi từ giao diện này.',
   },
   terms: {
     title: 'Điều khoản sử dụng',
@@ -115,23 +108,6 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             : 'Đăng nhập để tiếp tục theo dõi và phối hợp xử lý sự cố cùng đội ngũ của bạn.'}
         </p>
       </div>
-      {!register && auth.status === 'authenticated' && auth.user && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
-          <p>Phiên hiện tại: {auth.user.fullName}</p>
-          <Link href={ROLE_DEFAULT_ROUTE[auth.user.role]} className="text-primary underline">
-            Tiếp tục vào SafeOps
-          </Link>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              void auth.logout().catch(() => undefined);
-            }}
-          >
-            Đăng xuất
-          </Button>
-        </div>
-      )}
       {!register && auth.status === 'error' && (
         <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
           <p>Chưa thể kiểm tra phiên đăng nhập.</p>
@@ -277,9 +253,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
               <ShieldCheck size={13} />
               Tài khoản được phân quyền
             </span>
-            <button type="button" onClick={(event) => openInfo('reset', event.currentTarget)}>
-              Quên mật khẩu?
-            </button>
+            <Link href="/forgot-password">Quên mật khẩu?</Link>
           </div>
         )}
         <Button type="submit" className="auth-submit" disabled={pending} aria-busy={pending}>

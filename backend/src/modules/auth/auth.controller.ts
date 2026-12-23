@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Patch, Post } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiConflictResponse,
@@ -17,6 +17,9 @@ import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { LogoutDto } from './dto/logout.dto';
 import { AuthenticatedUser } from './types/authenticated-user';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { UserRole } from '../../common/enums';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @ApiTags('auth')
 @ApiBadRequestResponse({ description: 'VALIDATION_FAILED' })
@@ -71,5 +74,16 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: 'UNAUTHORIZED' })
   me(@CurrentUser() user: AuthenticatedUser) {
     return user;
+  }
+
+  @ApiBearerAuth()
+  @Patch('me')
+  @Roles(UserRole.REPORTER)
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ description: 'Updated safe own profile; fullName and phone only' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN_ROLE' })
+  @ApiUnauthorizedResponse({ description: 'UNAUTHORIZED' })
+  updateMe(@CurrentUser() user: AuthenticatedUser, @Body() body: UpdateProfileDto) {
+    return this.auth.updateProfile(user.id, body);
   }
 }

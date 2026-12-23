@@ -195,7 +195,8 @@ describe('E1 Auth HTTP + PostgreSQL', () => {
       expect(pair.expiresIn).toBe(900);
       const claims = app.get(JwtService).decode<Record<string, unknown>>(pair.accessToken);
       expect(Number(claims.exp) - Number(claims.iat)).toBe(900);
-      expect(Object.keys(claims).sort()).toEqual(['exp', 'iat', 'role', 'sub', 'unitId']);
+      expect(Object.keys(claims).sort()).toEqual(['exp', 'iat', 'pv', 'role', 'sub', 'unitId']);
+      expect(claims.pv).toBe(0);
       const me = await request(url)
         .get('/api/v1/auth/me')
         .auth(pair.accessToken, { type: 'bearer' })
@@ -443,6 +444,87 @@ describe('E1 Auth HTTP + PostgreSQL', () => {
     console.info(
       'E1 live HTTP chain: register 201 -> login 200 -> me 200 -> refresh 200 -> logout 200 -> refresh 401',
     );
+  });
+
+  it('updates only own contact fields, persists them, clears phone and keeps the session valid', async () => {
+    const pair = await login(accounts.get(UserRole.REPORTER)!.email);
+    const before = await db.getRepository(User).findOneByOrFail({ id: pair.user.id });
+    const response = await request(url)
+      .patch('/api/v1/auth/me')
+      .auth(pair.accessToken, { type: 'bearer' })
+      .send({ fullName: '  Reporter Updated  ', phone: ' 0912345678 ' })
+      .expect(200);
+    expect((response.body as { data: unknown }).data).toEqual({
+      id: before.id,
+      email: before.email,
+      fullName: 'Reporter Updated',
+      phone: '0912345678',
+      role: UserRole.REPORTER,
+      unitId: null,
+      isActive: true,
+    });
+    expect(response.headers['cache-control']).toBe('no-store');
+    const after = await db.getRepository(User).findOneByOrFail({ id: pair.user.id });
+    expect(after.fullName).toBe('Reporter Updated');
+    expect(after.email).toBe(before.email);
+    await request(url)
+      .patch('/api/v1/auth/me')
+      .auth(pair.accessToken, { type: 'bearer' })
+      .send({ phone: null })
+      .expect(200);
+    const me = await request(url)
+      .get('/api/v1/auth/me')
+      .auth(pair.accessToken, { type: 'bearer' })
+      .expect(200);
+    expect((me.body as { data: { phone: string | null } }).data.phone).toBeNull();
+    expect((me.body as { data: { fullName: string } }).data.fullName).toBe('Reporter Updated');
+    await request(url)
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken: pair.refreshToken })
+      .expect(200);
+    const other = await db
+      .getRepository(User)
+      .findOneByOrFail({ id: accounts.get(UserRole.ADMIN)!.id });
+    expect(other.fullName).toBe('E1 ADMIN');
+  });
+
+  it('rejects unauthenticated, non-Reporter, protected fields and invalid profile input without mutations', async () => {
+    await request(url).patch('/api/v1/auth/me').send({ fullName: 'Unauthorized' }).expect(401);
+    for (const role of [
+      UserRole.ADMIN,
+      UserRole.COMMANDER,
+      UserRole.OPERATOR,
+      UserRole.RESPONDER,
+    ]) {
+      const pair = await login(accounts.get(role)!.email);
+      await request(url)
+        .patch('/api/v1/auth/me')
+        .auth(pair.accessToken, { type: 'bearer' })
+        .send({ fullName: 'Forbidden' })
+        .expect(403);
+    }
+    const pair = await login(accounts.get(UserRole.REPORTER)!.email);
+    const before = await db.getRepository(User).findOneByOrFail({ id: pair.user.id });
+    for (const body of [
+      {},
+      { fullName: ' ' },
+      { fullName: null },
+      { fullName: 123 },
+      { fullName: 'x'.repeat(256) },
+      { phone: 123 },
+      { phone: '' },
+      { phone: 'invalid' },
+      ...['id', 'email', 'role', 'isActive', 'unitId', 'password'].map((field) => ({
+        fullName: 'Injected',
+        [field]: 'x',
+      })),
+    ])
+      await request(url)
+        .patch('/api/v1/auth/me')
+        .auth(pair.accessToken, { type: 'bearer' })
+        .send(body)
+        .expect(400);
+    expect(await db.getRepository(User).findOneByOrFail({ id: pair.user.id })).toEqual(before);
   });
 
   it('keeps Public independent of API key and throttling', async () => {

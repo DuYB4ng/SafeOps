@@ -1,7 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
-import { UTH_MAIN_CAMPUS } from '@/lib/locations';
+import { DEFAULT_MAP_CENTER } from '@/lib/locations';
 import type { GeoPoint } from '@/types/geo';
 
 type AreaState = {
@@ -11,8 +11,8 @@ type AreaState = {
 };
 
 const initial: AreaState = {
-  center: { latitude: UTH_MAIN_CAMPUS.latitude, longitude: UTH_MAIN_CAMPUS.longitude },
-  centerLabel: 'UTH — Cơ sở chính, số 2 Võ Oanh',
+  center: DEFAULT_MAP_CENTER,
+  centerLabel: 'Khu vực TP.HCM',
   radius: 1000,
 };
 

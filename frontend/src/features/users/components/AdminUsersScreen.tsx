@@ -42,6 +42,7 @@ import type { UserRole } from '@/types/enums';
 import { useAdminUserMutations, useAdminUsers, useUnitOptions } from '../hooks/useAdminUsers';
 import { USER_ROLES } from '../schemas';
 import { UserFormDialog } from './UserFormDialog';
+import { ResetPasswordDialog } from './ResetPasswordDialog';
 
 type RoleFilter = 'ALL' | UserRole;
 type StatusFilter = 'ALL' | 'ACTIVE' | 'LOCKED';
@@ -58,6 +59,7 @@ export function AdminUsersScreen() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
   const [togglingUser, setTogglingUser] = useState<AdminUser | null>(null);
+  const [resettingUser, setResettingUser] = useState<AdminUser | null>(null);
 
   const queryParams = useMemo(
     () => ({
@@ -280,6 +282,19 @@ export function AdminUsersScreen() {
                                 type="button"
                                 variant="outline"
                                 size="sm"
+                                disabled={isSelf || !item.isActive}
+                                title={
+                                  isSelf ? 'Dùng mục Đổi mật khẩu trong menu tài khoản' : undefined
+                                }
+                                onClick={() => setResettingUser(item)}
+                                aria-label={`Đặt lại mật khẩu ${item.fullName}`}
+                              >
+                                Đặt lại mật khẩu
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
                                 onClick={() => setEditingUser(item)}
                                 aria-label={`Sửa ${item.fullName}`}
                               >
@@ -359,6 +374,13 @@ export function AdminUsersScreen() {
         </section>
       </div>
 
+      {resettingUser && (
+        <ResetPasswordDialog
+          key={resettingUser.id}
+          user={resettingUser}
+          onClose={() => setResettingUser(null)}
+        />
+      )}
       <UserFormDialog
         open={createOpen}
         onOpenChange={setCreateOpen}

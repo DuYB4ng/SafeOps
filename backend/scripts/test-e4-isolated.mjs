@@ -37,6 +37,12 @@ const env = {
   R2_ACCESS_KEY_ID: '',
   R2_SECRET_ACCESS_KEY: '',
   R2_BUCKET_NAME: '',
+  // Never inherit real email credentials or send recovery mail from an isolated test run.
+  SMTP_HOST: '',
+  SMTP_USER: '',
+  SMTP_PASSWORD: '',
+  SMTP_FROM: '',
+  PUBLIC_APP_URL: 'http://localhost:3000',
 };
 function dockerRun(args, capture = true) {
   const result = spawnSync(docker, args, {
@@ -127,7 +133,9 @@ async function main() {
     }
   }
 }
-main().catch(() => {
+main().catch((error) => {
+  // Helpers above report command names/exit codes, never credentials.
+  console.error(error instanceof Error ? error.message : 'Unknown isolated test error');
   console.error('Isolated E2E failed; inspect the test output above.');
   process.exitCode = 1;
 });

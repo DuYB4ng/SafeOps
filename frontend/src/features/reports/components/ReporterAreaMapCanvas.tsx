@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { GeoPoint } from '@/types/geo';
-import { UTH_MAIN_CAMPUS } from '@/lib/locations';
+import { DEFAULT_MAP_CENTER } from '@/lib/locations';
 
 type Props = {
   center: GeoPoint;
@@ -28,7 +28,7 @@ export default function ReporterAreaMapCanvas({ center, radius, onCenterChange }
     const container = containerRef.current;
     if (!container) return;
     const map = L.map(container, {
-      center: [UTH_MAIN_CAMPUS.latitude, UTH_MAIN_CAMPUS.longitude],
+      center: [DEFAULT_MAP_CENTER.latitude, DEFAULT_MAP_CENTER.longitude],
       zoom: 15,
       zoomControl: true,
       scrollWheelZoom: false,

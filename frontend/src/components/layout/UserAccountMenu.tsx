@@ -119,6 +119,10 @@ export function UserAccountMenu() {
 
           <DropdownMenuGroup aria-label="Tài khoản">
             <DropdownMenuLabel className={groupLabelClass}>Tài khoản</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => router.push('/change-password')}>
+              <ShieldCheck />
+              <span>Đổi mật khẩu</span>
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setProfileOpen(true)}>
               <UserRound />
               <span>Thông tin tài khoản</span>

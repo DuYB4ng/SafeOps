@@ -1,5 +1,28 @@
 # Hợp đồng API (API Contract) — SafeOps REST API
 
+## Cập nhật hồ sơ Reporter — S1.4 / S3.2 (người dùng duyệt 23/12/2026)
+
+- `PATCH /api/v1/auth/me`: JWT, chỉ REPORTER, cập nhật chính tài khoản từ phiên xác thực; không nhận ID từ client. Request chỉ có `fullName?`, `phone?`; ít nhất một trường. `fullName` trim, 1–255 ký tự, không nhận null. `phone` trim, theo regex hiện hành `^\+?[0-9 ()-]{3,20}$`; null để xóa. Field lạ (email, role, isActive, unitId, password, id) trả 400 `VALIDATION_FAILED`.
+- 200 trả cùng safe profile với `GET /auth/me` (id, email, fullName, phone, role, unitId, isActive), không passwordHash/passwordVersion. Thiếu/sai/hết hạn JWT hoặc tài khoản khóa/xóa trả 401; role khác trả 403 `FORBIDDEN_ROLE`. Kiểm lại active/role dưới khóa User trong transaction, chỉ update hai cột liên hệ. Không thay schema, quyền Admin hoặc thu hồi phiên khi đổi tên/SĐT; các trường định danh/quyền giữ nguyên.
+- `/profile`: nút Chỉnh sửa thông tin mở họ tên/SĐT; email readonly, mật khẩu qua form riêng. Lưu/Hủy, validation, pending/chống submit lặp; lỗi giữ dữ liệu để thử lại, thành công đồng bộ profile và tên menu/header từ response máy chủ. Hủy bỏ nội dung chưa lưu. Proxy PATCH cùng origin, strict allowlist, Bearer JWT và response allowlist, `Cache-Control: no-store`.
+
+## Mở rộng mật khẩu — S1.6 / S2.4 (yêu cầu người dùng 22/12/2026)
+
+**Follow-up UI 23/12/2026:** `/change-password` nhận thành công từ API thì hiển thị Sonner “Đã đổi mật khẩu. Vui lòng đăng nhập lại.” và tự chuyển `/login` bằng replace, không dừng ở màn thành công có link Về đăng nhập. Chỉ chuyển khi API thành công; lỗi giữ form để thử lại. Không thay đổi endpoint, payload hoặc cơ chế thu hồi phiên.
+
+**UI cập nhật theo yêu cầu người dùng:** `/profile` (Cá nhân & tài khoản) bỏ thẻ Truy cập nhanh, giữ thông tin cá nhân và form đổi mật khẩu dùng lại `POST /auth/change-password` qua proxy cùng origin. Form nhập mật khẩu hiện tại/mới/xác nhận, hiển thị pending/lỗi; thành công thông báo và yêu cầu đăng nhập lại vì backend thu hồi mọi phiên. Không thêm endpoint hoặc quyền.
+
+**Vị trí Reporter:** `/new` không tự chọn tọa độ/địa chỉ UTH hoặc vị trí sự cố bất kỳ. Người dùng phải chọn ghim/GPS trước khi gửi; các tọa độ gửi REST vẫn theo DTO hiện hành. Nháp cũ có preset UTH phải xác nhận lại vị trí. TP.HCM chỉ là tâm xem ban đầu của bản đồ, không được âm thầm gửi làm địa điểm sự cố. `/area-map` bỏ preset UTH, dùng khung nhìn TP.HCM và GPS/chọn tâm thủ công. Không thay đổi dữ liệu các báo cáo đã gửi.
+
+- `POST /auth/change-password`: JWT, cả 5 role; `{currentPassword,newPassword}`. Thành công 200 `{changed:true}`; sai mật khẩu hiện tại trả 422 `CURRENT_PASSWORD_INVALID`; mật khẩu mới trùng trả 422 `PASSWORD_UNCHANGED`.
+- `POST /auth/forgot-password`: public, `{email}`. Trả 202 `{accepted:true}` giống nhau cho email không tồn tại, khóa, đã xóa và email hợp lệ. Khi SMTP chưa cấu hình, luôn trả 503 `PASSWORD_EMAIL_UNAVAILABLE` trước khi tra email; không giả báo gửi mail. Không trả token/link. Cooldown mỗi tài khoản 60 giây; giới hạn IP 3 request/phút.
+- `POST /auth/reset-password`: public, `{token,newPassword}`; 200 `{changed:true}`. Token ngẫu nhiên 32 byte, chỉ lưu SHA-256, hạn 15 phút, dùng một lần; yêu cầu mới thay token cũ. Sai/hết hạn/đã dùng hoặc tài khoản bị khóa/xóa trả cùng 422 `PASSWORD_RESET_INVALID`. Token nằm trong fragment `/reset-password#token=...`, được client gỡ khỏi URL ngay và chỉ gửi bằng POST body.
+- `POST /users/:id/reset-password`: chỉ ADMIN, `{currentPassword,newPassword}`; currentPassword là mật khẩu của Admin đang thao tác. Target phải tồn tại và active; 404 nếu không có/soft-delete, 422 `ACCOUNT_INACTIVE` nếu khóa. Thành công 200 `{changed:true}`. Không trả hoặc gửi mật khẩu qua email.
+- Mật khẩu mới giữ quy tắc hiện hành: ít nhất 8 ký tự, tối đa 72 byte UTF-8, không trim; DTO strict. Change/reset/admin-reset giới hạn IP 5 request/phút. Các response `Cache-Control: no-store`.
+- Thay mật khẩu + tăng `users.password_version` + thu hồi mọi refresh token + vô hiệu reset token nằm trong một transaction; khóa User trước ResetToken/RefreshToken, nhiều User theo ID tăng dần. JWT mới có `pv`; token cũ không pv chỉ hợp lệ khi password_version=0. Login kiểm lại phiên bản mật khẩu dưới khóa User để tránh login bằng mật khẩu cũ sau reset.
+- Sau commit phát sự kiện nội bộ hiện hữu `user.sessions-invalidated` với reason `PASSWORD_CHANGED`; Socket `session.invalidated` dùng reason này. Không tự đăng nhập sau reset; frontend xóa cookie/phiên và yêu cầu đăng nhập lại. Không thêm sự kiện nghiệp vụ mới.
+- SMTP là dependency tích hợp: cấu hình host/port/user/password/from và PUBLIC_APP_URL; bắt buộc TLS/STARTTLS và HTTPS ở production. Gửi sau commit, lỗi gửi ghi log tổng quát không chứa token/email/password. Không cam kết delivery/retry bền vững; người dùng có thể yêu cầu lại sau cooldown.
+
 **Đọc file này khi:** phát triển Controller/DTO ở backend, viết API client/hooks ở frontend, hoặc kiểm thử API.
 
 **Nguồn yêu cầu:** [`overview.md`](../00-requirements/overview.md), [`roles-permissions.md`](../00-requirements/roles-permissions.md), [`user-stories.md`](../00-requirements/user-stories.md), [`incident-state-machine.md`](../02-architecture/incident-state-machine.md), [`erd.md`](../03-database/erd.md).

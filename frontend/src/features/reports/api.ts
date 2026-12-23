@@ -1,6 +1,5 @@
 import { apiClient } from '@/services/auth.service';
 import type { LiveReport, ReportDraft } from '@/types/reports';
-import { UTH_MAIN_CAMPUS } from '@/lib/locations';
 import { reportsReadApi } from '@/services/reports-read.service';
 
 export type ReportIncidentType = { id: string; code: string; name: string };
@@ -25,15 +24,13 @@ export const reportApi = {
     return id;
   },
   create(draft: ReportDraft, attachmentIds: string[], incidentTypeId?: string) {
+    if (draft.locationSelected === false) throw new Error('Vui lòng chọn vị trí sự cố.');
     return apiClient.request<LiveReport>('/alerts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         description: `${draft.title.trim()}\n\n${draft.description.trim()}`,
-        locationDescription: [
-          draft.address?.trim() ?? (draft.building === 'uth' ? UTH_MAIN_CAMPUS.address : ''),
-          draft.location.trim(),
-        ]
+        locationDescription: [draft.address?.trim() ?? '', draft.location.trim()]
           .filter(Boolean)
           .join(' · '),
         latitude: draft.latitude,

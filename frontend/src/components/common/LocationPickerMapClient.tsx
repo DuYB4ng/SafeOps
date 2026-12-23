@@ -4,12 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { GeoPoint } from '@/types/geo';
+import { DEFAULT_MAP_CENTER } from '@/lib/locations';
 
 // Tâm bản đồ mặc định khu vực TP.HCM theo Quy tắc 20 mục 5.
-export const DEFAULT_HCM_CENTER: GeoPoint = {
-  latitude: 10.7625,
-  longitude: 106.66,
-};
+export const DEFAULT_HCM_CENTER = DEFAULT_MAP_CENTER;
 
 export type LocationPickerMapProps = {
   value: GeoPoint | null;
@@ -135,7 +133,15 @@ export default function LocationPickerMapClient({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || latitude === undefined || longitude === undefined) return;
+    if (!map) return;
+    if (latitude === undefined || longitude === undefined) {
+      markerRef.current?.remove();
+      markerRef.current = null;
+      map.setView([DEFAULT_MAP_CENTER.latitude, DEFAULT_MAP_CENTER.longitude], zoom, {
+        animate: false,
+      });
+      return;
+    }
 
     const latLng: [number, number] = [latitude, longitude];
     if (markerRef.current) {
@@ -157,7 +163,7 @@ export default function LocationPickerMapClient({
       markerRef.current = marker;
     }
     map.panTo(latLng, { animate: true });
-  }, [latitude, longitude, readOnly]);
+  }, [latitude, longitude, readOnly, zoom]);
 
   return (
     <div
