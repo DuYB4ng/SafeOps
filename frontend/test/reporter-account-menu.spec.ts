@@ -46,21 +46,20 @@ test('account menu shows identity, opens profile sections and supports keyboard 
   await expect(menu).toContainText('Nguyễn Minh Quân');
   await expect(menu).toContainText('0901234567');
   await expect(menu).toContainText('Chưa có thông tin xác thực');
-  await expect(menu).toContainText('Chưa thiết lập vị trí mặc định');
+  await expect(menu.getByRole('menuitem', { name: 'Căn hộ / Vị trí mặc định' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Bảo mật tài khoản' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(trigger).toBeFocused();
-  for (const [label, hash] of [
-    ['Hồ sơ cá nhân', 'personal-info'],
-    ['Căn hộ / Vị trí mặc định', 'residence'],
-    ['Bảo mật tài khoản', 'security'],
-    ['Cài đặt cảnh báo & Thông báo', 'notifications'],
-  ]) {
+  for (const [label, hash] of [['Hồ sơ cá nhân', 'personal-info']]) {
     await trigger.click();
     await page.getByRole('menuitem', { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/profile#${hash}$`));
     await expect(page.locator(`#${hash}`)).toBeVisible();
   }
+  await trigger.click();
+  await page.getByRole('menuitem', { name: 'Thông báo', exact: true }).click();
+  await expect(page).toHaveURL(/\/notifications$/);
   await trigger.click();
   await page.getByRole('menuitem', { name: 'Hướng dẫn & Quy trình xử lý' }).click();
   await expect(page.getByRole('dialog')).toContainText('Mức độ ưu tiên');
@@ -86,7 +85,7 @@ test('theme switches directly and persists after reload; menu fits mobile screen
   await page.getByRole('button', { name: 'Mở menu tài khoản' }).click();
   await toggle.click();
   await expect(page.locator('html')).toHaveClass('light');
-  await expect(page.getByRole('menuitem', { name: /Ngôn ngữ/ })).toBeDisabled();
+  await expect(page.getByRole('menuitem', { name: /Ngôn ngữ/ })).toHaveCount(0);
 });
 
 test('logout revokes the current session and stays logged out after reload', async ({ page }) => {

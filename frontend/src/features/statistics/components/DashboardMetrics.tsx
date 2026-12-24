@@ -78,7 +78,7 @@ export function DashboardMetrics({
       icon: ShieldAlert,
       tone: 'red',
       highlight: data.pendingAlertsCount > 0 ? 'Cần xác minh' : 'Hàng đợi trống',
-      note: 'Đang ở trạng thái PENDING',
+      note: 'Chờ xác minh và phân loại',
     },
     {
       label: 'LỰC LƯỢNG SẴN SÀNG',

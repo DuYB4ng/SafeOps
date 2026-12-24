@@ -1,5 +1,11 @@
 # Đặc tả Yêu cầu Phần mềm (Software Requirements Specification - SRS)
 
+**Mở rộng người dùng duyệt 24/12/2026 — S7.5:** Trên `/map` và `/my-tasks/[id]`, nền Đường phố giữ OpenStreetMap làm chính kèm cơ chế tự động fallback sang Esri World Street Map (hiển thị nhãn `Map chính` / `Map dự phòng`); đồng thời tích hợp lớp phủ mật độ giao thông trực tuyến và dẫn đường thời gian thực `Unit / GPS → Incident` qua proxy Backend TomTom (`/api/v1/routing/*`, khóa `TOMTOM_API_KEY` chỉ lưu ở Backend). Hỗ trợ cả điều phối viên SOC trên `/map` lẫn lực lượng hiện trường `RESPONDER` trên `/my-tasks/[id]` (tính đường từ GPS thiết bị hoặc vị trí đơn vị + mở nhanh Google Maps); giữ nguyên gợi ý Haversine `S5.3` và không thay đổi schema CSDL.
+
+**Mở rộng người dùng duyệt 23/12/2026 — S1.4/S3.2:** Reporter được chỉnh họ tên và số điện thoại của chính mình tại Cá nhân & tài khoản; email chỉ đọc, mật khẩu qua form riêng. Có Lưu/Hủy, kiểm tra dữ liệu, giữ nội dung khi lỗi và đồng bộ tên hiển thị khi lưu thành công. Backend thực thi scope own và chỉ cho sửa hai trường liên hệ theo API Contract mục Cập nhật hồ sơ Reporter. Không bổ sung schema hoặc quyền quản trị.
+
+**Mở rộng do người dùng yêu cầu 22/12/2026 — S1.6/S2.4:** cả 5 vai trò được đổi mật khẩu với mật khẩu hiện tại; khôi phục bằng liên kết email một lần hạn 15 phút; ADMIN đặt lại mật khẩu sau khi xác thực lại mật khẩu của mình. Mọi thay đổi thu hồi access/refresh/Socket cũ, không tự đăng nhập; SMTP được cấu hình riêng. AC và lỗi theo API Contract mục Mở rộng mật khẩu. Đây là phạm vi mở rộng sau MVP, không thay đổi các Story gốc.
+
 **Dự án:** SafeOps — Hệ thống Quản lý và Điều phối Sự cố An ninh theo Thời gian thực  
 **Mã đề tài:** G1.1  
 **Phiên bản:** 1.0  
@@ -104,18 +110,18 @@ flowchart TB
 
 ### 2.2 Công nghệ nền tảng (Technology Stack)
 
-| Tầng (Layer)                  | Công nghệ lựa chọn                                  | Vai trò & Mục đích                                                                               |
-| ----------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| **Frontend Framework**        | **Next.js (App Router, TypeScript)**                | Xây dựng giao diện Web SPA/SSR hiện đại, hỗ trợ layout theo vai trò.                             |
-| **Frontend Styling**          | **Tailwind CSS + shadcn/ui**                        | Thiết kế giao diện nhất quán, tối ưu hiệu năng render, tương thích thiết bị di động.             |
-| **State & Data Fetching**     | **TanStack Query (React Query) + Zustand**          | Quản lý cache dữ liệu REST, đồng bộ hóa tự động khi có tín hiệu WebSocket; quản lý filter state. |
-| **Bản đồ số**                 | **Leaflet (react-leaflet) + OpenStreetMap**         | Hiển thị tọa độ sự cố, vị trí lực lượng, vẽ bán kính tìm kiếm (không cần API key trả phí).       |
-| **Backend Framework**         | **NestJS (TypeScript)**                             | Kiến trúc module hóa chặt chẽ (Clean Architecture), Dependency Injection, validation tự động.    |
-| **ORM / Database**            | **PostgreSQL 16 + TypeORM**                         | Lưu trữ quan hệ ACID, sử dụng Migration (tắt synchronize), hỗ trợ UUID, Jsonb và Locking.        |
-| **Thời gian thực (Realtime)** | **Socket.IO (`@nestjs/websockets`)**                | Đẩy sự kiện theo kênh phòng (Room-based), tự động kết nối lại khi mất mạng.                      |
-| **Quản lý gói (Package Mgr)** | **pnpm**                                            | Tối ưu dung lượng ổ đĩa, cài đặt phụ thuộc nhanh và đồng bộ lockfile.                            |
-| **Đóng gói & Vận hành**       | **Docker & Docker Compose**                         | Tự chứa môi trường (Containerized), độc lập cho cả Backend và Frontend.                          |
-| **Mở rộng tương lai**         | _Redis (cache/pubsub), MinIO (S3 storage), PostGIS_ | Sẵn sàng tích hợp khi mở rộng quy mô đa cụm máy chủ.                                             |
+| Tầng (Layer)                  | Công nghệ lựa chọn                                  | Vai trò & Mục đích                                                                                                                            |
+| ----------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Frontend Framework**        | **Next.js (App Router, TypeScript)**                | Xây dựng giao diện Web SPA/SSR hiện đại, hỗ trợ layout theo vai trò.                                                                          |
+| **Frontend Styling**          | **Tailwind CSS + shadcn/ui**                        | Thiết kế giao diện nhất quán, tối ưu hiệu năng render, tương thích thiết bị di động.                                                          |
+| **State & Data Fetching**     | **TanStack Query (React Query) + Zustand**          | Quản lý cache dữ liệu REST, đồng bộ hóa tự động khi có tín hiệu WebSocket; quản lý filter state.                                              |
+| **Bản đồ số & Dẫn đường**     | **Leaflet + CARTO/Esri (dữ liệu OSM) + TomTom API** | Hiển thị sự cố/lực lượng (nền Đường phố tự fallback không cần key); lớp phủ giao thông và tính lộ trình/ETA thời gian thực qua Backend proxy. |
+| **Backend Framework**         | **NestJS (TypeScript)**                             | Kiến trúc module hóa chặt chẽ (Clean Architecture), Dependency Injection, validation tự động.                                                 |
+| **ORM / Database**            | **PostgreSQL 16 + TypeORM**                         | Lưu trữ quan hệ ACID, sử dụng Migration (tắt synchronize), hỗ trợ UUID, Jsonb và Locking.                                                     |
+| **Thời gian thực (Realtime)** | **Socket.IO (`@nestjs/websockets`)**                | Đẩy sự kiện theo kênh phòng (Room-based), tự động kết nối lại khi mất mạng.                                                                   |
+| **Quản lý gói (Package Mgr)** | **pnpm**                                            | Tối ưu dung lượng ổ đĩa, cài đặt phụ thuộc nhanh và đồng bộ lockfile.                                                                         |
+| **Đóng gói & Vận hành**       | **Docker & Docker Compose**                         | Tự chứa môi trường (Containerized), độc lập cho cả Backend và Frontend.                                                                       |
+| **Mở rộng tương lai**         | _Redis (cache/pubsub), MinIO (S3 storage), PostGIS_ | Sẵn sàng tích hợp khi mở rộng quy mô đa cụm máy chủ.                                                                                          |
 
 ### 2.3 Phân nhóm người dùng & Ma trận vai trò (User Classes & Characteristics)
 
@@ -207,6 +213,8 @@ Hệ thống định nghĩa 5 vai trò (Role) độc quyền (FR-AUTH-03):
 - **FR-MAP-03:** Tương tác trực tiếp: Bấm vào điểm sự cố để xem tóm tắt thông tin và điều hướng nhanh sang chi tiết điều phối.
 - **FR-MAP-04:** Cung cấp bộ lọc bản đồ theo bán kính, mức ưu tiên và loại sự cố.
 - **FR-MAP-05:** Bản đồ cập nhật vị trí điểm mới và biến động trạng thái tức thì không cần tải lại trang nhờ Socket.IO.
+- **FR-MAP-06:** Nền bản đồ Đường phố hỗ trợ tự động chuyển nguồn dự phòng khi lỗi tải tile (kèm nhãn nhận biết nguồn chính/dự phòng); cho phép bật/tắt lớp phủ mật độ giao thông thời gian thực (Live Traffic Flow) trên `/map` và `/my-tasks/[id]`.
+- **FR-MAP-07:** Vẽ tuyến dẫn đường thực tế tới Sự cố trên `/map` (cho đơn vị đã nhận lệnh hoặc xem thử trước điều phối) và trên `/my-tasks/[id]` cho `RESPONDER` (từ GPS thiết bị hoặc tọa độ đơn vị, kèm liên kết mở nhanh Google Maps), hiển thị quãng đường đường bộ, thời gian di chuyển dự kiến (ETA) và độ trễ do kẹt xe.
 
 ### 4.6 Phân hệ Thời gian thực & Thông báo (REALTIME & NOTIFICATIONS)
 
@@ -292,14 +300,14 @@ sequenceDiagram
 
 ## 7. Phụ lục: Ma trận truy vết yêu cầu (Traceability Matrix)
 
-| Mã yêu cầu (FR/NFR) | Quy tắc nghiệp vụ (BR)      | Bảng dữ liệu liên quan                               | Endpoint API tương ứng               | Module Frontend                          |
-| ------------------- | --------------------------- | ---------------------------------------------------- | ------------------------------------ | ---------------------------------------- |
-| FR-AUTH-01 → 05     | BR-09                       | `users`, `refresh_tokens`                            | `/api/v1/auth/*`                     | `features/auth`                          |
-| FR-ALERT-01 → 08    | BR-02, BR-10, BR-13, 14     | `alerts`, `alert_attachments`                        | `/api/v1/alerts/*`                   | `features/reports`, `features/alerts`    |
-| FR-INC-01 → 09      | BR-01, 03, 04, 05, 12       | `incidents`, `incident_attachments`, `incident_logs` | `/api/v1/incidents/*`                | `features/incidents`                     |
-| FR-UNIT-01 → 04     | BR-06, BR-07                | `units`                                              | `/api/v1/units/*`                    | `features/units`                         |
-| FR-DISP-01 → 06     | BR-05, BR-07, BR-08, 11, 15 | `dispatches`, `dispatch_attachments`                 | `/api/v1/dispatches/*`               | `features/dispatch`, `features/my-tasks` |
-| FR-MAP-01 → 05      | BR-11                       | `incidents`, `units`                                 | `/api/v1/incidents`, `/api/v1/units` | `features/map`                           |
-| FR-RT-01, 02        | BR-09                       | — (In-memory WebSocket)                              | Gateway Socket.IO                    | `providers/SocketProvider`               |
-| FR-DASH-01 → 03     | —                           | Đọc thống kê tổng hợp                                | `/api/v1/statistics/*`               | `features/statistics`                    |
-| FR-SLA-01, 02       | —                           | `alerts`, `incidents`                                | Cron Service / `statistics`          | `features/alerts`, `features/incidents`  |
+| Mã yêu cầu (FR/NFR) | Quy tắc nghiệp vụ (BR)      | Bảng dữ liệu liên quan                               | Endpoint API tương ứng                                    | Module Frontend                          |
+| ------------------- | --------------------------- | ---------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------- |
+| FR-AUTH-01 → 05     | BR-09                       | `users`, `refresh_tokens`                            | `/api/v1/auth/*`                                          | `features/auth`                          |
+| FR-ALERT-01 → 08    | BR-02, BR-10, BR-13, 14     | `alerts`, `alert_attachments`                        | `/api/v1/alerts/*`                                        | `features/reports`, `features/alerts`    |
+| FR-INC-01 → 09      | BR-01, 03, 04, 05, 12       | `incidents`, `incident_attachments`, `incident_logs` | `/api/v1/incidents/*`                                     | `features/incidents`                     |
+| FR-UNIT-01 → 04     | BR-06, BR-07                | `units`                                              | `/api/v1/units/*`                                         | `features/units`                         |
+| FR-DISP-01 → 06     | BR-05, BR-07, BR-08, 11, 15 | `dispatches`, `dispatch_attachments`                 | `/api/v1/dispatches/*`                                    | `features/dispatch`, `features/my-tasks` |
+| FR-MAP-01 → 07      | BR-11                       | `incidents`, `units`                                 | `/api/v1/incidents`, `/api/v1/units`, `/api/v1/routing/*` | `features/map`, `features/my-tasks`      |
+| FR-RT-01, 02        | BR-09                       | — (In-memory WebSocket)                              | Gateway Socket.IO                                         | `providers/SocketProvider`               |
+| FR-DASH-01 → 03     | —                           | Đọc thống kê tổng hợp                                | `/api/v1/statistics/*`                                    | `features/statistics`                    |
+| FR-SLA-01, 02       | —                           | `alerts`, `incidents`                                | Cron Service / `statistics`                               | `features/alerts`, `features/incidents`  |

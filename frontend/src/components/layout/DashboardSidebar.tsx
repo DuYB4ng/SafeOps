@@ -1,35 +1,25 @@
 'use client';
 
 import { useLayoutEffect, useRef } from 'react';
-import { ChevronDown, CircleHelp, Megaphone } from 'lucide-react';
+import { Megaphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Sidebar, type SidebarProps } from './Sidebar';
-import { ROLE_LABELS } from '@/lib/permissions';
 import type { UserRole } from '@/types/enums';
 import { cn } from '@/lib/utils';
 import './dashboard-sidebar.css';
 
 /** The Dashboard sidebar is the shared navigation design for the SOC workspace. */
-export function DashboardSidebar({
-  role,
-  className,
-  ...props
-}: Omit<SidebarProps, 'variant' | 'header'> & { role: UserRole }) {
+export function DashboardSidebar({ className, ...props }: Omit<SidebarProps, 'variant'>) {
   const sidebarRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const sidebar = sidebarRef.current;
     const host = sidebar?.parentElement;
     if (!sidebar || !host) return;
-    const inDashboard = host.classList.contains('dashboard-body');
     const inOperator = host.classList.contains('op-sidebar-host');
-    const bounds = inDashboard
-      ? host
-      : inOperator
-        ? host.parentElement?.querySelector('.op-work-area')
-        : null;
+    const bounds = inOperator ? host.parentElement?.querySelector('.op-work-area') : null;
     if (!bounds) return;
-    const target = inOperator ? host : sidebar;
+    const target = host;
     let frame: number | undefined;
     function update() {
       frame = undefined;
@@ -68,55 +58,31 @@ export function DashboardSidebar({
       elementRef={sidebarRef}
       variant="dashboard"
       className={cn('dashboard-shared-sidebar', className)}
-      header={
-        <div className="dashboard-workspace">
-          <span>{role.slice(0, 1)}</span>
-          <div>
-            <strong>SAFEOPS SOC</strong>
-            <small>{ROLE_LABELS[role]}</small>
-          </div>
-          <ChevronDown size={13} />
-        </div>
-      }
     />
   );
 }
 
 export function DashboardSidebarFooter({
   role,
-  preview = false,
-  onHelp,
 }: {
   role: UserRole;
   preview?: boolean;
-  onHelp: () => void;
+  onHelp?: () => void;
 }) {
+  if (role !== 'OPERATOR' && role !== 'COMMANDER') return null;
   return (
     <div className="dashboard-sidebar-footer">
-      {(role === 'OPERATOR' || role === 'COMMANDER') && (
-        <Button
-          className="broadcast-button"
-          onClick={() =>
-            toast.info('Phát thông báo · Bản xem thử', {
-              description: 'Chưa gửi thông báo đến lực lượng.',
-            })
-          }
-        >
-          <Megaphone size={15} />
-          Phát thông báo khẩn
-        </Button>
-      )}
-      <div className="sidebar-system-state">
-        <span>
-          <i />
-          Hệ thống giám sát
-        </span>
-        <small>{preview ? 'Dữ liệu mẫu' : 'SafeOps'}</small>
-      </div>
-      <button type="button" className="sidebar-help" onClick={onHelp}>
-        <CircleHelp size={15} />
-        Trợ giúp & hướng dẫn
-      </button>
+      <Button
+        className="broadcast-button"
+        onClick={() =>
+          toast.info('Phát thông báo · Bản xem thử', {
+            description: 'Chưa gửi thông báo đến lực lượng.',
+          })
+        }
+      >
+        <Megaphone size={15} />
+        Phát thông báo khẩn
+      </Button>
     </div>
   );
 }

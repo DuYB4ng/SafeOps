@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -11,6 +11,7 @@ import {
   FileText,
   FolderKanban,
   LayoutDashboard,
+  Loader2,
   Map,
   Radio,
   Shield,
@@ -23,6 +24,8 @@ import { toast } from 'sonner';
 import { Header } from '@/components/layout/Header';
 import type { SidebarItem } from '@/components/layout/Sidebar';
 import { DashboardSidebar, DashboardSidebarFooter } from '@/components/layout/DashboardSidebar';
+import { NotificationDropdown } from '@/components/layout/NotificationDropdown';
+import { AlertSoundControl } from '@/components/layout/AlertSoundControl';
 import { UserAccountMenu } from '@/components/layout/UserAccountMenu';
 import { ConnectionBanner } from '@/components/common/ConnectionBanner';
 import { useAuth } from '@/hooks/useAuth';
@@ -74,6 +77,7 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
   const unread = useNotificationCount(user?.id);
   const pathname = usePathname() ?? '/';
   const router = useRouter();
+  const [isNavigating, startTransition] = useTransition();
 
   const sidebarOpen = useUiStore((state) => state.sidebarOpen);
   const setSidebarOpen = useUiStore((state) => state.setSidebarOpen);
@@ -81,6 +85,8 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
   const connectionStatus = useUiStore((state) => state.connectionStatus);
   const slaAlerts = useUiStore((state) => state.slaAlerts);
   const dismissSlaAlert = useUiStore((state) => state.dismissSlaAlert);
+  const criticalAlerts = useUiStore((state) => state.criticalAlerts);
+  const dismissCriticalAlert = useUiStore((state) => state.dismissCriticalAlert);
 
   useKeyboardShortcut('Escape', () => setSidebarOpen(false));
 
@@ -103,57 +109,82 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
       <a href="#main-content" className="dashboard-skip">
         Đến nội dung chính
       </a>
-      <Header
-        variant="dashboard"
-        title={title}
-        connectionStatus={connectionStatus}
-        notificationCount={unread.data ?? null}
-        userName={user?.fullName ?? 'Người dùng SafeOps'}
-        userSubtitle={user ? ROLE_LABELS[user.role] : undefined}
-        onMenuClick={toggleSidebar}
-        menuExpanded={sidebarOpen}
-        search={headerSearch}
-        actions={headerActions}
-        onNotificationsClick={() => router.push('/notifications')}
-        userMenu={<UserAccountMenu />}
-        brand={
-          <Link href={homeHref} className="dashboard-brand">
-            <span>
-              <Shield size={23} strokeWidth={2.4} />
-            </span>
-            <span>
-              SafeOps<small>SECURITY OPERATIONS</small>
-            </span>
-          </Link>
-        }
-      />
+      <div className="dashboard-top-chrome">
+        <Header
+          variant="dashboard"
+          title={title}
+          connectionStatus={connectionStatus}
+          notificationCount={unread.data ?? null}
+          userName={user?.fullName ?? 'Người dùng SafeOps'}
+          userSubtitle={user ? ROLE_LABELS[user.role] : undefined}
+          onMenuClick={toggleSidebar}
+          menuExpanded={sidebarOpen}
+          search={headerSearch}
+          actions={
+            <>
+              {user && ['OPERATOR', 'COMMANDER'].includes(user.role) && <AlertSoundControl />}
+              {headerActions}
+            </>
+          }
+          notificationMenu={<NotificationDropdown count={unread.data ?? null} />}
+          userMenu={<UserAccountMenu />}
+          brand={
+            <Link href={homeHref} className="dashboard-brand">
+              <span>
+                <Shield size={23} strokeWidth={2.4} />
+              </span>
+              <span>
+                SafeOps<small>SECURITY OPERATIONS</small>
+              </span>
+            </Link>
+          }
+        />
 
-      {connectionStatus !== 'connected' && (
-        <div className="dashboard-warning">
-          <ConnectionBanner status={connectionStatus} />
-        </div>
-      )}
+        {connectionStatus !== 'connected' && (
+          <div className="dashboard-warning">
+            <ConnectionBanner status={connectionStatus} />
+          </div>
+        )}
 
-      {slaAlerts.length > 0 && (
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-xs font-medium text-destructive"
-          role="alert"
-        >
-          <span>
-            Cảnh báo quá hạn SLA ({slaAlerts[0].kind === 'CONFIRM' ? 'Xác nhận' : 'Điều phối'} ·{' '}
-            {slaAlerts[0].overdueMinutes} phút)
-          </span>
-          <button
-            type="button"
-            className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 hover:bg-destructive/15"
-            onClick={() => dismissSlaAlert(slaAlerts[0].eventId)}
-            aria-label="Đóng cảnh báo SLA"
+        {criticalAlerts.length > 0 && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-xs font-medium text-destructive"
           >
-            <X size={13} />
-            Ẩn
-          </button>
-        </div>
-      )}
+            <span className="min-w-0 break-words">
+              Cảnh báo nguy cấp: {criticalAlerts[0].summary}
+            </span>
+            <button
+              type="button"
+              className="shrink-0 rounded p-1 hover:bg-destructive/15"
+              aria-label="Đóng cảnh báo nguy cấp"
+              onClick={() => dismissCriticalAlert(criticalAlerts[0].eventId)}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        )}
+        {slaAlerts.length > 0 && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-xs font-medium text-destructive"
+            role="alert"
+          >
+            <span>
+              Cảnh báo quá hạn SLA ({slaAlerts[0].kind === 'CONFIRM' ? 'Xác nhận' : 'Điều phối'} ·{' '}
+              {slaAlerts[0].overdueMinutes} phút)
+            </span>
+            <button
+              type="button"
+              className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 hover:bg-destructive/15"
+              onClick={() => dismissSlaAlert(slaAlerts[0].eventId)}
+              aria-label="Đóng cảnh báo SLA"
+            >
+              <X size={13} />
+              Ẩn
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className="dashboard-body">
         {sidebarOpen && (
@@ -166,7 +197,6 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
         )}
 
         <DashboardSidebar
-          role={role}
           items={navItems}
           activeId={activeItem?.id ?? ''}
           onNavigate={(id) => {
@@ -179,31 +209,51 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
               });
               return false;
             }
-            router.push(target.href);
+            if (target.href !== pathname) {
+              startTransition(() => {
+                router.push(target.href);
+              });
+            }
             return false;
           }}
-          footer={
-            <DashboardSidebarFooter
-              role={role}
-              onHelp={() =>
-                toast.info('SafeOps', { description: 'Chọn chức năng trong menu để tiếp tục.' })
-              }
-            />
-          }
+          footer={<DashboardSidebarFooter role={role} />}
         />
 
-        <main id="main-content" className="dashboard-main">
-          {children}
-        </main>
-      </div>
+        <div className="dashboard-content" aria-busy={isNavigating || undefined}>
+          <div
+            className={
+              isNavigating
+                ? 'pointer-events-none flex flex-1 select-none flex-col opacity-55 blur-[2px] transition-[filter,opacity] duration-150'
+                : 'flex flex-1 flex-col transition-[filter,opacity] duration-150'
+            }
+          >
+            <main id="main-content" className="dashboard-main">
+              {children}
+            </main>
 
-      <footer className="dashboard-footer">
-        <span>
-          <Shield size={12} />
-          SafeOps · Security Operations Center
-        </span>
-        <span>{user ? `${user.email} · ${ROLE_LABELS[user.role]}` : 'SafeOps'}</span>
-      </footer>
+            <footer className="dashboard-footer">
+              <span>
+                <Shield size={12} />
+                SafeOps · Security Operations Center
+              </span>
+              <span>{user ? `${user.email} · ${ROLE_LABELS[user.role]}` : 'SafeOps'}</span>
+            </footer>
+          </div>
+
+          {isNavigating && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center md:absolute md:bg-background/25 md:backdrop-blur-[1.5px]"
+            >
+              <div className="flex items-center gap-2 rounded-full border border-border bg-card/95 px-4 py-2 text-xs font-medium text-muted-foreground shadow-sm">
+                <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
+                <span>Đang chuyển trang…</span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

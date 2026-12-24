@@ -36,6 +36,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new InternalServerErrorException('Authentication operation failed');
     });
     if (!user?.isActive) throw new UnauthorizedException();
+    const version = 'pv' in payload ? payload.pv : 0;
+    if (!Number.isSafeInteger(version) || version !== user.passwordVersion) {
+      throw new UnauthorizedException();
+    }
     return toAuthenticatedUser(user);
   }
 }

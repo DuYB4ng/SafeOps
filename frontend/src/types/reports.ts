@@ -27,6 +27,7 @@ export type ReporterReport = GeoPoint & {
 };
 
 export type ReportDraft = GeoPoint & {
+  locationSelected?: boolean;
   title: string;
   category: string;
   priority: IncidentPriority | null;

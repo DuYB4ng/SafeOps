@@ -360,7 +360,18 @@ export function IncidentsListScreen() {
                           <SeverityBadge priority={item.priority} />
                         </TableCell>
                         <TableCell>
-                          <IncidentStatusBadge status={item.status} />
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <IncidentStatusBadge status={item.status} />
+                            {item.dispatchSlaBreachedAt && (
+                              <Badge
+                                variant="critical"
+                                className="w-auto px-2"
+                                title={`Quá hạn SLA điều phối lúc ${formatDateTimeVN(item.dispatchSlaBreachedAt)}`}
+                              >
+                                Quá hạn SLA
+                              </Badge>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell className="max-w-[200px] truncate text-xs text-muted-foreground">
                           {item.locationDescription ||

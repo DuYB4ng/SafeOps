@@ -1,5 +1,42 @@
 # SafeOps — Backend Execution Plan (NestJS + TypeORM + Socket.IO)
 
+## S7.5-BE — Proxy Dẫn đường & Giao thông Thời gian thực TomTom (24/12/2026)
+
+Assignee: DuYB4ng (AI hỗ trợ). Status: IN_PROGRESS. Branch: `feature/map-live-traffic-routing`. Commit/PR: —.
+Scope: Module chỉ đọc `src/modules/routing/` (`GET /api/v1/routing/status`, `GET /api/v1/routing/directions`, `GET /api/v1/routing/traffic-tiles/:z/:x/:y`), biến môi trường `TOMTOM_API_KEY` / `TOMTOM_TIMEOUT_MS` trong `env.validation.ts` và `.env.example`. Không sửa schema/migration, không sửa `GET /units/suggestions` (`S5.3`).
+Contract: [`docs/04-api/api-contract.md`](../../04-api/api-contract.md) mục Nền bản đồ ổn định & Dẫn đường giao thông thời gian thực (`§3.12`, `§4.8`, `§5`).
+Development dependency: Foundation E0/E1 (`JwtAuthGuard`, `RolesGuard`, `ThrottlerGuard`, `geo.util` Haversine) đã sẵn sàng trên `development`. Integration dependency: `TOMTOM_API_KEY` thật khi nghiệm thu kết nối TomTom live. Handoff: PARTIAL (code & unit/HTTP contract tests đã PASS local, chờ cấu hình `TOMTOM_API_KEY` nghiệm thu live và review/merge PR).
+
+- [x] Khai báo `TOMTOM_API_KEY` (optional string) và `TOMTOM_TIMEOUT_MS` (optional number, mặc định `8000`) trong cấu hình môi trường Backend + `.env.example`.
+- [x] Tạo `RoutingModule`, `RoutingController`, `RoutingService` và DTO kiểm định strict cho `status`, `directions` (tọa độ hợp lệ, chặn `< 10m` với `422 INVALID_ROUTE_POINTS`, throttle `30 req/phút`, cache bộ nhớ 45s tối đa 200 mục, phân mức `CLEAR`/`MODERATE`/`HEAVY`) và `traffic-tiles/:z/:x/:y` (`z` trong `6..19`, `x/y` trong `0..2^z-1`, cache 60s tối đa 500 tile, `image/png`).
+- [x] Thực thi RBAC `@Roles(OPERATOR, COMMANDER, ADMIN, RESPONDER)` (chặn `REPORTER` với `403 FORBIDDEN_ROLE`) và chuẩn hóa lỗi `400`/`401`/`403`/`422`/`429`/`503 TRAFFIC_ROUTING_UNAVAILABLE`, tuyệt đối không lộ `TOMTOM_API_KEY` hoặc URL upstream.
+- [x] Viết unit test `routing.service.spec.ts` + HTTP contract test `routing.controller.spec.ts` kiểm tra đủ happy/error paths, RBAC 5 vai trò, validation strict, binary `StreamableFile` PNG, cache và fallback `503` khi thiếu khóa; PASS `pnpm --dir SafeOps/backend lint`, `test` (19/19 suites, 102/102 tests), `build` ngày 24/12/2026.
+- [ ] Cấu hình `TOMTOM_API_KEY` nghiệm thu tích hợp thật cùng Frontend `/map`, review/merge PR và chuyển handoff AVAILABLE.
+
+## S1.4-BE follow-up — Hồ sơ Reporter (23/12/2026)
+
+Assignee: Người dùng / Codex hỗ trợ. Status: IN_PROGRESS. Branch: `feature/password-management`. Commit/PR: —. Người dùng duyệt phương án sửa họ tên/SĐT; checkout chưa có API self-update, chỉ có PATCH users dành ADMIN. Scope: bổ sung PATCH auth/me, DTO strict, UsersService cập nhật own trong transaction, không schema/migration/revoke/event mới. Contract: API Contract mục Cập nhật hồ sơ Reporter. Development dependency: Auth/JWT/Roles/Users hiện hữu đã kiểm tra; PostgreSQL thật và FE đã nghiệm thu local, evidence bên dưới. Handoff PARTIAL vì chưa review/merge; không nâng Story/Epic DONE.
+
+- [x] `PATCH /api/v1/auth/me` giới hạn REPORTER/own, DTO strict, trim tên/SĐT và xóa SĐT bằng null; role/active kiểm lại dưới khóa User, response allowlist.
+- [x] PASS `pnpm.cmd lint`, `pnpm.cmd test` (17 suites / 90 tests), `pnpm.cmd build`. Lượt đầu lỗi TypeScript do spread entity làm mất prototype; sửa bằng Object.assign trên entity đã khóa. Lint test được sửa kiểu body response rồi chạy lại PASS.
+- [x] Jest qua `pnpm.cmd test:e9:isolated` báo 16 suites / 233 tests PASS, gồm hai ca HTTP mới cho cập nhật/lưu DB/xóa SĐT/giữ phiên và 401/403/field bảo vệ/input sai/không mutation. PostgreSQL 16 riêng có migration thật; runner đã dọn container test. [Log local](../../../output/password-management/profile-backend-e2e.log) ignored; wrapper PowerShell chuyển stderr cảnh báo vào file trả exit 1 dù Jest báo toàn bộ PASS, không suy diễn CI.
+- [x] Browser ↔ proxy ↔ Nest ↔ PostgreSQL development thật: 1/1 PASS cùng form đổi mật khẩu; profile lưu, header đổi tên, reload còn dữ liệu, GET với access token cũ vẫn 200; không mock API/Socket. Tài khoản test riêng được soft-delete/vô hiệu hóa và thu hồi refresh token sau test, không sửa tài khoản hiện có.
+- [ ] Commit/review/merge và handoff AVAILABLE. Chưa xác minh CI hoặc nghiệm thu trên nhánh tích hợp, giữ IN_PROGRESS/PARTIAL.
+
+## S1.6-BE / S2.4-BE — Mở rộng mật khẩu (22/12/2026)
+
+Assignee: Người dùng / Codex hỗ trợ. Status: IN_PROGRESS. Branch: `feature/password-management`. PR/commit: —.
+Scope: Auth/Users password workflows, SMTP adapter, migration và session invalidation; contract: API Contract mục Mở rộng mật khẩu, ERD extension. Foundation E1/E2 hiện diện trong code; SMTP chưa có dịch vụ theo xác nhận người dùng.
+
+**Follow-up Docker local 22/12/2026:** sửa lỗi 503 do container vẫn giữ node_modules cũ, Nest watch lỗi TS2307 thiếu Nodemailer dù container Up. Đã chạy `docker exec backend-backend-1 pnpm install --frozen-lockfile`, restart riêng backend; xác minh NODE_ENV=development, DB host=db, database=safeops_db trước khi áp dụng migration PasswordManagement1797897600000. Migration đã COMMIT, `migration:show` cả hai mục [X], không reset/seed/xóa volume. Health qua localhost và 127.0.0.1 cổng 3001 đều 200; frontend `/api/auth/refresh` với cookie giả trả 401 đúng contract, không còn 503. Chưa kiểm SMTP thật hoặc nâng trạng thái DONE.
+
+- [x] Endpoint change/forgot/reset/admin-reset, DTO, RBAC, throttle và che dữ liệu; 17 ca password E2E trên PostgreSQL/HTTP/JWT/Socket thật.
+- [x] Migration lên/xuống và giữ tài khoản cũ, single-use/expiry/cooldown/concurrency, thu hồi JWT/refresh/Socket; kiểm rollback khi DB từ chối ghi, không emit khi rollback.
+- [x] `pnpm.cmd lint`, `pnpm.cmd test` (17 suites / 90 tests), `pnpm.cmd build`; `pnpm.cmd test:e9:isolated` (16 suites / 231 tests) PASS ngày 22/12/2026.
+- [ ] SMTP thật, consumer FE, review/merge/handoff. Không tự đánh dấu DONE.
+
+Handoff: PARTIAL. Consumer: FE Auth/Admin. Bốn endpoint theo API Contract mục Mở rộng mật khẩu, reason `PASSWORD_CHANGED`; chưa commit/PR/merge, chưa chuyển AVAILABLE. Test SMTP thay transport, không gửi email ra ngoài; các lớp DB/HTTP/JWT/Socket giữ thật. [Log E2E local](../../../output/password-management/backend-e2e.log) là artifact ignored, chưa thuộc Git/CI. Lượt đầu phát hiện 5 assertion E1 chưa có claim `pv`, đã cập nhật theo contract rồi chạy lại toàn bộ đạt 231/231. Docker test container được dọn; không migrate/reset database phát triển. Còn cấu hình SMTP và nghiệm thu email thật, consumer end-to-end/review/merge. Không nâng gate/Epic hoặc sửa tiến độ Story khác.
+
 > **Master Plan:** [`../implementation-plan.md`](../implementation-plan.md)  
 > **Quy chuẩn bắt buộc:** [`AGENTS.md`](../../../AGENTS.md), [`.agent/rules/10-backend-nestjs.md`](../../../.agent/rules/10-backend-nestjs.md), [`.agent/rules/30-database-typeorm.md`](../../../.agent/rules/30-database-typeorm.md), [`.agent/rules/40-realtime-socketio.md`](../../../.agent/rules/40-realtime-socketio.md), [`.agent/rules/50-security-rbac.md`](../../../.agent/rules/50-security-rbac.md).
 
@@ -150,6 +187,7 @@ Không phải lịch bắt buộc; BE2/BE4 có nhiều việc, ưu tiên enabler
 | S6.4     | POST /dispatches/:id/en-route, /on-scene, /done                                                     | FE2                      | PARTIAL        | development; bàn giao Git 14/12; tiến độ/derive, ảnh R2 giả lập, quyền đọc/rollback đã test; chờ bucket thật/FE                                                                    |
 | S7.1     | Socket handshake, rooms, expiry và ngắt phiên                                                       | BE/FE liên quan          | AVAILABLE      | `b0b5de1`, `a9fde83`; Socket.IO/PostgreSQL 16 (10 test)                                                                                                                            |
 | S7.2     | 9 realtime events                                                                                   | BE/FE liên quan          | PARTIAL        | Local `development`, 15/12/2026: 11 routing tests Socket thật; 148 HTTP/Socket/PostgreSQL E2E PASS. Chưa commit/review/merge; SLA producer S8.3 chưa nghiệm thu.                   |
+| S7.5     | GET /routing/status, /routing/directions, /routing/traffic-tiles/:z/:x/:y                           | FE2 (map), RESPONDER     | PARTIAL        | `feature/map-live-traffic-routing` 24/12/2026: lint/build + 19 suites (102 tests, gồm routing service & HTTP RBAC/DTO/PNG spec) PASS; chờ nghiệm thu TomTom live & merge.          |
 | S8.1     | Notification producer / notification.created                                                        | BE/FE liên quan          | PARTIAL        | Local development 15/12/2026; đủ 7 loại notification, lưu trước emit; 216 PostgreSQL/HTTP/Socket E2E PASS. Chờ review/merge, FE nghiệm thu.                                        |
 | S8.2     | GET /notifications, /unread-count; PATCH /notifications/:id/read; POST /notifications/mark-all-read | FE2 (đề xuất)            | PARTIAL        | Local development; API Contract §4.7, JWT 5 role, own scope/400/401/403/404, pagination/isRead/idempotency đã test. Chưa review/merge.                                             |
 | S8.3     | SLA cron / sla.breached                                                                             | FE2 (đề xuất)            | PARTIAL        | Local development; 2 đồng hồ, cron thật, flag+notification atomic, SKIP LOCKED/concurrency/rollback/reopen/batch đã test; cờ SLA trong REST list. Chờ review/merge, FE nghiệm thu. |

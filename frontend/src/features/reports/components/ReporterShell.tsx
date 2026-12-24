@@ -8,7 +8,6 @@ import {
   FilePlus2,
   House,
   Map,
-  Phone,
   Shield,
   Siren,
   UserRound,
@@ -17,8 +16,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Header } from '@/components/layout/Header';
+import { NotificationDropdown } from '@/components/layout/NotificationDropdown';
 import { Sidebar, type SidebarItem } from '@/components/layout/Sidebar';
 import { ConnectionBanner } from '@/components/common/ConnectionBanner';
 import { Button } from '@/components/ui/button';
@@ -30,8 +29,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import type { ConnectionStatus } from '@/types/ui';
+import { useUiStore } from '@/stores/ui.store';
 import { useAuth } from '@/hooks/useAuth';
+import { useNotificationCount } from '@/hooks/useNotificationCount';
+import { useSocket } from '@/hooks/useSocket';
 import { ReporterAccountMenu } from './ReporterAccountMenu';
 
 const navigation: readonly SidebarItem[] = [
@@ -40,13 +41,12 @@ const navigation: readonly SidebarItem[] = [
     label: 'Trang chủ',
     href: '/',
     icon: <House size={17} />,
-    badgeDot: true,
   },
   { id: 'new', label: 'Báo cáo sự cố mới', href: '/new', icon: <FilePlus2 size={17} /> },
   {
     id: 'notifications',
     label: 'Thông báo',
-    href: '#notifications',
+    href: '/notifications',
     icon: <Bell size={17} />,
   },
   { id: 'map', label: 'Bản đồ khu vực', href: '/area-map', icon: <Map size={17} /> },
@@ -56,6 +56,8 @@ const navigation: readonly SidebarItem[] = [
 export function ReporterShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user } = useAuth();
+  const unread = useNotificationCount(user?.id);
+  const { reconnect } = useSocket();
   const compact = pathname !== '/';
   const [mobileNav, setMobileNav] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -63,9 +65,9 @@ export function ReporterShell({ children }: { children: ReactNode }) {
   const wide = useMediaQuery('(min-width: 1280px)');
   const [collapsedChoice, setCollapsedChoice] = useState<boolean | null>(null);
   const collapsed = collapsedChoice ?? !wide;
-  const connection: ConnectionStatus = 'reconnecting';
+  const connection = useUiStore((state) => state.connectionStatus);
   const [bannerDismissed, setBannerDismissed] = useState(false);
-  const [topic, setTopic] = useState<'help' | 'hotline' | 'profile' | 'notifications' | null>(null);
+  const [topic, setTopic] = useState<'help' | null>(null);
   const showTopic = (next: typeof topic) => {
     setMobileNav(false);
     setTopic(next);
@@ -95,23 +97,6 @@ export function ReporterShell({ children }: { children: ReactNode }) {
       content:
         'Nhập tiêu đề, mô tả, chọn vị trí và đính kèm ảnh nếu có. Theo dõi báo cáo tại mục Báo cáo của tôi.',
     },
-    hotline: {
-      title: 'Liên hệ Ban Quản lý',
-      description: 'Danh bạ trực ban và các bộ phận hỗ trợ.',
-      content:
-        'Sử dụng kênh liên hệ do Ban Quản lý cung cấp tại nơi bạn đang ở. Nút SOS trên giao diện mở form phản ánh, chưa phát cảnh báo khẩn cấp.',
-    },
-    profile: {
-      title: 'Nguyễn Văn An',
-      description: 'Người báo cáo · REPORTER',
-      content:
-        'Hồ sơ minh họa cho cư dân tòa Landmark. Phiên xác thực và thông tin tài khoản chưa được kết nối backend.',
-    },
-    notifications: {
-      title: 'Thông báo của tôi',
-      description: 'Thông báo cá nhân',
-      content: 'Bạn có thể xem trạng thái mới nhất ở mục Báo cáo của tôi.',
-    },
   };
   const sidebar = (drawer = false) => (
     <Sidebar
@@ -120,20 +105,18 @@ export function ReporterShell({ children }: { children: ReactNode }) {
       collapsed={!drawer && collapsed}
       items={navigation}
       activeId={
-        pathname === '/new'
-          ? 'new'
-          : pathname === '/profile'
-            ? 'profile'
-            : pathname === '/area-map'
-              ? 'map'
-              : 'home'
+        pathname === '/notifications'
+          ? 'notifications'
+          : pathname === '/new'
+            ? 'new'
+            : pathname === '/profile'
+              ? 'profile'
+              : pathname === '/area-map'
+                ? 'map'
+                : 'home'
       }
-      onNavigate={(id) => {
+      onNavigate={() => {
         setMobileNav(false);
-        if (id === 'notifications') {
-          setTopic(id);
-          return false;
-        }
       }}
       header={
         <div className="reporter-sidebar-brand">
@@ -153,26 +136,6 @@ export function ReporterShell({ children }: { children: ReactNode }) {
       }
       footer={
         <div className="reporter-sidebar-bottom">
-          <button
-            type="button"
-            className="reporter-hotline-icon"
-            aria-label="Thông tin trực ban Ban Quản lý"
-            title="Trực ban Ban Quản lý"
-            onClick={() => showTopic('hotline')}
-          >
-            <Phone size={20} />
-          </button>
-          <div className="reporter-hotline-card">
-            <strong>
-              <Phone size={15} />
-              Trực ban Ban Quản lý
-            </strong>
-            <a className="reporter-hotline-number" href="tel:1900113114">
-              1900 113 114
-            </a>
-            <p>Số mẫu theo thiết kế · Chưa xác nhận số trực ban.</p>
-            <Button onClick={() => showTopic('hotline')}>Thông tin liên hệ</Button>
-          </div>
           <button
             type="button"
             className="reporter-sidebar-help"
@@ -219,15 +182,16 @@ export function ReporterShell({ children }: { children: ReactNode }) {
           className="reporter-header"
           variant="dashboard"
           connectionStatus={connection}
-          userName={user?.fullName ?? (pathname === '/profile' ? 'Tài khoản' : 'Nguyễn Văn An')}
+          userName={user?.fullName ?? 'Người dùng SafeOps'}
           userSubtitle={user ? `Tài khoản · ${user.role}` : 'Cư dân · REPORTER'}
-          notificationCount={3}
+          notificationCount={unread.data ?? null}
+          notificationMenu={<NotificationDropdown count={unread.data ?? null} />}
           brand={
             compact ? (
               brand
             ) : (
               <div className="reporter-greeting">
-                Xin chào, <strong>An!</strong>
+                Xin chào, <strong>{user?.fullName ?? 'bạn'}!</strong>
                 <small>Cùng xây dựng môi trường sống an toàn.</small>
               </div>
             )
@@ -235,7 +199,6 @@ export function ReporterShell({ children }: { children: ReactNode }) {
           onMenuClick={() => setMobileNav(true)}
           menuButtonRef={menuButtonRef}
           menuExpanded={mobileNav && !desktop}
-          onNotificationsClick={() => setTopic('notifications')}
           userMenu={<ReporterAccountMenu onHelp={() => setTopic('help')} />}
           actions={
             compact && (
@@ -246,17 +209,10 @@ export function ReporterShell({ children }: { children: ReactNode }) {
             )
           }
         />
-        {!compact && !bannerDismissed && (
+        {!compact && connection !== 'connected' && !bannerDismissed && (
           <div className="reporter-connection-banner">
             <ConnectionBanner status={connection} />
-            <Button
-              size="sm"
-              onClick={() => {
-                toast.info('Chưa thể kết nối lại', {
-                  description: 'Kết nối thời gian thực chưa được cấu hình.',
-                });
-              }}
-            >
+            <Button size="sm" onClick={reconnect}>
               Thử kết nối lại
             </Button>
             <button
@@ -293,26 +249,7 @@ export function ReporterShell({ children }: { children: ReactNode }) {
             <DialogTitle>{topic && info[topic].title}</DialogTitle>
             <DialogDescription>{topic && info[topic].description}</DialogDescription>
           </DialogHeader>
-          {topic === 'hotline' ? (
-            <div className="reporter-contact-directory">
-              <div>
-                <strong>Trực ban Ban Quản lý</strong>
-                <a href="tel:1900113114">1900 113 114</a>
-                <small>Số mẫu do thiết kế cung cấp, chưa xác nhận số trực ban của đơn vị.</small>
-              </div>
-              {[
-                'PCCC cơ sở',
-                'Bảo vệ tòa Landmark A1',
-                'Bảo vệ tòa Riverside B2',
-                'Công an khu vực',
-              ].map((name) => (
-                <div key={name}>
-                  <strong>{name}</strong>
-                  <span>Chưa cấu hình số liên hệ</span>
-                </div>
-              ))}
-            </div>
-          ) : topic === 'help' ? (
+          {topic === 'help' && (
             <div className="space-y-3 text-sm leading-6 text-muted-foreground">
               <p>
                 <strong className="text-foreground">Mức độ ưu tiên:</strong> Khẩn cấp khi có nguy cơ
@@ -330,17 +267,7 @@ export function ReporterShell({ children }: { children: ReactNode }) {
                 biết vị trí, thêm ảnh chi tiết, giữ máy ổn định và đủ sáng. Giữ khoảng cách an toàn,
                 tránh tiếp cận đám cháy hoặc thiết bị điện hỏng để chụp ảnh.
               </p>
-              <p className="text-xs">Báo cáo hiện là bản xem thử, chưa được gửi đến SOC.</p>
             </div>
-          ) : (
-            <p className="text-sm leading-6 text-muted-foreground">
-              {topic && info[topic].content}
-            </p>
-          )}
-          {topic === 'profile' && (
-            <Link href="/login" className="text-sm text-primary underline">
-              Về trang đăng nhập
-            </Link>
           )}
         </DialogContent>
       </Dialog>

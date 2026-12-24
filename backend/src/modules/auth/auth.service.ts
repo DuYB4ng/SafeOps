@@ -4,6 +4,7 @@ import {
   InternalServerErrorException,
   UnauthorizedException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -17,6 +18,8 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { AuthenticatedUser, toAuthenticatedUser } from './types/authenticated-user';
 import { tokenHash, ttlSeconds } from './token.util';
+import { UserRole } from '../../common/enums';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 const DUMMY_HASH = hashSync('safeops-dummy-password-not-an-account', 10);
 
@@ -48,6 +51,31 @@ export class AuthService {
     );
   }
 
+  updateProfile(id: string, input: UpdateProfileDto): Promise<AuthenticatedUser> {
+    return this.safe(async () => {
+      if (input.fullName === undefined && input.phone === undefined)
+        throw new BadRequestException({
+          code: 'VALIDATION_FAILED',
+          message: 'No profile fields provided',
+        });
+      return this.db.transaction(async (manager) => {
+        const user = await this.users.findCurrentById(id, manager, true);
+        if (!user?.isActive) throw this.unauthorized();
+        if (user.role !== UserRole.REPORTER)
+          throw new ForbiddenException({
+            code: 'FORBIDDEN_ROLE',
+            message: 'Reporter profile only',
+          });
+        const changes = {
+          ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
+          ...(input.phone !== undefined ? { phone: input.phone } : {}),
+        };
+        await this.users.updateContact(manager, user.id, changes);
+        return toAuthenticatedUser(Object.assign(user, changes));
+      });
+    });
+  }
+
   login(input: LoginDto) {
     return this.safe(async () => {
       const user = await this.users.findForLogin(input.email);
@@ -57,6 +85,7 @@ export class AuthService {
         // Same account -> token lock order as E2 revocation. Recheck after password verification.
         const current = await this.users.findCurrentById(user.id, manager, true);
         if (!current?.isActive) throw this.unauthorized();
+        if (current.passwordVersion !== user.passwordVersion) throw this.unauthorized();
         const pair = await this.issuePair(current, manager);
         return { ...pair, user: toAuthenticatedUser(current) };
       });
@@ -112,6 +141,7 @@ export class AuthService {
       sub: user.id,
       role: user.role,
       unitId: user.unitId ?? null,
+      pv: user.passwordVersion,
     });
     const repository = manager.getRepository(RefreshToken);
     await repository.save(

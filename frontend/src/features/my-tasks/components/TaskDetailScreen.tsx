@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Camera, Expand } from 'lucide-react';
+import { ArrowLeft, Camera, Expand } from 'lucide-react';
 import { DispatchStatusBadge } from '@/components/common/DispatchStatusBadge';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EvidenceUploader } from '@/components/common/EvidenceUploader';
-import { LocationPickerMap } from '@/components/common/LocationPickerMap';
 import { ReasonDialog } from '@/components/common/ReasonDialog';
+import { TaskRouteNavigation } from './TaskRouteNavigation';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
@@ -229,8 +229,10 @@ export function TaskDetailScreen({ id }: { id: string }) {
   return (
     <AppShell title="Chi tiết nhiệm vụ">
       <div className="mx-auto grid w-full min-w-0 max-w-2xl gap-4">
-        <Button asChild variant="outline" className="justify-self-start">
-          <Link href="/my-tasks">Về nhiệm vụ của tôi</Link>
+        <Button asChild variant="outline" className="safeops-back-control justify-self-start">
+          <Link href="/my-tasks">
+            <ArrowLeft aria-hidden="true" /> Về nhiệm vụ của tôi
+          </Link>
         </Button>
         {!user?.unitId && <p role="alert">Tài khoản chưa được gán đơn vị.</p>}
         {user?.unitId && detail.isPending && <p role="status">Đang tải chi tiết nhiệm vụ…</p>}
@@ -299,21 +301,21 @@ export function TaskDetailScreen({ id }: { id: string }) {
                   <p className="whitespace-pre-wrap break-words">{task.cancelReason}</p>
                 </div>
               )}
-              {(incident.locationDescription ||
-                (typeof incident.latitude === 'number' &&
-                  typeof incident.longitude === 'number')) && (
-                <div className="grid gap-2">
-                  <h2 className="font-medium">Vị trí hiện trường</h2>
-                  {incident.locationDescription && <p>{incident.locationDescription}</p>}
-                  {typeof incident.latitude === 'number' &&
-                    typeof incident.longitude === 'number' && (
-                      <LocationPickerMap
-                        value={{ latitude: incident.latitude, longitude: incident.longitude }}
-                        readOnly
-                        height={200}
-                      />
-                    )}
-                </div>
+              {typeof incident.latitude === 'number' && typeof incident.longitude === 'number' ? (
+                <TaskRouteNavigation
+                  unitId={user?.unitId}
+                  incidentCode={incident.code}
+                  latitude={incident.latitude}
+                  longitude={incident.longitude}
+                  locationDescription={incident.locationDescription}
+                />
+              ) : (
+                incident.locationDescription && (
+                  <div className="grid gap-2">
+                    <h2 className="font-medium">Vị trí hiện trường</h2>
+                    <p>{incident.locationDescription}</p>
+                  </div>
+                )
               )}
             </section>
             {actions.length > 0 && (

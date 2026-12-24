@@ -253,7 +253,7 @@ function IncidentDetail({ incidentId }: { incidentId: string }) {
   if (!incident)
     return (
       <>
-        <Link href={previewHref('/incidents')} className="op-back-link">
+        <Link href={previewHref('/incidents')} className="op-back-link safeops-back-control">
           <ArrowLeft size={16} />
           Danh sách sự cố
         </Link>
@@ -264,7 +264,7 @@ function IncidentDetail({ incidentId }: { incidentId: string }) {
   return (
     <>
       <div className="op-row-between">
-        <Link href={previewHref('/incidents')} className="op-back-link">
+        <Link href={previewHref('/incidents')} className="op-back-link safeops-back-control">
           <ArrowLeft size={16} />
           Danh sách sự cố
         </Link>

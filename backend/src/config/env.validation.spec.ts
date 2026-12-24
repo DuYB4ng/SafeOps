@@ -13,6 +13,28 @@ const valid = {
   CORS_ORIGIN: 'http://localhost:3000',
 };
 describe('Environment configuration', () => {
+  it('allows disabled SMTP and rejects partial SMTP or unsafe public reset origins', () => {
+    expect(validate({ ...valid, SMTP_HOST: '' }).SMTP_HOST).toBeUndefined();
+    expect(() => validate({ ...valid, SMTP_HOST: 'smtp.example' })).toThrow('SMTP_PASSWORD');
+    const smtp = {
+      SMTP_HOST: 'smtp.example',
+      SMTP_USER: 'user',
+      SMTP_PASSWORD: 'secret',
+      SMTP_FROM: 'security@example.test',
+    };
+    expect(() => validate({ ...valid, ...smtp, NODE_ENV: 'production' })).toThrow('PUBLIC_APP_URL');
+    expect(() =>
+      validate({ ...valid, PUBLIC_APP_URL: 'https://user:secret@example.test/path' }),
+    ).toThrow('PUBLIC_APP_URL');
+    expect(
+      validate({
+        ...valid,
+        ...smtp,
+        NODE_ENV: 'production',
+        PUBLIC_APP_URL: 'https://safeops.example',
+      }).SMTP_PORT,
+    ).toBe(587);
+  });
   it('normalizes numbers and defaults', () => {
     expect(validate({ ...valid, PORT: '3001' })).toMatchObject({
       PORT: 3001,

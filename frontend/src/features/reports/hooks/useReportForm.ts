@@ -17,7 +17,7 @@ import {
 import { locateReporter } from '@/services/geolocation.service';
 import { placeReverseEndpoint, reversePlaces } from '@/services/place-search.service';
 import { reportApi } from '../api';
-import { UTH_MAIN_CAMPUS } from '@/lib/locations';
+import { DEFAULT_MAP_CENTER } from '@/lib/locations';
 import { validateReportDraft } from '../validation';
 
 export function useReportForm(initialUrgency?: string) {
@@ -35,11 +35,11 @@ export function useReportForm(initialUrgency?: string) {
     description: '',
     category: '',
     priority: initialUrgency === 'CRITICAL' ? 'CRITICAL' : null,
-    building: UTH_MAIN_CAMPUS.id,
-    address: UTH_MAIN_CAMPUS.address,
+    building: 'custom',
+    address: '',
     location: '',
-    latitude: UTH_MAIN_CAMPUS.latitude,
-    longitude: UTH_MAIN_CAMPUS.longitude,
+    ...DEFAULT_MAP_CENTER,
+    locationSelected: false,
   });
   const [lookupPoint, setLookupPoint] = useState<GeoPoint | null>(null);
   const [addressSource, setAddressSource] = useState<'manual' | 'lookup'>('manual');
@@ -61,7 +61,7 @@ export function useReportForm(initialUrgency?: string) {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const [gpsMessage, setGpsMessage] = useState(
-    'Vị trí mặc định: UTH — số 2 Võ Oanh. Bấm bản đồ hoặc kéo ghim để chọn đúng nơi xảy ra sự cố.',
+    'Chưa chọn vị trí sự cố. Bấm bản đồ hoặc dùng GPS để chọn đúng nơi xảy ra.',
   );
   const [gpsState, setGpsState] = useState<'idle' | 'locating' | 'success' | 'error'>('idle');
   const [result, setResult] = useState('');
@@ -112,24 +112,24 @@ export function useReportForm(initialUrgency?: string) {
     setErrors((current) => ({ ...current, [field]: undefined }));
     setResult('');
   }
-  function selectBuilding(id: string, point?: GeoPoint) {
-    if (!['uth', 'custom'].includes(id)) return;
+  function selectLocation(point: GeoPoint | null) {
     locationRequest.current++;
     setLocating(false);
-    setLookupPoint(id === 'custom' && point ? point : null);
-    setAddressSource(id === 'custom' && point ? 'lookup' : 'manual');
+    setLookupPoint(point);
+    setAddressSource(point ? 'lookup' : 'manual');
     setValues((current) => ({
       ...current,
-      building: id,
-      address: id === 'uth' ? UTH_MAIN_CAMPUS.address : '',
-      latitude: point?.latitude ?? (id === 'uth' ? UTH_MAIN_CAMPUS.latitude : current.latitude),
-      longitude: point?.longitude ?? (id === 'uth' ? UTH_MAIN_CAMPUS.longitude : current.longitude),
+      building: 'custom',
+      address: '',
+      ...(point ?? DEFAULT_MAP_CENTER),
+      locationSelected: point !== null,
     }));
     setGpsMessage(
-      id === 'uth'
-        ? 'Đã chọn cơ sở chính UTH — số 2 Võ Oanh.'
-        : 'Đã chọn vị trí trên bản đồ. Hãy bổ sung địa chỉ hoặc vị trí chi tiết.',
+      point
+        ? 'Đã chọn vị trí trên bản đồ. Hãy bổ sung địa chỉ hoặc vị trí chi tiết.'
+        : 'Chưa chọn vị trí sự cố. Bấm bản đồ hoặc dùng GPS để chọn đúng nơi xảy ra.',
     );
+    setErrors((current) => ({ ...current, location: undefined }));
     setGpsState('idle');
     setResult('');
   }
@@ -141,7 +141,14 @@ export function useReportForm(initialUrgency?: string) {
     try {
       const point = await locateReporter();
       if (request !== locationRequest.current) return;
-      setValues((current) => ({ ...current, ...point, building: 'custom', address: '' }));
+      setValues((current) => ({
+        ...current,
+        ...point,
+        building: 'custom',
+        address: '',
+        locationSelected: true,
+      }));
+      setErrors((current) => ({ ...current, location: undefined }));
       setLookupPoint(point);
       setAddressSource('lookup');
       setGpsMessage('Đã lấy tọa độ GPS của thiết bị và cập nhật ghim trên bản đồ.');
@@ -177,11 +184,15 @@ export function useReportForm(initialUrgency?: string) {
       setAddressSource('manual');
       setValues({
         ...draft,
-        address: draft.address ?? (draft.building === 'uth' ? UTH_MAIN_CAMPUS.address : ''),
-        building: draft.building === UTH_MAIN_CAMPUS.id ? UTH_MAIN_CAMPUS.id : 'custom',
+        address: draft.address ?? '',
+        building: 'custom',
       });
       setGpsState('idle');
-      setGpsMessage('Đã khôi phục tọa độ từ bản nháp. Bấm định vị để cập nhật GPS.');
+      setGpsMessage(
+        draft.locationSelected === false
+          ? 'Bản nháp chưa xác nhận vị trí. Chọn ghim hoặc lấy GPS trước khi gửi.'
+          : 'Đã khôi phục tọa độ từ bản nháp. Bấm định vị để cập nhật GPS.',
+      );
       setErrors({});
       setResult('');
       toast.info('Đã khôi phục nội dung nháp', {
@@ -209,7 +220,7 @@ export function useReportForm(initialUrgency?: string) {
     values,
     errors,
     update,
-    selectBuilding,
+    selectLocation,
     locate,
     locating,
     gpsMessage,

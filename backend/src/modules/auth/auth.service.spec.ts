@@ -5,6 +5,7 @@ import { UserRole } from '../../common/enums';
 import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
 import { tokenHash, ttlSeconds } from './token.util';
+import { hash } from 'bcrypt';
 
 describe('AuthService boundaries', () => {
   const createReporter = jest.fn();
@@ -72,5 +73,21 @@ describe('AuthService boundaries', () => {
     expect(() => ttlSeconds('invalid')).toThrow();
     expect(() => ttlSeconds('999999999999999999999d')).toThrow();
     expect(tokenHash('example')).toHaveLength(64);
+  });
+
+  it('rejects a login whose password was changed while it waited for the account lock', async () => {
+    findForLogin.mockResolvedValue({
+      id: 'id',
+      isActive: true,
+      passwordHash: await hash('Previous-123!', 10),
+      passwordVersion: 0,
+    });
+    findCurrentById.mockResolvedValue({ id: 'id', isActive: true, passwordVersion: 1 });
+    transaction.mockImplementation((operation: (manager: EntityManager) => Promise<unknown>) =>
+      operation({} as EntityManager),
+    );
+    await expect(
+      service.login({ email: 'user@example.test', password: 'Previous-123!' }),
+    ).rejects.toThrow('Email, password or session is invalid');
   });
 });

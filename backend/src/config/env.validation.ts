@@ -90,12 +90,48 @@ const envSchema = z
         .regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/),
     ),
     SLA_CHECK_INTERVAL_SECONDS: z.coerce.number().int().min(1).default(30),
+    PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
+    SMTP_HOST: r2Setting(z.string().trim().min(1)),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+    SMTP_USER: r2Setting(z.string().trim().min(1)),
+    SMTP_PASSWORD: r2Setting(z.string().min(1)),
+    SMTP_FROM: r2Setting(z.string().email()),
+
+    TOMTOM_API_KEY: r2Setting(z.string().trim().min(1)),
+    TOMTOM_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(8000),
 
     THROTTLE_TTL_MS: z.coerce.number().int().min(1000).default(60000),
     THROTTLE_LIMIT: z.coerce.number().int().min(1).default(100),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).optional(),
   })
   .superRefine((data, ctx) => {
+    const smtpKeys = ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_FROM'] as const;
+    if (smtpKeys.some((key) => data[key] !== undefined)) {
+      for (const key of smtpKeys)
+        if (!data[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'Required when SMTP is configured',
+          });
+        }
+    }
+    const appUrl = new URL(data.PUBLIC_APP_URL);
+    if (
+      !['http:', 'https:'].includes(appUrl.protocol) ||
+      appUrl.username ||
+      appUrl.password ||
+      appUrl.pathname !== '/' ||
+      appUrl.search ||
+      appUrl.hash ||
+      (data.NODE_ENV === 'production' && data.SMTP_HOST && appUrl.protocol !== 'https:')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PUBLIC_APP_URL'],
+        message: 'Use a trusted HTTP(S) origin; HTTPS required in production',
+      });
+    }
     if (r2Keys.some((key) => data[key] !== undefined)) {
       for (const key of r2Keys) {
         if (data[key] === undefined) {

@@ -7,7 +7,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { formatDateTimeVN, formatDateVN } from '@/lib/datetime';
-import { canViewResponseTimeMetrics } from '@/lib/permissions';
+import { canAccessRoute, canViewResponseTimeMetrics } from '@/lib/permissions';
 import { queryKeys } from '@/lib/query-keys';
 import { ApiError } from '@/services/api-client';
 import { statisticsApi, type StatisticsPeriod } from '../api';
@@ -81,6 +81,7 @@ export function StatisticsScreen() {
   const [period, setPeriod] = useState<StatisticsPeriod>('week');
   const filters = { period };
   const showResponseTimes = Boolean(user && canViewResponseTimeMetrics(user.role));
+  const canOpenAlerts = Boolean(user && canAccessRoute(user.role, '/alerts'));
 
   const byType = useQuery({
     queryKey: queryKeys.statistics.byType(filters),
@@ -168,11 +169,33 @@ export function StatisticsScreen() {
                 ))}
               </dl>
             )}
-            {response.data?.slaComplianceRatePercent != null && (
-              <p className="text-sm">
-                Tỷ lệ đạt SLA{' '}
-                <strong>{numberFormat.format(response.data.slaComplianceRatePercent)}%</strong>
-              </p>
+            {response.data && (
+              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="min-w-0 rounded-lg border border-border px-3 py-2.5">
+                  <dt className="text-xs text-muted-foreground">Tỷ lệ đạt SLA</dt>
+                  <dd className="mt-1 text-base font-semibold tabular-nums">
+                    {response.data.slaComplianceRatePercent == null
+                      ? '—'
+                      : `${numberFormat.format(response.data.slaComplianceRatePercent)}%`}
+                  </dd>
+                </div>
+                <div className="min-w-0 rounded-lg border border-border px-3 py-2.5">
+                  <dt className="text-xs text-muted-foreground">Tỷ lệ vi phạm SLA</dt>
+                  <dd className="mt-1 text-base font-semibold tabular-nums text-destructive">
+                    {response.data.slaBreachRatePercent == null
+                      ? '—'
+                      : `${numberFormat.format(response.data.slaBreachRatePercent)}%`}
+                  </dd>
+                </div>
+                <div className="min-w-0 rounded-lg border border-border px-3 py-2.5">
+                  <dt className="text-xs text-muted-foreground">Tỷ lệ báo động giả</dt>
+                  <dd className="mt-1 text-base font-semibold tabular-nums">
+                    {response.data.falseAlarmRatePercent == null
+                      ? '—'
+                      : `${numberFormat.format(response.data.falseAlarmRatePercent)}%`}
+                  </dd>
+                </div>
+              </dl>
             )}
           </StatisticsPanel>
         )}
@@ -214,7 +237,13 @@ export function StatisticsScreen() {
                             Sự cố {item.incidentId.slice(0, 8)}
                           </Link>
                         ) : item.alertId ? (
-                          `Cảnh báo ${item.alertId.slice(0, 8)}`
+                          canOpenAlerts ? (
+                            <Link href="/alerts" className="font-medium text-primary underline">
+                              Cảnh báo {item.alertId.slice(0, 8)}
+                            </Link>
+                          ) : (
+                            `Cảnh báo ${item.alertId.slice(0, 8)}`
+                          )
                         ) : (
                           '—'
                         )}

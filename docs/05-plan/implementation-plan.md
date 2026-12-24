@@ -1011,6 +1011,10 @@ Bảng dưới là dependency tối thiểu dự kiến dựa trên backlog, kh�
 
 ## Out of scope (giai đoạn MVP hiện tại)
 
+**Ngoại lệ được người dùng giao ngày 24/12/2026 — mở rộng sau MVP:** S7.5 (BE+FE) khắc phục độ ổn định nền bản đồ Đường phố (OpenStreetMap chính + tự động fallback Esri World Street Map kèm nhãn `Map chính` / `Map dự phòng`) và bổ sung lớp phủ giao thông + dẫn đường giao thông thời gian thực `Unit / GPS → Incident` trên `/map` (SOC) và `/my-tasks/[id]` (`RESPONDER`) qua TomTom API proxy tại Backend (`/api/v1/routing/status`, `/directions`, `/traffic-tiles/:z/:x/:y`). Không thay đổi schema CSDL hoặc thuật toán gợi ý Haversine `S5.3`; `TOMTOM_API_KEY` chỉ lưu ở Backend và là dependency tích hợp cho nghiệm thu giao thông live (không chặn nền bản đồ Đường phố hoặc kiểm thử cô lập với mock upstream). Trạng thái theo dõi tại Execution Plans.
+
+**Ngoại lệ được người dùng giao ngày 22/12/2026 — mở rộng sau MVP:** S1.6 (BE+FE) đổi/quên/khôi phục mật khẩu và S2.4 (BE+FE) ADMIN đặt lại mật khẩu. Dependency phát triển: E1/E2, SMTP adapter, migration password_version/password_reset_tokens. AC: đủ 4 endpoint theo API Contract; không tiết lộ email/token; token một lần/hết hạn; khóa tài khoản/scope/RBAC; thu hồi mọi phiên; UI loading/error/success và đăng nhập lại. SMTP thật là dependency nghiệm thu email, không chặn triển khai/test cô lập. Không thay đổi AC hoặc tiến độ các Story gốc; trạng thái ở Execution Plans.
+
 Các mục thuộc mức `Could` hoặc chưa được đặc tả endpoint/schema chi tiết trong `api-contract.md` và `functional-requirements-summary.md` sẽ tách thành giai đoạn sau:
 
 - Gộp hai sự cố trùng nhau (`FR-INC-08` — chưa có endpoint độc lập, không nhầm với gộp Alert ở S3.5).

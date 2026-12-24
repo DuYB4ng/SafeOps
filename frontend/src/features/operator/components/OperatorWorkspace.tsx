@@ -84,7 +84,6 @@ function OperatorShell({ children, preview }: { children: ReactNode; preview: bo
         inert={narrow && !mobileOpen}
       >
         <DashboardSidebar
-          role={role}
           items={navItems}
           activeId={activeItem?.id ?? ''}
           onNavigate={() => setMobileOpen(false)}

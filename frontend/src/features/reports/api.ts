@@ -1,6 +1,6 @@
 import { apiClient } from '@/services/auth.service';
 import type { LiveReport, ReportDraft } from '@/types/reports';
-import { UTH_MAIN_CAMPUS } from '@/lib/locations';
+import { reportsReadApi } from '@/services/reports-read.service';
 
 export type ReportIncidentType = { id: string; code: string; name: string };
 
@@ -8,18 +8,8 @@ export const reportApi = {
   types(signal?: AbortSignal) {
     return apiClient.request<ReportIncidentType[]>('/incident-types', { signal, notify: false });
   },
-  list(query: URLSearchParams, signal?: AbortSignal) {
-    return apiClient.requestPaginated<LiveReport>(`/alerts/my-reports?${query}`, {
-      signal,
-      notify: false,
-    });
-  },
-  detail(id: string, signal?: AbortSignal) {
-    return apiClient.request<LiveReport>(`/alerts/${encodeURIComponent(id)}`, {
-      signal,
-      notify: false,
-    });
-  },
+  list: reportsReadApi.list,
+  detail: reportsReadApi.detail,
   image(id: string, signal?: AbortSignal) {
     return apiClient.requestBlob(`/uploads/${encodeURIComponent(id)}`, { signal, notify: false });
   },
@@ -34,15 +24,13 @@ export const reportApi = {
     return id;
   },
   create(draft: ReportDraft, attachmentIds: string[], incidentTypeId?: string) {
+    if (draft.locationSelected === false) throw new Error('Vui lòng chọn vị trí sự cố.');
     return apiClient.request<LiveReport>('/alerts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         description: `${draft.title.trim()}\n\n${draft.description.trim()}`,
-        locationDescription: [
-          draft.address?.trim() ?? (draft.building === 'uth' ? UTH_MAIN_CAMPUS.address : ''),
-          draft.location.trim(),
-        ]
+        locationDescription: [draft.address?.trim() ?? '', draft.location.trim()]
           .filter(Boolean)
           .join(' · '),
         latitude: draft.latitude,

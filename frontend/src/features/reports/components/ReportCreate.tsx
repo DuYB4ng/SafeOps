@@ -4,11 +4,11 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {
   AlertTriangle,
+  ArrowLeft,
   Building2,
   Camera,
   ChevronRight,
   FileText,
-  House,
   Info,
   LocateFixed,
   MapPin,
@@ -38,11 +38,9 @@ import {
 import { SeverityBadge } from '@/components/common/SeverityBadge';
 import { EvidenceUploader } from '@/components/common/EvidenceUploader';
 import { LocationPickerMap } from '@/components/common/LocationPickerMap';
-import { UTH_MAIN_CAMPUS } from '@/lib/locations';
 import { useImageAttachments } from '@/hooks/useImageAttachments';
 import type { IncidentPriority } from '@/types/enums';
 import { useReportForm } from '../hooks/useReportForm';
-import { ReporterContact } from './ReporterContact';
 
 const priorities: readonly { value: IncidentPriority; label: string }[] = [
   { value: 'LOW', label: 'Bình thường' },
@@ -55,7 +53,8 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
   const form = useReportForm(initialUrgency);
   const attachments = useImageAttachments();
   const critical = form.values.priority === 'CRITICAL';
-  const buildingName = form.values.building === 'uth' ? UTH_MAIN_CAMPUS.name : 'Vị trí khác';
+  const selected = form.values.locationSelected !== false;
+  const buildingName = selected ? 'Vị trí đã chọn' : 'Chưa chọn vị trí';
   return (
     <div className="reporter-create">
       <div className="reporter-friendly-guide">
@@ -64,11 +63,10 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
           <strong>Hướng dẫn gửi phản ánh:</strong> Mô tả rõ sự việc, chọn vị trí và bổ sung ảnh khi
           bạn ở nơi an toàn.
         </p>
-        <ReporterContact label="Liên hệ BQL" />
       </div>
       <nav className="reporter-breadcrumb" aria-label="Đường dẫn">
-        <Link href="/">
-          <House size={12} />
+        <Link href="/" className="safeops-back-control">
+          <ArrowLeft aria-hidden="true" />
           Báo cáo của tôi
         </Link>
         <ChevronRight size={12} />
@@ -241,23 +239,8 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
             <div className="reporter-building-fields">
               <h3>
                 <Building2 size={14} />
-                Chi tiết vị trí trong tòa nhà
+                Chi tiết vị trí sự cố
               </h3>
-              <div className="reporter-field">
-                <Label htmlFor="report-building">Chọn địa điểm</Label>
-                <Select
-                  value={form.values.building}
-                  onValueChange={(value) => form.selectBuilding(value)}
-                >
-                  <SelectTrigger id="report-building">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="uth">{UTH_MAIN_CAMPUS.name}</SelectItem>
-                    <SelectItem value="custom">Vị trí khác</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
               <div className="reporter-field">
                 <Label htmlFor="report-address">Địa chỉ đường / khu vực</Label>
                 <Input
@@ -339,19 +322,26 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
             </div>
             <div className="reporter-location-map">
               <LocationPickerMap
-                value={form.values}
-                zoom={17}
+                value={selected ? form.values : null}
+                zoom={selected ? 17 : 13}
                 height={320}
-                onChange={(point) => form.selectBuilding('custom', point)}
+                onChange={form.selectLocation}
               />
               <p className="reporter-map-coordinates" aria-live="polite">
                 <LocateFixed size={12} />
-                {form.values.latitude.toFixed(5)}, {form.values.longitude.toFixed(5)}
+                {selected
+                  ? `${form.values.latitude.toFixed(5)}, ${form.values.longitude.toFixed(5)}`
+                  : 'Chưa chọn vị trí sự cố'}
               </p>
             </div>
-            <Button type="button" variant="outline" onClick={() => form.selectBuilding('uth')}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!selected && !form.locating}
+              onClick={() => form.selectLocation(null)}
+            >
               <MapPin size={15} />
-              Về vị trí UTH
+              Xóa vị trí đã chọn
             </Button>
             <div className="reporter-reassurance">
               <ShieldCheck size={28} />
@@ -366,7 +356,9 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
           </section>
         </div>
         <div className="reporter-action-dock">
-          <Link href="/">← Quay lại</Link>
+          <Link href="/" className="safeops-back-control">
+            <ArrowLeft aria-hidden="true" /> Quay lại
+          </Link>
           <div>
             <Button type="button" variant="outline" onClick={form.saveDraft}>
               <Save size={15} />

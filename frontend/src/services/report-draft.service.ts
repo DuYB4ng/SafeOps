@@ -1,4 +1,5 @@
 import type { ReportDraft } from '@/types/reports';
+import { DEFAULT_MAP_CENTER } from '@/lib/locations';
 
 const draftKey = 'safeops:report-draft:v1';
 
@@ -38,7 +39,11 @@ export function readReportDraft(): ReportDraft | null {
     return null;
   return {
     ...value,
-    address: typeof value.address === 'string' ? value.address : undefined,
-    building: ['uth', 'custom'].includes(String(value.building)) ? value.building : 'custom',
+    // Legacy preset drafts do not prove the reporter chose an incident location.
+    ...(value.building === 'uth' ? DEFAULT_MAP_CENTER : {}),
+    address:
+      value.building === 'uth' ? '' : typeof value.address === 'string' ? value.address : undefined,
+    building: 'custom',
+    locationSelected: value.building !== 'uth' && value.locationSelected !== false,
   } as ReportDraft;
 }

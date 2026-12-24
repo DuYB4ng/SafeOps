@@ -5,6 +5,7 @@ import type {
   LoginRequest,
   LoginResponse,
   RegisterRequest,
+  UpdateProfileRequest,
 } from '@/types/auth';
 import { ApiError, createApiClient } from './api-client';
 import { createAuthSession, type AuthSession } from './auth-session';
@@ -143,7 +144,7 @@ export function createAuthService({
     loginFlight = promise;
     return promise;
   }
-  async function performLogout() {
+  async function performLogout(passwordChanged = false) {
     const token = session.getSnapshot().accessToken;
     const flight = refreshFlight?.promise;
     const pendingLogin = loginFlight;
@@ -161,6 +162,10 @@ export function createAuthService({
             : {},
       });
     } catch (error) {
+      // Password changes deliberately revoke this access token before Socket
+      // invalidation arrives. The proxy still clears its HttpOnly cookie.
+      if (passwordChanged && error instanceof ApiError && [401, 403].includes(error.statusCode))
+        return;
       if (error instanceof ApiError)
         notify(
           new ApiError(
@@ -174,9 +179,9 @@ export function createAuthService({
       latestIssuedToken = null;
     }
   }
-  function logout() {
+  function logout(passwordChanged = false) {
     if (logoutFlight) return logoutFlight;
-    const promise = performLogout().finally(() => {
+    const promise = performLogout(passwordChanged).finally(() => {
       if (logoutFlight === promise) logoutFlight = null;
     });
     logoutFlight = promise;
@@ -207,7 +212,21 @@ export function createAuthService({
     session.authenticate(token, user, revision);
     return user;
   }
-  return { session, api, register, login, logout, refresh, restore, getMe };
+  async function updateMe(values: UpdateProfileRequest): Promise<AuthUser> {
+    const revision = session.getRevision();
+    const user = await profileClient.request<AuthUser>('/me', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(values),
+      notify: false,
+    });
+    if (session.getRevision() !== revision) throw changed();
+    const token = session.getSnapshot().accessToken;
+    if (!token) throw changed();
+    session.authenticate(token, user, revision);
+    return user;
+  }
+  return { session, api, register, login, logout, refresh, restore, getMe, updateMe };
 }
 
 // This instance is consumed by client components. No tokens are persisted in browser storage.

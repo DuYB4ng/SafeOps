@@ -8,10 +8,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
+import { IncidentStatusBadge } from '@/components/common/IncidentStatusBadge';
 import { LocationPickerMap } from '@/components/common/LocationPickerMap';
 import { useAuth } from '@/hooks/useAuth';
 import { queryKeys } from '@/lib/query-keys';
 import { ApiError } from '@/services/api-client';
+import { incidentsReadApi } from '@/services/incidents-read.service';
+import { formatDateTimeVN } from '@/lib/datetime';
+import { INCIDENT_STATUS_LABELS } from '@/lib/incident-labels';
 import type { LiveReport } from '@/types/reports';
 import { reportApi } from '../api';
 import { formatReportTime } from '../presentation';
@@ -77,7 +81,7 @@ export function ReportDetailScreen({ reportId }: { reportId: string }) {
   return (
     <div className="reporter-create">
       <nav className="reporter-breadcrumb" aria-label="Đường dẫn">
-        <Link href="/">
+        <Link href="/" className="safeops-back-control">
           <ArrowLeft size={14} /> Báo cáo của tôi
         </Link>
         <span>/ Chi tiết báo cáo</span>
@@ -106,6 +110,7 @@ function ReportContent({ report }: { report: LiveReport }) {
     <article className="reporter-live-detail space-y-5">
       <header className="reporter-live-panel border-t-4 border-t-primary">
         <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-muted-foreground">Trạng thái tiếp nhận</span>
           <Badge>{alertLabels[report.status]}</Badge>
           {report.priority && <SeverityBadge priority={report.priority} />}
         </div>
@@ -125,6 +130,7 @@ function ReportContent({ report }: { report: LiveReport }) {
           </span>
         </div>
       </header>
+      {report.incidentId && <ReportResolution incidentId={report.incidentId} />}
       <div className="reporter-live-panel grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-8">
         <section className="min-w-0">
           <h2 className="flex items-center gap-2 text-base font-semibold">
@@ -179,6 +185,77 @@ function ReportContent({ report }: { report: LiveReport }) {
         </section>
       </div>
     </article>
+  );
+}
+
+function ReportResolution({ incidentId }: { incidentId: string }) {
+  const { user } = useAuth();
+  const query = useQuery({
+    queryKey: [...queryKeys.incidents.detail(incidentId), 'reporter', user?.id],
+    queryFn: ({ signal }) => incidentsReadApi.detail(incidentId, { signal, notify: false }),
+    enabled: user?.role === 'REPORTER',
+    retry: false,
+  });
+  const unavailable =
+    query.error instanceof ApiError && [403, 404].includes(query.error.statusCode);
+  return (
+    <section className="reporter-live-panel space-y-4" aria-label="Tiến độ và kết quả xử lý">
+      <h2 className="text-base font-semibold">Tiến độ và kết quả xử lý</h2>
+      {query.isPending && <p role="status">Đang tải thông tin xử lý…</p>}
+      {query.isError && (
+        <div role="alert" className="space-y-2 text-sm">
+          <p>
+            {unavailable ? 'Thông tin xử lý chưa khả dụng.' : 'Không tải được thông tin xử lý.'}
+          </p>
+          <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+            Thử lại
+          </Button>
+        </div>
+      )}
+      {query.data && (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-medium">{query.data.code}</span>
+            <IncidentStatusBadge
+              status={query.data.status}
+              label={INCIDENT_STATUS_LABELS[query.data.status]}
+            />
+          </div>
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            {(
+              [
+                ['Đã xác nhận', query.data.confirmedAt],
+                ['Hoàn tất xử lý', query.data.resolvedAt],
+                ['Đóng hồ sơ', query.data.closedAt],
+              ] as const
+            )
+              .filter(([, at]) => at)
+              .map(([label, at]) => (
+                <div key={label}>
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="mt-1">{formatDateTimeVN(at!)}</dd>
+                </div>
+              ))}
+          </dl>
+          {query.data.resolutionNote && (
+            <div className="rounded-lg bg-muted p-4 text-sm">
+              <h3 className="font-semibold">Kết quả xử lý</h3>
+              <p className="mt-2 whitespace-pre-wrap break-words leading-6">
+                {query.data.resolutionNote}
+              </p>
+            </div>
+          )}
+          {query.data.cancelReason && (
+            <p className="whitespace-pre-wrap break-words text-sm">
+              Lý do hủy: {query.data.cancelReason}
+            </p>
+          )}
+          {!query.data.resolutionNote && !query.data.cancelReason && (
+            <p className="text-sm text-muted-foreground">Chưa có kết quả xử lý được cập nhật.</p>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 

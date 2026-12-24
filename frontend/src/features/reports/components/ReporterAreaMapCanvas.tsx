@@ -4,42 +4,31 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { GeoPoint } from '@/types/geo';
-import { UTH_MAIN_CAMPUS } from '@/lib/locations';
-import type { AreaMapExample } from '../area-map-fixtures';
+import { DEFAULT_MAP_CENTER } from '@/lib/locations';
 
 type Props = {
   center: GeoPoint;
   radius: number;
-  examples: readonly AreaMapExample[];
-  selectedId: string | null;
   onCenterChange: (point: GeoPoint) => void;
-  onSelect: (id: string) => void;
 };
 
-export default function ReporterAreaMapCanvas({
-  center,
-  radius,
-  examples,
-  selectedId,
-  onCenterChange,
-  onSelect,
-}: Props) {
+export default function ReporterAreaMapCanvas({ center, radius, onCenterChange }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const tilesRef = useRef<L.TileLayer | null>(null);
-  const callbacks = useRef({ onCenterChange, onSelect });
+  const callbacks = useRef({ onCenterChange });
   const [tileError, setTileError] = useState(false);
   const { latitude, longitude } = center;
 
   useEffect(() => {
-    callbacks.current = { onCenterChange, onSelect };
-  }, [onCenterChange, onSelect]);
+    callbacks.current = { onCenterChange };
+  }, [onCenterChange]);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
     const map = L.map(container, {
-      center: [UTH_MAIN_CAMPUS.latitude, UTH_MAIN_CAMPUS.longitude],
+      center: [DEFAULT_MAP_CENTER.latitude, DEFAULT_MAP_CENTER.longitude],
       zoom: 15,
       zoomControl: true,
       scrollWheelZoom: false,
@@ -97,41 +86,6 @@ export default function ReporterAreaMapCanvas({
       map.removeLayer(marker);
     };
   }, [latitude, longitude, radius]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const layer = L.layerGroup().addTo(map);
-    examples.forEach((item) => {
-      const marker = L.marker([item.latitude, item.longitude], {
-        title: item.title,
-        keyboard: true,
-        bubblingMouseEvents: false,
-        icon: L.divIcon({
-          className: `area-incident-marker${selectedId === item.id ? ' is-selected' : ''}`,
-          html: `<span class="area-incident-dot" data-priority="${item.priority}">!</span>`,
-          iconSize: [30, 30],
-          iconAnchor: [15, 15],
-        }),
-      });
-      const label = document.createElement('span');
-      label.textContent = item.title;
-      marker.bindTooltip(label);
-      marker.on('click', () => callbacks.current.onSelect(item.id));
-      marker.addTo(layer);
-      if (selectedId === item.id) marker.openTooltip();
-    });
-    return () => {
-      layer.clearLayers();
-      map.removeLayer(layer);
-    };
-  }, [examples, selectedId]);
-
-  useEffect(() => {
-    const selected = examples.find((item) => item.id === selectedId);
-    if (selected)
-      mapRef.current?.panTo([selected.latitude, selected.longitude], { animate: false });
-  }, [examples, selectedId]);
 
   return (
     <div className="area-map-canvas">

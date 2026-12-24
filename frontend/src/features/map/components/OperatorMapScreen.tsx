@@ -47,7 +47,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { useUiStore } from '@/stores/ui.store';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
-import { isImplementedRoute } from '@/lib/permissions';
+import { isImplementedRoute, ROLE_DEFAULT_ROUTE } from '@/lib/permissions';
 import { mapCategories } from '../config';
 import { mapStatusLabels, mapUnitLabels } from '../presentation';
 import { useOperatorMap } from '../hooks/useOperatorMap';
@@ -110,10 +110,17 @@ export function OperatorMapScreen() {
         onClick={() => setNavOpen(false)}
       />
       <DashboardSidebar
-        role={role}
         className="operator-map-sidebar"
         activeId="map"
         items={navItems}
+        header={
+          <Link href={ROLE_DEFAULT_ROUTE[role]} className="operator-map-brand">
+            <Shield size={28} aria-hidden="true" />
+            <span>
+              SafeOps<small>SECURITY OPERATIONS</small>
+            </span>
+          </Link>
+        }
         onNavigate={(id) => {
           setNavOpen(false);
           const target = navItems.find((item) => item.id === id);
@@ -351,6 +358,8 @@ export function OperatorMapScreen() {
           selectedId={state.selected?.id ?? null}
           onSelect={state.selectIncident}
           onUnitSelect={onUnitSelect}
+          enableTraffic
+          activeRoute={state.activeRoute}
         />
         <div className="operator-map-toolbar">
           {!panelOpen && (
@@ -480,6 +489,16 @@ export function OperatorMapScreen() {
             incident={state.selected}
             detail={state.selectedDetail}
             loading={state.detailLoading}
+            units={state.allUnits}
+            routeUnitId={state.routeUnitId}
+            onSelectRouteUnit={(unitId) => {
+              if (unitId) state.setShowUnits(true);
+              state.setRouteUnitId(unitId);
+            }}
+            activeRoute={state.activeRoute}
+            routeLoading={state.routeLoading}
+            routeError={state.routeError}
+            onRetryRoute={state.retryRoute}
             onClose={() => state.selectIncident(null)}
             onSuggest={(trigger) => {
               setDispatchTrigger(trigger);
@@ -550,6 +569,19 @@ export function OperatorMapScreen() {
           <p className="text-sm leading-6 text-muted-foreground">
             {selectedUnit && mapUnitLabels[selectedUnit.status]} · {selectedUnit?.assignment}
           </p>
+          {selectedUnit && state.selected && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                state.setShowUnits(true);
+                state.setRouteUnitId(selectedUnit.id);
+                setUnitId(null);
+              }}
+            >
+              Xem lộ trình tới #{state.selected.code}
+            </Button>
+          )}
         </DialogContent>
       </Dialog>
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>

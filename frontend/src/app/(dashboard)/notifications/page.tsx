@@ -1,14 +1,15 @@
 import { Suspense } from 'react';
 import { RolePreviewBoundary } from '@/components/common/RolePreviewBoundary';
-import { NotificationsScreen } from '@/features/notifications/components/NotificationsScreen';
+import { AppShellLoadingFallback } from '@/components/layout/AppShellLoadingFallback';
+import { NotificationWorkspace } from './NotificationWorkspace';
 import { OperatorPage } from '@/features/operator/components/OperatorPage';
 
 export default function NotificationsPage() {
   return (
-    <Suspense fallback={<p role="status">Đang tải…</p>}>
+    <Suspense fallback={<AppShellLoadingFallback title="Thông báo" />}>
       <RolePreviewBoundary
         preview={<OperatorPage screen="notifications" />}
-        fallback={<NotificationsScreen />}
+        fallback={<NotificationWorkspace />}
       />
     </Suspense>
   );

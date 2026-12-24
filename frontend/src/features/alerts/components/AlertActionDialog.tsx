@@ -1,5 +1,7 @@
 'use client';
 
+import '../alert-actions.css';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import Image from 'next/image';
@@ -41,6 +43,13 @@ export const alertActionLabels: Record<AlertAction, string> = {
   CONFIRM: 'Xác nhận',
   DISMISS: 'Loại bỏ',
   MERGE: 'Gộp',
+};
+
+export const alertActionButtonStyles: Record<AlertAction, string> = {
+  CONFIRM: 'safeops-alert-action safeops-alert-confirm',
+  MERGE: 'safeops-alert-action safeops-alert-merge',
+  DISMISS:
+    'min-h-10 border-destructive/30 bg-destructive/10 px-3 font-semibold text-destructive hover:bg-destructive/20 hover:text-destructive',
 };
 
 export type AlertResolution = {
@@ -547,7 +556,7 @@ export function AlertActionDialog({
               ref={previewBack}
               type="button"
               variant="outline"
-              className="justify-self-start"
+              className="safeops-back-control justify-self-start"
               onClick={closePreview}
             >
               ← Quay lại báo cáo
@@ -615,7 +624,11 @@ export function AlertActionDialog({
               <Button type="button" variant="outline" disabled={execute.isPending} onClick={close}>
                 Hủy
               </Button>
-              <Button type="submit" disabled={execute.isPending}>
+              <Button
+                type="submit"
+                className={alertActionButtonStyles[action]}
+                disabled={execute.isPending}
+              >
                 {alertActionLabels[action]}
               </Button>
             </DialogFooter>
