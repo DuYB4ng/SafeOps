@@ -1,5 +1,17 @@
 # Hợp đồng API (API Contract) — SafeOps REST API
 
+## Nền bản đồ ổn định & Dẫn đường giao thông thời gian thực — S7.5 (người dùng duyệt 24/12/2026)
+
+- **Phạm vi triển khai (`/map` & `/my-tasks/[id]`):** Khắc phục tình trạng một số mạng/trình duyệt bị `tile.openstreetmap.org` chặn nền Đường phố, đồng thời bổ sung lớp phủ mật độ giao thông trực tuyến (Live Traffic Flow) và dẫn đường theo giao thông thời gian thực giữa Lực lượng (`Unit` / GPS thiết bị) và Sự cố (`Incident`) trên trang điều hành `/map` lẫn trang nhiệm vụ hiện trường `/my-tasks/[id]` (`RESPONDER`) thông qua **TomTom API**. Không thay đổi schema CSDL (giữ nguyên các bảng hiện hữu), không thay đổi thuật toán gợi ý Haversine `GET /api/v1/units/suggestions` (`S5.3`).
+- **Nền bản đồ Đường phố (`streets`):** Frontend giữ **OpenStreetMap** (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`) làm nguồn Đường phố chính để có dữ liệu đường phố TP.HCM mới nhất, đồng thời **tự động fallback sang Esri World Street Map** (`https://services.arcgisonline.com/arcgis/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}`) khi nguồn chính báo `tileerror` (hiển thị nhãn `Map chính · OpenStreetMap` / `Map dự phòng · Esri`); giữ nguyên tùy chọn chuyển sang nền **Vệ tinh** (`Esri World Imagery`). Nền Đường phố không phụ thuộc `TOMTOM_API_KEY`.
+- **Bảo mật khóa TomTom qua Backend Proxy (`/api/v1/routing`):** Khóa `TOMTOM_API_KEY` chỉ khai báo ở `backend/.env` (tuyệt đối không đặt ở `NEXT_PUBLIC_*`, không ghi vào log hoặc thông điệp lỗi trả về client). Toàn bộ 3 endpoint yêu cầu Bearer JWT với vai trò `OPERATOR`, `COMMANDER`, `ADMIN` hoặc `RESPONDER` (chỉ `REPORTER` nhận `403 FORBIDDEN_ROLE`):
+  - `GET /api/v1/routing/status`: Trả `200 OK` `{ provider: "TOMTOM", enabled: boolean }` để giao diện bản đồ biết trạng thái cấu hình dịch vụ giao thông mà không phát sinh lỗi 503 hàng loạt khi chưa cấu hình khóa.
+  - `GET /api/v1/routing/directions`: Query strict `{ originLat, originLng, destinationLat, destinationLng }`; gọi TomTom Calculate Route (`traffic=true`, `travelMode=car`, `routeType=fastest`, `computeTravelTimeFor=all`), cache bộ nhớ ngắn hạn 45 giây (làm tròn 5 chữ số thập phân `~1.1m`, giới hạn tối đa 200 mục). Trả lộ trình `coordinates` (`[lat, lng][]`), `distanceMeters`, `travelTimeSeconds`, `noTrafficTravelTimeSeconds`, `trafficDelaySeconds`, `congestionLevel` (`CLEAR` | `MODERATE` | `HEAVY`), `departureTime`, `arrivalTime`.
+  - `GET /api/v1/routing/traffic-tiles/:z/:x/:y`: Proxy ảnh PNG `256x256` lớp mật độ giao thông TomTom (`relative0`) với kiểm định số nguyên `z` (`6..19`), `x` và `y` (`0..2^z - 1`), cache bộ nhớ 60 giây (tối đa 500 tile), trả `Content-Type: image/png` và `Cache-Control: private, max-age=60`. Frontend tải tile qua `apiClient.requestBlob` kèm Bearer JWT và tự hủy request khi kéo/đóng lớp.
+- **Trải nghiệm dẫn đường trên `/map` & `/my-tasks/[id]`:**
+  - Trên `/map` (`OPERATOR`, `COMMANDER`, `ADMIN`): Khi chọn một Sự cố, có thể bấm xem lộ trình thực tế của lực lượng đã nhận lệnh điều phối hoặc chọn thử lực lượng sẵn sàng có tọa độ để ước lượng ETA trước khi giao lệnh.
+  - Trên `/my-tasks/[id]` (`RESPONDER`): Tại khối _Vị trí hiện trường_, lực lượng hiện trường có thể xem nền Đường phố (kèm fallback Esri) / Vệ tinh, bật lớp phủ `Giao thông`, bấm tính lộ trình & ETA kẹt xe từ **GPS thiết bị hiện tại** hoặc từ **tọa độ ca trực của đơn vị mình** (`GET /api/v1/units/:unitId`) tới tọa độ sự cố, kèm liên kết mở nhanh Google Maps dẫn đường giọng nói trên di động. Khi chưa cấu hình `TOMTOM_API_KEY` hoặc TomTom lỗi (`503 TRAFFIC_ROUTING_UNAVAILABLE`), giao diện hiển thị trạng thái lỗi rõ ràng kèm nút thử lại, tuyệt đối không bịa tuyến đường hoặc ETA giả.
+
 ## Cập nhật hồ sơ Reporter — S1.4 / S3.2 (người dùng duyệt 23/12/2026)
 
 - `PATCH /api/v1/auth/me`: JWT, chỉ REPORTER, cập nhật chính tài khoản từ phiên xác thực; không nhận ID từ client. Request chỉ có `fullName?`, `phone?`; ít nhất một trường. `fullName` trim, 1–255 ký tự, không nhận null. `phone` trim, theo regex hiện hành `^\+?[0-9 ()-]{3,20}$`; null để xóa. Field lạ (email, role, isActive, unitId, password, id) trả 400 `VALIDATION_FAILED`.
@@ -278,6 +290,16 @@ Giao lệnh chỉ cho Incident CONFIRMED/DISPATCHED/IN_PROGRESS và Unit AVAILAB
 | Phương thức | Đường dẫn        | Vai trò | Mô tả                               |
 | ----------- | ---------------- | ------- | ----------------------------------- |
 | `GET`       | `/api/v1/health` | Public  | Kiểm tra kết nối dịch vụ & Database |
+
+---
+
+### 3.12 Dẫn đường & Giao thông thời gian thực (`/api/v1/routing`)
+
+| Phương thức | Đường dẫn                                | Vai trò                               | Mô tả                                                         |
+| ----------- | ---------------------------------------- | ------------------------------------- | ------------------------------------------------------------- |
+| `GET`       | `/api/v1/routing/status`                 | OPERATOR, COMMANDER, ADMIN, RESPONDER | Kiểm tra trạng thái cấu hình dịch vụ giao thông TomTom        |
+| `GET`       | `/api/v1/routing/directions`             | OPERATOR, COMMANDER, ADMIN, RESPONDER | Tính lộ trình đường bộ, ETA và độ trễ kẹt xe thời gian thực   |
+| `GET`       | `/api/v1/routing/traffic-tiles/:z/:x/:y` | OPERATOR, COMMANDER, ADMIN, RESPONDER | Proxy ảnh tile lớp phủ mật độ giao thông thời gian thực (PNG) |
 
 ---
 
@@ -865,21 +887,108 @@ SLA dùng hai đồng hồ theo SRS/ERD: Alert NEW từ `receivedAt` (priority n
 
 Để badge tồn tại sau reload, `GET /alerts` bổ sung `confirmSlaBreachedAt: ISO8601|null`, `GET /incidents` bổ sung `dispatchSlaBreachedAt: ISO8601|null` (detail đã có). Giữ nguyên RBAC/scope và các trường hiện có. Scheduler đánh thức mỗi giây, chỉ quét DB khi đủ `SLA_CHECK_INTERVAL_SECONDS`; không chạy chồng một tick đang xử lý.
 
+### 4.8 Module Routing & Live Traffic (S7.5 — 24/12/2026)
+
+Module chỉ đọc, không ghi cơ sở dữ liệu và không phát sự kiện Socket.IO. Mọi endpoint yêu cầu Bearer JWT của `OPERATOR`, `COMMANDER`, `ADMIN` hoặc `RESPONDER` (`REPORTER` nhận `403 FORBIDDEN_ROLE`). Biến môi trường cấu hình tại `backend/.env`:
+
+- `TOMTOM_API_KEY` (tùy chọn khi khởi động dev/test, bắt buộc khi sử dụng tính năng giao thông thật): khóa API TomTom, chỉ lưu ở máy chủ Backend.
+- `TOMTOM_TIMEOUT_MS` (tùy chọn, mặc định `8000`, khoảng hợp lệ `1000..30000`): thời gian chờ tối đa khi gọi upstream TomTom.
+
+#### `GET /api/v1/routing/status`
+
+Không nhận query parameter (gửi query lạ trả `400 VALIDATION_FAILED`). Trả trạng thái sẵn sàng của khóa cấu hình mà không tiêu tốn hạn ngạch upstream.
+
+- **Response `200 OK`:**
+
+```json
+{
+  "statusCode": 200,
+  "data": {
+    "provider": "TOMTOM",
+    "enabled": true
+  }
+}
+```
+
+#### `GET /api/v1/routing/directions`
+
+- **Query Params (bắt buộc cả 4 tham số, strict DTO):**
+  - `originLat`: số thực trong `[-90, 90]` (vĩ độ xuất phát — ví dụ vị trí Lực lượng).
+  - `originLng`: số thực trong `[-180, 180]` (kinh độ xuất phát).
+  - `destinationLat`: số thực trong `[-90, 90]` (vĩ độ đích — ví dụ vị trí Sự cố).
+  - `destinationLng`: số thực trong `[-180, 180]` (kinh độ đích).
+- **Quy tắc xử lý & Phân mức kẹt xe:**
+  - Nếu khoảng cách Haversine giữa điểm đầu và điểm cuối nhỏ hơn `10` mét, trả `422 INVALID_ROUTE_POINTS` (không gọi upstream).
+  - Giới hạn tần suất: tối đa `30` yêu cầu / phút / IP cho endpoint `directions`; vượt ngưỡng trả `429 RATE_LIMIT_EXCEEDED`.
+  - Kết quả thành công được lưu cache ngắn hạn trong bộ nhớ `45` giây theo cặp tọa độ làm tròn 5 chữ số thập phân (`~1.1m`), giới hạn tối đa `200` bản ghi để bảo vệ bộ nhớ và hạn ngạch.
+  - `trafficDelaySeconds = max(0, rawTrafficDelaySeconds)`; `noTrafficTravelTimeSeconds = max(0, travelTimeSeconds - trafficDelaySeconds)` nếu upstream không trả riêng trường không kẹt xe.
+  - Phân mức `congestionLevel`:
+    - `HEAVY`: `trafficDelaySeconds >= 300` hoặc (`noTrafficTravelTimeSeconds > 0` và `trafficDelaySeconds / noTrafficTravelTimeSeconds >= 0.5`).
+    - `MODERATE`: chưa tới `HEAVY`, và (`trafficDelaySeconds >= 60` hoặc (`noTrafficTravelTimeSeconds > 0` và `trafficDelaySeconds / noTrafficTravelTimeSeconds >= 0.2`)).
+    - `CLEAR`: các trường hợp còn lại.
+- **Response `200 OK`:**
+
+```json
+{
+  "statusCode": 200,
+  "data": {
+    "provider": "TOMTOM",
+    "distanceMeters": 3420,
+    "travelTimeSeconds": 540,
+    "noTrafficTravelTimeSeconds": 390,
+    "trafficDelaySeconds": 150,
+    "congestionLevel": "MODERATE",
+    "departureTime": "2026-12-24T04:50:00.000Z",
+    "arrivalTime": "2026-12-24T04:59:00.000Z",
+    "coordinates": [
+      [10.7625, 106.66],
+      [10.7631, 106.6608],
+      [10.764, 106.661]
+    ]
+  }
+}
+```
+
+- **Bảng lỗi `GET /api/v1/routing/directions`:**
+
+| Tình huống                                                       | Phản hồi                                     |
+| ---------------------------------------------------------------- | -------------------------------------------- |
+| Thiếu JWT hoặc sai vai trò (`REPORTER`)                          | `401 UNAUTHORIZED` hoặc `403 FORBIDDEN_ROLE` |
+| Thiếu tọa độ, ngoài biên `[-90..90]`/`[-180..180]` hoặc query lạ | `400 VALIDATION_FAILED`                      |
+| Hai điểm trùng nhau hoặc cách nhau `< 10m`                       | `422 INVALID_ROUTE_POINTS`                   |
+| TomTom báo không tìm được tuyến đường bộ giữa hai điểm           | `422 ROUTE_NOT_FOUND`                        |
+| Vượt ngưỡng gọi API hoặc upstream trả `429`                      | `429 RATE_LIMIT_EXCEEDED`                    |
+| Chưa cấu hình `TOMTOM_API_KEY`, upstream lỗi xác thực/mạng/`5xx` | `503 TRAFFIC_ROUTING_UNAVAILABLE`            |
+
+#### `GET /api/v1/routing/traffic-tiles/:z/:x/:y`
+
+- **Path Params:**
+  - `z`: số nguyên mức thu phóng trong đoạn `[6, 19]`.
+  - `x`, `y`: số nguyên không âm trong đoạn `[0, 2^z - 1]`.
+  - Giá trị ngoài phạm vi, không phải số nguyên hoặc kèm query lạ trả `400 VALIDATION_FAILED`.
+- **Response thành công:** `200 OK`, nội dung nhị phân ảnh `image/png` (`256x256`, kiểu `relative0` của TomTom Traffic Flow), kèm header `Cache-Control: private, max-age=60`. Backend giữ cache ngắn hạn `60` giây trong bộ nhớ (tối đa `500` tile).
+- **Response lỗi:** `401`/`403` theo RBAC; `503 TRAFFIC_ROUTING_UNAVAILABLE` (JSON chuẩn §2.3, không rò rỉ khóa/URL upstream) khi chưa cấu hình `TOMTOM_API_KEY` hoặc upstream lỗi.
+
+---
+
 ## 5. Danh mục mã lỗi nghiệp vụ
 
-| HTTP Code | Error Code                  | Ý nghĩa                                                                     |
-| --------- | --------------------------- | --------------------------------------------------------------------------- |
-| `400`     | `VALIDATION_FAILED`         | Dữ liệu gửi lên sai định dạng hoặc thiếu trường bắt buộc                    |
-| `401`     | `UNAUTHORIZED`              | Token không hợp lệ hoặc đã hết hạn                                          |
-| `403`     | `FORBIDDEN_ROLE`            | Vai trò người dùng không được phép gọi endpoint này                         |
-| `403`     | `FORBIDDEN_SCOPE`           | Không có quyền thao tác trên tài nguyên của người khác / đơn vị khác        |
-| `404`     | `NOT_FOUND`                 | Không tìm thấy thực thể tương ứng                                           |
-| `409`     | `INVALID_TRANSITION`        | Trạng thái chuyển đổi không hợp lệ theo máy trạng thái                      |
-| `409`     | `UNIT_NOT_AVAILABLE`        | Lực lượng được giao hiện không ở trạng thái sẵn sàng (đang bận/ngoại tuyến) |
-| `409`     | `UNIT_HAS_ACTIVE_DISPATCH`  | Lực lượng đang có lệnh điều phối hoạt động, không thể chuyển `OFFLINE`      |
-| `409`     | `INCIDENT_NOT_DISPATCHABLE` | Sự cố không ở trạng thái được phép giao lệnh điều phối                      |
-| `409`     | `CONCURRENT_MODIFICATION`   | Dữ liệu bị thay đổi bởi người khác trong cùng thời điểm (xung đột version)  |
-| `422`     | `REASON_REQUIRED`           | Bắt buộc phải nhập lý do khi thực hiện hành động này                        |
-| `422`     | `RESOLUTION_REQUIRED`       | Bắt buộc phải có kết quả xử lý (`resolutionNote`) khi đóng sự cố            |
-| `422`     | `MISSING_CLASSIFICATION`    | Thiếu thông tin phân loại (loại, mức ưu tiên, vị trí) khi xác nhận          |
-| `429`     | `RATE_LIMIT_EXCEEDED`       | Thao tác gửi quá nhanh (chống spam báo cáo/cảnh báo)                        |
+| HTTP Code | Error Code                    | Ý nghĩa                                                                      |
+| --------- | ----------------------------- | ---------------------------------------------------------------------------- |
+| `400`     | `VALIDATION_FAILED`           | Dữ liệu gửi lên sai định dạng hoặc thiếu trường bắt buộc                     |
+| `401`     | `UNAUTHORIZED`                | Token không hợp lệ hoặc đã hết hạn                                           |
+| `403`     | `FORBIDDEN_ROLE`              | Vai trò người dùng không được phép gọi endpoint này                          |
+| `403`     | `FORBIDDEN_SCOPE`             | Không có quyền thao tác trên tài nguyên của người khác / đơn vị khác         |
+| `404`     | `NOT_FOUND`                   | Không tìm thấy thực thể tương ứng                                            |
+| `409`     | `INVALID_TRANSITION`          | Trạng thái chuyển đổi không hợp lệ theo máy trạng thái                       |
+| `409`     | `UNIT_NOT_AVAILABLE`          | Lực lượng được giao hiện không ở trạng thái sẵn sàng (đang bận/ngoại tuyến)  |
+| `409`     | `UNIT_HAS_ACTIVE_DISPATCH`    | Lực lượng đang có lệnh điều phối hoạt động, không thể chuyển `OFFLINE`       |
+| `409`     | `INCIDENT_NOT_DISPATCHABLE`   | Sự cố không ở trạng thái được phép giao lệnh điều phối                       |
+| `409`     | `CONCURRENT_MODIFICATION`     | Dữ liệu bị thay đổi bởi người khác trong cùng thời điểm (xung đột version)   |
+| `422`     | `REASON_REQUIRED`             | Bắt buộc phải nhập lý do khi thực hiện hành động này                         |
+| `422`     | `RESOLUTION_REQUIRED`         | Bắt buộc phải có kết quả xử lý (`resolutionNote`) khi đóng sự cố             |
+| `422`     | `MISSING_CLASSIFICATION`      | Thiếu thông tin phân loại (loại, mức ưu tiên, vị trí) khi xác nhận           |
+| `422`     | `INVALID_ROUTE_POINTS`        | Điểm xuất phát và điểm đích quá gần nhau (`< 10m`), không cần tính lộ trình  |
+| `422`     | `ROUTE_NOT_FOUND`             | Không tìm thấy tuyến đường bộ khả dụng giữa điểm xuất phát và điểm đích      |
+| `429`     | `RATE_LIMIT_EXCEEDED`         | Thao tác gửi quá nhanh (chống spam báo cáo/cảnh báo/dẫn đường)               |
+| `503`     | `TRAFFIC_ROUTING_UNAVAILABLE` | Dịch vụ dẫn đường/giao thông thời gian thực chưa cấu hình hoặc tạm gián đoạn |

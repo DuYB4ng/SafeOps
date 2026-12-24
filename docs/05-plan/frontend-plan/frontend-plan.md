@@ -1,5 +1,20 @@
 # SafeOps — Frontend Execution Plan (Next.js App Router + TanStack Query + Socket.IO)
 
+## S7.5-FE — Sửa Nền Đường phố & Dẫn đường Giao thông Thời gian thực trên `/map` và `/my-tasks/[id]` (24/12/2026)
+
+Assignee: DuYB4ng (AI hỗ trợ). Status: IN_PROGRESS. UI Status: DONE. Integration Status: IN_PROGRESS. Branch: `feature/map-live-traffic-routing`. Commit/PR: —.
+Scope: Cập nhật nguồn tile Đường phố ổn định (OpenStreetMap chính + tự động fallback Esri World Street Map kèm huy hiệu `Map chính` / `Map dự phòng`); bổ sung dịch vụ `src/services/routing.service.ts`, lớp phủ mật độ giao thông `Giao thông` (tải qua `apiClient.requestBlob` kèm Bearer JWT + `AbortController`), luồng xem/vẽ lộ trình `Unit → Incident` trên `/map`, và khối dẫn đường hiện trường trên `/my-tasks/[id]` cho `RESPONDER` (từ GPS thiết bị hoặc tọa độ đơn vị `GET /units/:unitId` + mở nhanh Google Maps).
+Contract: [`docs/04-api/api-contract.md`](../../04-api/api-contract.md) mục Nền bản đồ ổn định & Dẫn đường giao thông thời gian thực (`§3.12`, `§4.8`, `§5`).
+Development dependency: `/map` (`S7.4`), `/my-tasks/[id]` (`S6.3`–`S6.4`), `apiClient.requestBlob` (`S0.4`) đã sẵn sàng. Integration dependency: `S7.5-BE` (`/api/v1/routing/*`) và `TOMTOM_API_KEY` khi kiểm thử giao thông live.
+
+- [x] Giữ OpenStreetMap làm nguồn Đường phố chính kèm tự động chuyển sang Esri World Street Map khi lỗi tải tile, hiển thị huy hiệu `Map chính · OpenStreetMap` / `Map dự phòng · Esri` (có nút `Thử map chính`); giữ nút chuyển sang nền Vệ tinh.
+- [x] Tạo types & `routingApi` (`status`, `directions`, `trafficTileBlob`) tại `src/types/routing.ts` và `src/services/routing.service.ts` (không import chéo `features/*`).
+- [x] Bổ sung nút bật/tắt lớp `Giao thông` trên `OperationalMapCanvas` (dùng custom `L.GridLayer` gọi `routingApi.trafficTileBlob`, tự hủy request và `URL.revokeObjectURL` khi kéo/tắt lớp) và vẽ `L.polyline` lộ trình theo màu mức độ kẹt xe (`CLEAR` / `MODERATE` / `HEAVY`) kèm nút xóa lộ trình.
+- [x] Trên `MapIncidentSummary` / `OperatorMapScreen`: cho phép bấm xem lộ trình từ đơn vị đã được điều phối tới sự cố đang chọn, từ hộp thoại chi tiết đơn vị trên bản đồ, HOẶC chọn thử một đơn vị có tọa độ để xem quãng đường đường bộ, ETA thực tế và độ trễ kẹt xe; hiển thị lỗi/trạng thái chưa cấu hình rõ ràng kèm nút `Thử lại`, không fallback dữ liệu giả.
+- [x] Bổ sung khối bản đồ & dẫn đường giao thông thời gian thực cho `RESPONDER` trên `/my-tasks/[id]` (`TaskRouteNavigation` + `TaskRouteMapClient`: tính đường từ GPS thiết bị hoặc tọa độ đơn vị `GET /units/:unitId`, bật/tắt lớp `Giao thông` / `Đường phố` / `Vệ tinh` kèm huy hiệu `Map chính`/`Map dự phòng`, hiển thị quãng đường + ETA + độ trễ kẹt xe + nút mở Google Maps, xử lý lỗi GPS/503/422 không fallback giả).
+- [x] PASS `pnpm --dir SafeOps/frontend lint` (0 warning), `typecheck`, `build` và toàn bộ Playwright liên quan (**21/21 PASS** trong `e6-e8-e9.spec.ts` + `operator-map.spec.ts`, cộng **16/16 PASS** `dashboard.spec.ts` + `map-realtime.spec.ts` + `incident-responder-evidence.spec.ts`) trên Next production `3100` ngày 24/12/2026, bao gồm responsive `320px`/`390px`/`1440px`.
+- [ ] Nghiệm thu live với Backend Docker + `TOMTOM_API_KEY` thật và review/merge PR.
+
 ## S3.2-FE follow-up — Chỉnh sửa hồ sơ Reporter (23/12/2026)
 
 Assignee: Người dùng / Codex hỗ trợ. Status: IN_PROGRESS. Branch: `feature/password-management`. Commit/PR: —. Scope: nút Chỉnh sửa thông tin trong profile, chỉ sửa họ tên/SĐT, Lưu/Hủy, lỗi/pending/thành công và đồng bộ phiên/header; email readonly, giữ form mật khẩu. API: PATCH auth/me theo extension đã được người dùng duyệt; bổ sung BE cùng phạm vi vì checkout chỉ có API admin-update. Foundation profile/Auth/Query/proxy đã kiểm tra; dependency endpoint BE/PostgreSQL thật đã nghiệm thu local. UI Status: DONE; Integration Status: VERIFIED local cho riêng follow-up này. Giữ nguyên metadata/Epic khác và thay đổi chưa commit; evidence bên dưới, chưa đủ review/merge/DoD.
@@ -144,6 +159,7 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 | S6.4     | S6.4, S3.1                                         | FE2                      |
 | S7.3     | S7.1, S7.2, S1.2, S1.3                             | FE2                      |
 | S7.4     | S4.2, S5.1, S7.1, S7.2                             | FE2 (map), FE1 (report)  |
+| S7.5     | S7.5, S4.2, S5.1                                   | FE2 (map)                |
 | S8.2     | S8.2, S8.1                                         | FE2 (đề xuất)            |
 | S8.3     | S8.3, S7.2                                         | FE2 (đề xuất)            |
 | S9.1     | S9.1, S8.3; S9.2 cho chart dashboard               | FE2                      |

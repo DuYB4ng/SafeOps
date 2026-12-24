@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Crosshair, Expand, Layers3, LocateFixed, Minus, Plus } from 'lucide-react';
+import { Activity, Crosshair, Expand, Layers3, LocateFixed, Minus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,8 +16,10 @@ import {
 import { SeverityBadge } from '@/components/common/SeverityBadge';
 import { IncidentStatusBadge } from '@/components/common/IncidentStatusBadge';
 import { clusterMapIncidents } from '@/lib/map/geometry';
-import type { MapIncident, MapUnit } from '@/types/map';
 import { OPERATOR_MAP_CENTER as mapCenter } from '@/lib/map/config';
+import { routingApi } from '@/services/routing.service';
+import type { MapIncident, MapUnit } from '@/types/map';
+import type { CongestionLevel, MapActiveRoute } from '@/types/routing';
 import './OperationalMapCanvas.css';
 
 type LeafletCanvasProps = {
@@ -28,6 +30,21 @@ type LeafletCanvasProps = {
   onSelect: (id: string | null) => void;
   onUnitSelect: (id: string) => void;
   fitOnLoad?: boolean;
+  enableTraffic?: boolean;
+  activeRoute?: MapActiveRoute | null;
+};
+
+type StreetSource = 'osm' | 'esri';
+
+type TrafficTileElement = HTMLImageElement & {
+  __abort?: AbortController;
+  __objectUrl?: string;
+};
+
+const ROUTE_COLORS: Record<CongestionLevel, string> = {
+  CLEAR: '#16a34a',
+  MODERATE: '#d97706',
+  HEAVY: '#dc2626',
 };
 
 function markerContent(className: string, symbol: string, label?: string) {
@@ -54,14 +71,21 @@ export default function LeafletCanvas({
   onSelect,
   onUnitSelect,
   fitOnLoad = false,
+  enableTraffic = false,
+  activeRoute = null,
 }: LeafletCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const [basemap, setBasemap] = useState<'streets' | 'satellite'>('streets');
+  const [streetSource, setStreetSource] = useState<StreetSource>('osm');
   const [grouped, setGrouped] = useState(true);
   const [zoom, setZoom] = useState(16);
   const [tileFailed, setTileFailed] = useState(false);
+  const [trafficOpen, setTrafficOpen] = useState(false);
+  const [trafficError, setTrafficError] = useState<string | null>(null);
+  const [trafficRetrySeed, setTrafficRetrySeed] = useState(0);
   const fitted = useRef(false);
+  const fittedRouteKey = useRef<string | null>(null);
   const [clusterIds, setClusterIds] = useState<string[]>([]);
   const clusterIncidents = incidents.filter((item) => clusterIds.includes(item.id));
 
@@ -104,11 +128,20 @@ export default function LeafletCanvas({
     if (!map) return;
     const layer =
       basemap === 'streets'
-        ? L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution:
-              '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-          })
+        ? streetSource === 'osm'
+          ? L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+              maxZoom: 19,
+              attribution:
+                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            })
+          : L.tileLayer(
+              'https://services.arcgisonline.com/arcgis/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+              {
+                maxZoom: 19,
+                attribution:
+                  'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Source: Esri, TomTom, Garmin, OpenStreetMap contributors',
+              },
+            )
         : L.tileLayer(
             'https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
             {
@@ -117,14 +150,209 @@ export default function LeafletCanvas({
                 'Tiles &copy; <a href="https://doc.arcgis.com/en/data-appliance/2025/maps/world-imagery.htm">Esri</a> &mdash; Esri, Maxar, Earthstar Geographics, and the GIS User Community',
             },
           );
-    const onTileError = () => setTileFailed(true);
+    let fallbackTriggered = false;
+    const onTileError = () => {
+      if (basemap === 'streets' && streetSource === 'osm') {
+        if (!fallbackTriggered) {
+          fallbackTriggered = true;
+          setStreetSource('esri');
+        }
+        return;
+      }
+      setTileFailed(true);
+    };
+    const onTileLoad = () => setTileFailed(false);
     layer.on('tileerror', onTileError);
+    layer.on('tileload', onTileLoad);
     layer.addTo(map);
     return () => {
       layer.off('tileerror', onTileError);
+      layer.off('tileload', onTileLoad);
       map.removeLayer(layer);
     };
-  }, [basemap]);
+  }, [basemap, streetSource]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !enableTraffic || !trafficOpen) return;
+
+    let cancelled = false;
+    const statusAbort = new AbortController();
+    const activeTiles = new Set<TrafficTileElement>();
+    let gridLayer: L.GridLayer | null = null;
+
+    const cleanupTile = (tile: TrafficTileElement) => {
+      tile.__abort?.abort();
+      tile.__abort = undefined;
+      if (tile.__objectUrl) {
+        URL.revokeObjectURL(tile.__objectUrl);
+        tile.__objectUrl = undefined;
+      }
+      activeTiles.delete(tile);
+    };
+
+    void routingApi
+      .status({ signal: statusAbort.signal })
+      .then((status) => {
+        if (cancelled) return;
+        if (!status.enabled) {
+          setTrafficError(
+            'Lớp giao thông thời gian thực chưa sẵn sàng (chưa cấu hình TOMTOM_API_KEY).',
+          );
+          return;
+        }
+        setTrafficError(null);
+        const AuthenticatedTrafficLayer = L.GridLayer.extend({
+          createTile(coords: L.Coords, done: L.DoneCallback) {
+            const tile = document.createElement('img') as TrafficTileElement;
+            tile.alt = '';
+            tile.setAttribute('role', 'presentation');
+            tile.className = 'leaflet-tile operator-map-traffic-tile';
+            const abort = new AbortController();
+            tile.__abort = abort;
+            activeTiles.add(tile);
+
+            void routingApi
+              .trafficTileBlob(coords.z, coords.x, coords.y, { signal: abort.signal })
+              .then((blob) => {
+                if (abort.signal.aborted || cancelled) return;
+                const objectUrl = URL.createObjectURL(blob);
+                tile.__objectUrl = objectUrl;
+                tile.onload = () => {
+                  setTrafficError(null);
+                  done(undefined, tile);
+                };
+                tile.onerror = () => {
+                  cleanupTile(tile);
+                  done(new Error('Traffic tile decode error'), tile);
+                };
+                tile.src = objectUrl;
+              })
+              .catch((error: unknown) => {
+                if (abort.signal.aborted || cancelled) return;
+                cleanupTile(tile);
+                const message =
+                  error instanceof Error && error.message
+                    ? error.message
+                    : 'Không tải được lớp mật độ giao thông.';
+                setTrafficError(message);
+                done(error instanceof Error ? error : new Error(message), tile);
+              });
+
+            return tile;
+          },
+        }) as unknown as new (options?: L.GridLayerOptions) => L.GridLayer;
+
+        const layer = new AuthenticatedTrafficLayer({
+          tileSize: 256,
+          minZoom: 6,
+          maxZoom: 19,
+          opacity: 0.85,
+          zIndex: 4,
+          className: 'operator-map-traffic-layer',
+        });
+        layer.on('tileunload', (event: L.TileEvent) => {
+          cleanupTile(event.tile as TrafficTileElement);
+        });
+        layer.addTo(map);
+        gridLayer = layer;
+      })
+      .catch((error: unknown) => {
+        if (cancelled || statusAbort.signal.aborted) return;
+        setTrafficError(
+          error instanceof Error && error.message
+            ? error.message
+            : 'Không thể kiểm tra dịch vụ giao thông trực tuyến.',
+        );
+      });
+
+    return () => {
+      cancelled = true;
+      statusAbort.abort();
+      for (const tile of Array.from(activeTiles)) {
+        cleanupTile(tile);
+      }
+      if (gridLayer) {
+        gridLayer.off();
+        map.removeLayer(gridLayer);
+      }
+    };
+  }, [enableTraffic, trafficOpen, trafficRetrySeed]);
+
+  const routeDirections = activeRoute?.directions ?? null;
+  const routeOriginUnitId = activeRoute?.unitId ?? null;
+  const routeTargetIncidentId = activeRoute?.incidentId ?? null;
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (
+      !routeDirections ||
+      !routeOriginUnitId ||
+      !routeTargetIncidentId ||
+      routeDirections.coordinates.length < 2
+    ) {
+      fittedRouteKey.current = null;
+      return;
+    }
+
+    const layer = L.layerGroup().addTo(map);
+    const latLngs = routeDirections.coordinates.map(([lat, lng]) => [lat, lng] as [number, number]);
+    const color = ROUTE_COLORS[routeDirections.congestionLevel] ?? '#2563eb';
+
+    L.polyline(latLngs, {
+      color: '#ffffff',
+      weight: 9,
+      opacity: 0.92,
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false,
+      className: 'operator-map-route-casing',
+    }).addTo(layer);
+
+    L.polyline(latLngs, {
+      color,
+      weight: 5,
+      opacity: 0.96,
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false,
+      className: `operator-map-route-line congestion-${routeDirections.congestionLevel.toLowerCase()}`,
+    }).addTo(layer);
+
+    L.circleMarker(latLngs[0], {
+      radius: 7,
+      color: '#ffffff',
+      weight: 2.5,
+      fillColor: color,
+      fillOpacity: 1,
+      interactive: false,
+    }).addTo(layer);
+
+    const routeKey = `${routeOriginUnitId}:${routeTargetIncidentId}`;
+    if (fittedRouteKey.current !== routeKey) {
+      fittedRouteKey.current = routeKey;
+      const container = map.getContainer();
+      const bounds = container.getBoundingClientRect();
+      const summary = container
+        .closest('.operator-map-stage')
+        ?.querySelector('.operator-map-summary');
+      const summaryBounds = summary?.getBoundingClientRect();
+      const mobile = window.matchMedia('(max-width: 767px)').matches;
+      const paddingRight = !mobile && summaryBounds ? bounds.right - summaryBounds.left + 40 : 40;
+      const paddingBottom = mobile && summaryBounds ? bounds.bottom - summaryBounds.top + 40 : 100;
+      map.fitBounds(L.latLngBounds(latLngs), {
+        paddingTopLeft: [40, 120],
+        paddingBottomRight: [paddingRight, paddingBottom],
+        maxZoom: 17,
+        animate: false,
+      });
+    }
+
+    return () => {
+      map.removeLayer(layer);
+    };
+  }, [routeDirections, routeOriginUnitId, routeTargetIncidentId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -190,9 +418,10 @@ export default function LeafletCanvas({
       }
       if (showUnits)
         for (const unit of units) {
+          const isRouteOrigin = activeRoute?.unitId === unit.id;
           const icon = L.divIcon({
             html: markerContent(
-              `operator-map-unit-pin status-${unit.status.toLowerCase()}`,
+              `operator-map-unit-pin status-${unit.status.toLowerCase()}${isRouteOrigin ? ' is-routing' : ''}`,
               'S',
               unit.name,
             ),
@@ -204,6 +433,7 @@ export default function LeafletCanvas({
             icon,
             keyboard: true,
             title: `Lực lượng ${unit.name}`,
+            zIndexOffset: isRouteOrigin ? 900 : 0,
           }).addTo(layer);
           marker.getElement()?.setAttribute('aria-label', `Lực lượng ${unit.name}`);
           marker.on('click', () => onUnitSelect(unit.id));
@@ -215,7 +445,16 @@ export default function LeafletCanvas({
       map.off('zoomend moveend', drawMarkers);
       map.removeLayer(layer);
     };
-  }, [incidents, units, showUnits, selectedId, grouped, onSelect, onUnitSelect]);
+  }, [
+    incidents,
+    units,
+    showUnits,
+    selectedId,
+    grouped,
+    onSelect,
+    onUnitSelect,
+    activeRoute?.unitId,
+  ]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -327,7 +566,11 @@ export default function LeafletCanvas({
   useEffect(() => {
     const map = mapRef.current;
     const incident = incidents.find((item) => item.id === selectedId);
-    if (!map || !incident) return;
+    if (!map || !incident || activeRoute) return;
+    const summaryEl = map
+      .getContainer()
+      .closest('.operator-map-stage')
+      ?.querySelector('.operator-map-summary');
     function keepSelectedVisible() {
       if (!map || !incident) return;
       const size = map.getSize();
@@ -352,13 +595,19 @@ export default function LeafletCanvas({
     }
     keepSelectedVisible();
     map.on('resize', keepSelectedVisible);
+    const observer = new ResizeObserver(keepSelectedVisible);
+    if (summaryEl) observer.observe(summaryEl);
     return () => {
+      observer.disconnect();
       map.off('resize', keepSelectedVisible);
     };
-  }, [selectedId, incidents]);
+  }, [selectedId, incidents, activeRoute]);
 
   function chooseBasemap(value: typeof basemap) {
     setTileFailed(false);
+    if (value === 'streets') {
+      setStreetSource('osm');
+    }
     setBasemap(value);
   }
   function fitIncidents() {
@@ -390,7 +639,11 @@ export default function LeafletCanvas({
   }
 
   return (
-    <div className="operator-map-leaflet-wrapper" data-basemap={basemap}>
+    <div
+      className="operator-map-leaflet-wrapper"
+      data-basemap={basemap}
+      data-street-source={basemap === 'streets' ? streetSource : undefined}
+    >
       <Dialog
         open={clusterIncidents.length > 0}
         onOpenChange={(open) => {
@@ -446,7 +699,55 @@ export default function LeafletCanvas({
           </button>
         </p>
       )}
+      {enableTraffic && trafficOpen && trafficError && (
+        <div className="operator-map-traffic-notice" role="alert">
+          <span>{trafficError}</span>
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                setTrafficError(null);
+                setTrafficRetrySeed((seed) => seed + 1);
+              }}
+            >
+              Thử lại
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTrafficOpen(false);
+                setTrafficError(null);
+              }}
+            >
+              Tắt lớp
+            </button>
+          </div>
+        </div>
+      )}
       <div className="operator-map-canvas-controls">
+        {basemap === 'streets' && !tileFailed && (
+          <div
+            className="operator-map-source-badge"
+            data-source={streetSource === 'osm' ? 'primary' : 'fallback'}
+            role="status"
+          >
+            <span className="operator-map-source-dot" aria-hidden="true" />
+            <span>
+              {streetSource === 'osm' ? 'Map chính · OpenStreetMap' : 'Map dự phòng · Esri'}
+            </span>
+            {streetSource === 'esri' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTileFailed(false);
+                  setStreetSource('osm');
+                }}
+              >
+                Thử map chính
+              </button>
+            )}
+          </div>
+        )}
         <div className="operator-map-basemaps" aria-label="Nền bản đồ">
           <Button
             size="sm"
@@ -464,6 +765,20 @@ export default function LeafletCanvas({
           >
             Vệ tinh
           </Button>
+          {enableTraffic && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-pressed={trafficOpen}
+              onClick={() => {
+                setTrafficError(null);
+                setTrafficOpen((current) => !current);
+              }}
+            >
+              <Activity size={11} aria-hidden="true" />
+              Giao thông
+            </Button>
+          )}
         </div>
         <div className="operator-map-control-column">
           <Button

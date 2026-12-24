@@ -97,6 +97,9 @@ const envSchema = z
     SMTP_PASSWORD: r2Setting(z.string().min(1)),
     SMTP_FROM: r2Setting(z.string().email()),
 
+    TOMTOM_API_KEY: r2Setting(z.string().trim().min(1)),
+    TOMTOM_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(8000),
+
     THROTTLE_TTL_MS: z.coerce.number().int().min(1000).default(60000),
     THROTTLE_LIMIT: z.coerce.number().int().min(1).default(100),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).optional(),

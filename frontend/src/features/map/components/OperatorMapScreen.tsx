@@ -358,6 +358,8 @@ export function OperatorMapScreen() {
           selectedId={state.selected?.id ?? null}
           onSelect={state.selectIncident}
           onUnitSelect={onUnitSelect}
+          enableTraffic
+          activeRoute={state.activeRoute}
         />
         <div className="operator-map-toolbar">
           {!panelOpen && (
@@ -487,6 +489,16 @@ export function OperatorMapScreen() {
             incident={state.selected}
             detail={state.selectedDetail}
             loading={state.detailLoading}
+            units={state.allUnits}
+            routeUnitId={state.routeUnitId}
+            onSelectRouteUnit={(unitId) => {
+              if (unitId) state.setShowUnits(true);
+              state.setRouteUnitId(unitId);
+            }}
+            activeRoute={state.activeRoute}
+            routeLoading={state.routeLoading}
+            routeError={state.routeError}
+            onRetryRoute={state.retryRoute}
             onClose={() => state.selectIncident(null)}
             onSuggest={(trigger) => {
               setDispatchTrigger(trigger);
@@ -557,6 +569,19 @@ export function OperatorMapScreen() {
           <p className="text-sm leading-6 text-muted-foreground">
             {selectedUnit && mapUnitLabels[selectedUnit.status]} · {selectedUnit?.assignment}
           </p>
+          {selectedUnit && state.selected && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                state.setShowUnits(true);
+                state.setRouteUnitId(selectedUnit.id);
+                setUnitId(null);
+              }}
+            >
+              Xem lộ trình tới #{state.selected.code}
+            </Button>
+          )}
         </DialogContent>
       </Dialog>
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>

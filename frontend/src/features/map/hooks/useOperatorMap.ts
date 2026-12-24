@@ -5,10 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/query-keys';
 import { mapDataApi } from '@/services/map-data.service';
 import { incidentsReadApi } from '@/services/incidents-read.service';
+import { routingApi } from '@/services/routing.service';
 import { incidentMapView, unitMapViews } from '@/lib/map/live-map';
 import { normalizeVietnameseSearch } from '@/lib/search';
 import { distanceMeters } from '@/lib/map/geometry';
 import { OPERATOR_MAP_CENTER as mapCenter } from '@/lib/map/config';
+import type { MapActiveRoute } from '@/types/routing';
+
 export function useOperatorMap() {
   const [search, setSearch] = useState('');
   const [priority, setPriority] = useState('ALL');
@@ -18,6 +21,7 @@ export function useOperatorMap() {
   const [tab, setTab] = useState('incidents');
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [routeUnitId, setRouteUnitId] = useState<string | null>(null);
   const incidentQuery = useQuery({
     queryKey: queryKeys.incidents.list({ view: 'map', scope: 'open' }),
     queryFn: ({ signal }) => mapDataApi.incidents(signal),
@@ -50,11 +54,54 @@ export function useOperatorMap() {
   const baseSelected = incidents.find((item) => item.id === selectedId) ?? null;
   const selected =
     baseSelected && detailQuery.data ? incidentMapView(detailQuery.data) : baseSelected;
+
+  const routeUnit =
+    selected && routeUnitId ? (mapUnits.find((item) => item.id === routeUnitId) ?? null) : null;
+
+  const routeQuery = useQuery({
+    queryKey: queryKeys.routing.directions({
+      unitId: routeUnit?.id ?? '',
+      originLat: routeUnit?.latitude ?? 0,
+      originLng: routeUnit?.longitude ?? 0,
+      incidentId: selected?.id ?? '',
+      destinationLat: selected?.latitude ?? 0,
+      destinationLng: selected?.longitude ?? 0,
+    }),
+    queryFn: ({ signal }) =>
+      routingApi.directions(
+        {
+          originLat: routeUnit!.latitude,
+          originLng: routeUnit!.longitude,
+          destinationLat: selected!.latitude,
+          destinationLng: selected!.longitude,
+        },
+        { signal },
+      ),
+    enabled: Boolean(selected && routeUnit),
+    retry: false,
+  });
+
+  const activeRoute: MapActiveRoute | null =
+    selected && routeUnit && routeQuery.data
+      ? {
+          unitId: routeUnit.id,
+          unitName: routeUnit.name,
+          incidentId: selected.id,
+          incidentCode: selected.code,
+          directions: routeQuery.data,
+        }
+      : null;
+
   const pageCount = Math.max(1, Math.ceil(incidents.length / 4));
   const visiblePage = Math.min(page, pageCount);
   const selectIncident = useCallback(
     (id: string | null) => {
-      setSelectedId(id);
+      setSelectedId((prev) => {
+        if (prev !== id) {
+          setRouteUnitId(null);
+        }
+        return id;
+      });
       setMobileView('map');
     },
     [setSelectedId, setMobileView],
@@ -104,10 +151,19 @@ export function useOperatorMap() {
     showUnits,
     setShowUnits,
     incidents,
+    allUnits: mapUnits,
     units,
     selected,
     selectedDetail: baseSelected ? detailQuery.data : undefined,
     detailLoading: detailQuery.isFetching,
+    routeUnitId: routeUnit?.id ?? null,
+    setRouteUnitId,
+    activeRoute,
+    routeLoading: Boolean(routeUnit && routeQuery.isFetching),
+    routeError: routeUnit && routeQuery.isError ? routeQuery.error.message : null,
+    retryRoute: () => {
+      void routeQuery.refetch();
+    },
     selectIncident,
     updateFilter,
     resetFilters,

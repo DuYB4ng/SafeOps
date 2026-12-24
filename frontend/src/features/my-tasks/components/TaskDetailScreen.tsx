@@ -8,8 +8,8 @@ import { ArrowLeft, Camera, Expand } from 'lucide-react';
 import { DispatchStatusBadge } from '@/components/common/DispatchStatusBadge';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EvidenceUploader } from '@/components/common/EvidenceUploader';
-import { LocationPickerMap } from '@/components/common/LocationPickerMap';
 import { ReasonDialog } from '@/components/common/ReasonDialog';
+import { TaskRouteNavigation } from './TaskRouteNavigation';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
@@ -301,21 +301,21 @@ export function TaskDetailScreen({ id }: { id: string }) {
                   <p className="whitespace-pre-wrap break-words">{task.cancelReason}</p>
                 </div>
               )}
-              {(incident.locationDescription ||
-                (typeof incident.latitude === 'number' &&
-                  typeof incident.longitude === 'number')) && (
-                <div className="grid gap-2">
-                  <h2 className="font-medium">Vị trí hiện trường</h2>
-                  {incident.locationDescription && <p>{incident.locationDescription}</p>}
-                  {typeof incident.latitude === 'number' &&
-                    typeof incident.longitude === 'number' && (
-                      <LocationPickerMap
-                        value={{ latitude: incident.latitude, longitude: incident.longitude }}
-                        readOnly
-                        height={200}
-                      />
-                    )}
-                </div>
+              {typeof incident.latitude === 'number' && typeof incident.longitude === 'number' ? (
+                <TaskRouteNavigation
+                  unitId={user?.unitId}
+                  incidentCode={incident.code}
+                  latitude={incident.latitude}
+                  longitude={incident.longitude}
+                  locationDescription={incident.locationDescription}
+                />
+              ) : (
+                incident.locationDescription && (
+                  <div className="grid gap-2">
+                    <h2 className="font-medium">Vị trí hiện trường</h2>
+                    <p>{incident.locationDescription}</p>
+                  </div>
+                )
               )}
             </section>
             {actions.length > 0 && (

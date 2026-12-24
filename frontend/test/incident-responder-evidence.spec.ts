@@ -93,8 +93,9 @@ test.beforeEach(async ({ page }) => {
     expect(route.request().headers().authorization).toBe('Bearer ui-test-access');
     return route.fulfill({ contentType: 'image/png', body: png });
   });
-  await page.route(/tile\.openstreetmap\.org\//, (route) =>
-    route.fulfill({ contentType: 'image/png', body: png }),
+  await page.route(
+    /tile\.openstreetmap\.org\/|basemaps\.cartocdn\.com\/|services\.arcgisonline\.com\//,
+    (route) => route.fulfill({ contentType: 'image/png', body: png }),
   );
 });
 

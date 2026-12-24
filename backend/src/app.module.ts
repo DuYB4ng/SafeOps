@@ -31,6 +31,7 @@ import { UnitsModule } from './modules/units/units.module';
 import { DispatchModule } from './modules/dispatch/dispatch.module';
 import { SlaModule } from './modules/sla/sla.module';
 import { StatisticsModule } from './modules/statistics/statistics.module';
+import { RoutingModule } from './modules/routing/routing.module';
 
 @Module({
   imports: [
@@ -81,6 +82,7 @@ import { StatisticsModule } from './modules/statistics/statistics.module';
     DispatchModule,
     SlaModule,
     StatisticsModule,
+    RoutingModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -43,6 +43,9 @@ test('responder follows backend actions and submits evidence with the completion
     attachments: savedAttachments,
     allowedActions: workflow[step][1],
   });
+  await page.route(/tile\.openstreetmap\.org\/|services\.arcgisonline\.com\//, (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', body: pngBytes }),
+  );
   await page.route('**/api/v1/units/ui-unit', (route) =>
     route.fulfill({
       json: { data: { id: 'ui-unit', name: 'Đội 1', status: 'AVAILABLE', allowedActions: [] } },
@@ -331,3 +334,165 @@ for (const role of ['COMMANDER', 'OPERATOR'] as const) {
     }
   });
 }
+
+test('responder views live traffic route from unit coordinates or GPS, toggles traffic overlay, and falls back to Esri street map', async ({
+  page,
+  context,
+}) => {
+  await mockSession(page, 'RESPONDER');
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 10.7712, longitude: 106.6698 });
+
+  const pngBytes = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j3ioAAAAASUVORK5CYII=',
+    'base64',
+  );
+  let failOsm = false;
+  let failDirections = true;
+  let trafficTilesFetched = 0;
+  const directionQueries: string[] = [];
+
+  await page.route('https://tile.openstreetmap.org/**', (route) =>
+    failOsm
+      ? route.abort()
+      : route.fulfill({ status: 200, contentType: 'image/png', body: pngBytes }),
+  );
+  await page.route('https://services.arcgisonline.com/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', body: pngBytes }),
+  );
+  await page.route('**/api/v1/units/ui-unit', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          id: 'ui-unit',
+          name: 'Xe PCCC 1',
+          type: 'FIRE_FIGHTING',
+          status: 'BUSY',
+          latitude: 10.7625,
+          longitude: 106.66,
+          version: 1,
+          allowedActions: [],
+        },
+      },
+    }),
+  );
+  await page.route('**/api/v1/dispatches/task-route-1', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          id: 'task-route-1',
+          incidentId: 'inc-route-1',
+          unitId: 'ui-unit',
+          status: 'EN_ROUTE',
+          assignedAt: '2026-12-24T04:30:00.000Z',
+          instruction: 'Tiếp cận lối cổng phụ phía Đông',
+          incident: {
+            code: 'INC-20261224-0009',
+            title: 'Cháy tủ điện tầng trệt',
+            priority: 'CRITICAL',
+            description: 'Khói đen bốc mạnh',
+            locationDescription: 'Khu B — Cổng phụ phía Đông',
+            latitude: 10.7785,
+            longitude: 106.678,
+          },
+          attachments: [],
+          allowedActions: ['ON_SCENE'],
+        },
+      },
+    }),
+  );
+  await page.route('**/api/v1/routing/status', (route) =>
+    route.fulfill({
+      json: { success: true, statusCode: 200, data: { provider: 'TOMTOM', enabled: true } },
+    }),
+  );
+  await page.route('**/api/v1/routing/traffic-tiles/**', (route) => {
+    trafficTilesFetched += 1;
+    expect(route.request().headers().authorization).toMatch(/^Bearer /);
+    return route.fulfill({ status: 200, contentType: 'image/png', body: pngBytes });
+  });
+  await page.route('**/api/v1/routing/directions**', (route) => {
+    const search = new URL(route.request().url()).searchParams;
+    directionQueries.push(`${search.get('originLat')},${search.get('originLng')}`);
+    if (failDirections) {
+      return route.fulfill({
+        status: 503,
+        json: {
+          success: false,
+          statusCode: 503,
+          error: 'TRAFFIC_ROUTING_UNAVAILABLE',
+          message: 'Dịch vụ dẫn đường chưa sẵn sàng (thiếu TOMTOM_API_KEY).',
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        success: true,
+        statusCode: 200,
+        data: {
+          provider: 'TOMTOM',
+          distanceMeters: 4200,
+          travelTimeSeconds: 660,
+          noTrafficTravelTimeSeconds: 360,
+          trafficDelaySeconds: 300,
+          congestionLevel: 'HEAVY',
+          departureTime: '2026-12-24T04:50:00.000Z',
+          arrivalTime: '2026-12-24T05:01:00.000Z',
+          coordinates: [
+            [Number(search.get('originLat')), Number(search.get('originLng'))],
+            [10.774, 106.673],
+            [10.7785, 106.678],
+          ],
+        },
+      },
+    });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/my-tasks/task-route-1');
+
+  const routeMap = page.getByTestId('responder-route-map');
+  await expect(routeMap).toHaveAttribute('data-street-source', 'osm');
+  await expect(routeMap).toContainText('Map chính · OpenStreetMap');
+
+  // 1. Trigger route from Unit coordinates -> 503 error without fake fallback
+  await page.getByRole('button', { name: 'Lộ trình từ đơn vị (Xe PCCC 1)', exact: true }).click();
+  await expect(page.getByText(/TOMTOM_API_KEY/)).toBeVisible();
+  await expect(page.getByTestId('responder-live-route-card')).toHaveCount(0);
+
+  // 2. Retry -> renders live route card, heavy congestion polyline, and Google Maps link with origin
+  failDirections = false;
+  await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+  const routeCard = page.getByTestId('responder-live-route-card');
+  await expect(routeCard).toContainText('Xe PCCC 1 → Hiện trường #INC-20261224-0009');
+  await expect(routeCard).toContainText('Kẹt xe');
+  await expect(routeCard).toContainText('4,2 km');
+  await expect(routeCard).toContainText('11 phút');
+  await expect(routeCard).toContainText('+5 phút');
+  await expect(page.locator('.responder-route-line.congestion-heavy')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Mở Google Maps' })).toHaveAttribute(
+    'href',
+    /origin=10\.7625%2C106\.66.*destination=10\.7785%2C106\.678|destination=10\.7785%2C106\.678.*origin=10\.7625%2C106\.66/,
+  );
+
+  // 3. Switch to live browser GPS origin
+  await page.getByRole('button', { name: 'Dẫn đường từ GPS hiện tại', exact: true }).click();
+  await expect(routeCard).toContainText('Vị trí GPS thiết bị → Hiện trường #INC-20261224-0009');
+  expect(directionQueries).toContain('10.7712,106.6698');
+
+  // 4. Toggle live traffic tile layer
+  await routeMap.getByRole('button', { name: 'Giao thông', exact: true }).click();
+  await expect.poll(() => trafficTilesFetched).toBeGreaterThan(0);
+
+  // 5. Responsive 320px + automatic Esri fallback when OpenStreetMap fails
+  await page.setViewportSize({ width: 320, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  failOsm = true;
+  await page.reload();
+  await expect(page.getByTestId('responder-route-map')).toHaveAttribute(
+    'data-street-source',
+    'esri',
+  );
+  await expect(page.getByTestId('responder-route-map')).toContainText('Map dự phòng · Esri');
+});

@@ -73,14 +73,16 @@ test('map geometry preserves filtered cluster membership and metre distances', (
 });
 
 test.beforeEach(async ({ page }) => {
-  await page.route(/tile\.openstreetmap\.org\/|services\.arcgisonline\.com\//, (route) =>
-    route.fulfill({
-      contentType: 'image/png',
-      body: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
-        'base64',
-      ),
-    }),
+  await page.route(
+    /tile\.openstreetmap\.org\/|basemaps\.cartocdn\.com\/|services\.arcgisonline\.com\//,
+    (route) =>
+      route.fulfill({
+        contentType: 'image/png',
+        body: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+          'base64',
+        ),
+      }),
   );
   await page.goto('/map');
   await expect(page.locator('.operator-map-leaflet .leaflet-tile-loaded').first()).toBeVisible();
@@ -403,15 +405,36 @@ test('switches between street and satellite basemaps', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Esri', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sự cố SC-8921', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Đường phố', exact: true }).click();
+  await expect(page.locator('.operator-map-leaflet-wrapper')).toHaveAttribute(
+    'data-street-source',
+    'osm',
+  );
+  await expect(page.locator('.operator-map-source-badge')).toContainText(
+    'Map chính · OpenStreetMap',
+  );
   await expect(page.locator('.leaflet-tile-loaded').first()).toHaveAttribute(
     'src',
-    /tile\.openstreetmap\.org/,
+    /tile\.openstreetmap\.org\//,
   );
 });
 
-test('offers the other basemap when street or satellite tiles fail', async ({ page }) => {
-  await page.route('https://services.arcgisonline.com/**', (route) => route.abort());
+test('automatically falls back to Esri World Street Map when OpenStreetMap fails, and offers satellite only when both street sources fail', async ({
+  page,
+}) => {
   await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('.operator-map-leaflet-wrapper')).toHaveAttribute(
+    'data-street-source',
+    'esri',
+  );
+  await expect(page.locator('.operator-map-source-badge')).toContainText('Map dự phòng · Esri');
+  await expect(page.locator('.leaflet-tile-loaded').first()).toHaveAttribute(
+    'src',
+    /World_Street_Map\/MapServer\/tile\//,
+  );
+  await expect(page.locator('.operator-map-tile-error')).toHaveCount(0);
+
+  await page.route('https://services.arcgisonline.com/**', (route) => route.abort());
   await page.reload();
   await expect(page.locator('.operator-map-tile-error')).toContainText(
     'Chưa tải được nền đường phố',
@@ -421,6 +444,154 @@ test('offers the other basemap when street or satellite tiles fail', async ({ pa
   await expect(
     page.getByRole('button', { name: 'Chuyển sang đường phố', exact: true }),
   ).toBeVisible();
+});
+
+test('toggles authenticated live traffic flow overlay and surfaces unconfigured status cleanly', async ({
+  page,
+}) => {
+  let trafficEnabled = false;
+  let tileRequests = 0;
+  await page.route('**/api/v1/routing/status', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        statusCode: 200,
+        data: { provider: 'TOMTOM', enabled: trafficEnabled },
+      },
+    }),
+  );
+  await page.route('**/api/v1/routing/traffic-tiles/**', (route) => {
+    tileRequests += 1;
+    expect(route.request().headers().authorization).toMatch(/^Bearer /);
+    return route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    });
+  });
+
+  const trafficBtn = page.getByRole('button', { name: 'Giao thông', exact: true });
+  await trafficBtn.click();
+  await expect(trafficBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.operator-map-traffic-notice')).toContainText('TOMTOM_API_KEY');
+  expect(tileRequests).toBe(0);
+
+  trafficEnabled = true;
+  await page
+    .locator('.operator-map-traffic-notice')
+    .getByRole('button', { name: 'Thử lại', exact: true })
+    .click();
+  await expect(page.locator('.operator-map-traffic-notice')).toHaveCount(0);
+  await expect.poll(() => tileRequests).toBeGreaterThan(0);
+  await expect(page.locator('.operator-map-traffic-tile').first()).toBeVisible();
+
+  await trafficBtn.click();
+  await expect(trafficBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.operator-map-traffic-layer')).toHaveCount(0);
+});
+
+test('renders live traffic route for both previewed and dispatched units and handles 503 retry without fake data', async ({
+  page,
+}) => {
+  const incident = mapIncidents[0];
+  const dispatchedUnit = mapUnits[0];
+  let failDirections = true;
+
+  await page.route(`**/api/v1/incidents/${incident.id}`, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          ...incident,
+          createdAt: incident.receivedAt,
+          locationDescription: incident.location,
+          incidentType: { id: 'fire', code: 'FIRE', name: 'Cháy nổ (PCCC)' },
+          dispatches: [
+            {
+              id: 'disp-live-1',
+              status: 'EN_ROUTE',
+              assignedAt: incident.receivedAt,
+              unit: {
+                id: dispatchedUnit.id,
+                name: dispatchedUnit.name,
+                type: 'SECURITY',
+              },
+            },
+          ],
+          version: 1,
+        },
+      },
+    }),
+  );
+
+  await page.route('**/api/v1/routing/directions**', (route) => {
+    if (failDirections) {
+      return route.fulfill({
+        status: 503,
+        json: {
+          success: false,
+          statusCode: 503,
+          error: 'TRAFFIC_ROUTING_UNAVAILABLE',
+          message: 'Dịch vụ dẫn đường chưa được cấu hình khóa TOMTOM_API_KEY.',
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        success: true,
+        statusCode: 200,
+        data: {
+          provider: 'TOMTOM',
+          distanceMeters: 3420,
+          travelTimeSeconds: 540,
+          noTrafficTravelTimeSeconds: 360,
+          trafficDelaySeconds: 180,
+          congestionLevel: 'MODERATE',
+          departureTime: '2026-12-24T04:50:00.000Z',
+          arrivalTime: '2026-12-24T04:59:00.000Z',
+          coordinates: [
+            [dispatchedUnit.latitude, dispatchedUnit.longitude],
+            [10.763, 106.661],
+            [incident.latitude, incident.longitude],
+          ],
+        },
+      },
+    });
+  });
+
+  await page.reload();
+  await page.getByRole('button', { name: `Định vị ${incident.code}`, exact: true }).click();
+  const summary = page.getByRole('region', { name: `Tóm tắt ${incident.code}`, exact: true });
+
+  // 1. Trigger route from dispatched unit button -> 503 error without fake fallback
+  await summary.getByRole('button', { name: 'Lộ trình', exact: true }).click();
+  await expect(summary.locator('.operator-map-route-error')).toContainText('TOMTOM_API_KEY');
+  await expect(page.getByTestId('map-live-route-card')).toHaveCount(0);
+  await expect(page.locator('.operator-map-route-line')).toHaveCount(0);
+
+  // 2. Retry succeeds -> displays live route card + polyline on map
+  failDirections = false;
+  await summary.getByRole('button', { name: 'Thử lại', exact: true }).click();
+  const routeCard = page.getByTestId('map-live-route-card');
+  await expect(routeCard).toContainText(`${dispatchedUnit.name} → #${incident.code}`);
+  await expect(routeCard).toContainText('Đông xe');
+  await expect(routeCard).toContainText('3,4 km');
+  await expect(routeCard).toContainText('9 phút');
+  await expect(routeCard).toContainText('+3 phút');
+  await expect(page.locator('.operator-map-route-line.congestion-moderate')).toBeVisible();
+
+  // 3. Preview another unit via the unit selector dropdown
+  const secondUnit = mapUnits[2];
+  await summary.getByRole('combobox', { name: 'Chọn lực lượng xem lộ trình' }).click();
+  await page.getByRole('option', { name: new RegExp(secondUnit.name) }).click();
+  await expect(routeCard).toContainText(`${secondUnit.name} → #${incident.code}`);
+
+  // 4. Clear route removes polyline
+  await summary.getByRole('button', { name: 'Xóa lộ trình trên bản đồ', exact: true }).click();
+  await expect(page.getByTestId('map-live-route-card')).toHaveCount(0);
+  await expect(page.locator('.operator-map-route-line')).toHaveCount(0);
 });
 
 test('mobile toggles list/map, resizes Leaflet and keeps dispatch within viewport', async ({
