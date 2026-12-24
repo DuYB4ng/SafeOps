@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { Button } from '@/components/ui/button';
 import type { GeoPoint } from '@/types/geo';
 import { DEFAULT_MAP_CENTER } from '@/lib/locations';
 
@@ -17,6 +18,8 @@ export type LocationPickerMapProps = {
   zoom?: number;
   className?: string;
 };
+
+type StreetSource = 'osm' | 'esri';
 
 function createPinIcon() {
   return L.divIcon({
@@ -40,6 +43,8 @@ export default function LocationPickerMapClient({
   const markerRef = useRef<L.Marker | null>(null);
   const onChangeRef = useRef(onChange);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const [basemap, setBasemap] = useState<'streets' | 'satellite'>('streets');
+  const [streetSource, setStreetSource] = useState<StreetSource>('osm');
   const [tileError, setTileError] = useState(false);
   const latitude = value?.latitude;
   const longitude = value?.longitude;
@@ -56,18 +61,9 @@ export default function LocationPickerMapClient({
     const map = L.map(container, {
       center: [initial.latitude, initial.longitude],
       zoom,
+      maxZoom: 19,
       zoomControl: true,
     });
-
-    const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      maxZoom: 19,
-    });
-    tiles.on('tileerror', () => setTileError(true));
-    tiles.on('tileload', () => setTileError(false));
-    tiles.addTo(map);
-    tileLayerRef.current = tiles;
 
     if (value) {
       const marker = L.marker([value.latitude, value.longitude], {
@@ -121,15 +117,71 @@ export default function LocationPickerMapClient({
     return () => {
       cancelAnimationFrame(frame);
       resizeObserver.disconnect();
-      tiles.off();
       map.remove();
       mapRef.current = null;
       markerRef.current = null;
       tileLayerRef.current = null;
     };
-    // Khởi tạo bản đồ một lần duy nhất; cập nhật vị trí qua effect bên dưới.
+    // Khởi tạo bản đồ một lần duy nhất; cập nhật vị trí và nền bản đồ qua các effect bên dưới.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readOnly, zoom]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const tiles =
+      basemap === 'streets'
+        ? streetSource === 'osm'
+          ? L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+              attribution:
+                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+              maxZoom: 19,
+            })
+          : L.tileLayer(
+              'https://services.arcgisonline.com/arcgis/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+              {
+                attribution:
+                  'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Source: Esri, TomTom, Garmin, OpenStreetMap contributors',
+                maxZoom: 19,
+              },
+            )
+        : L.tileLayer(
+            'https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            {
+              attribution:
+                'Tiles &copy; <a href="https://doc.arcgis.com/en/data-appliance/2025/maps/world-imagery.htm">Esri</a>',
+              maxZoom: 19,
+            },
+          );
+
+    let fallbackTriggered = false;
+    const onTileError = () => {
+      if (basemap === 'streets' && streetSource === 'osm') {
+        if (!fallbackTriggered) {
+          fallbackTriggered = true;
+          setStreetSource('esri');
+        }
+        return;
+      }
+      setTileError(true);
+    };
+    const onTileLoad = () => setTileError(false);
+
+    tiles.on('tileerror', onTileError);
+    tiles.on('tileload', onTileLoad);
+    tiles.addTo(map);
+    tileLayerRef.current = tiles;
+
+    return () => {
+      tiles.off('tileerror', onTileError);
+      tiles.off('tileload', onTileLoad);
+      map.removeLayer(tiles);
+      if (tileLayerRef.current === tiles) {
+        tileLayerRef.current = null;
+      }
+    };
+  }, [basemap, streetSource]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -165,16 +217,88 @@ export default function LocationPickerMapClient({
     map.panTo(latLng, { animate: true });
   }, [latitude, longitude, readOnly, zoom]);
 
+  function chooseBasemap(next: 'streets' | 'satellite') {
+    setTileError(false);
+    if (next === 'streets') {
+      setStreetSource('osm');
+    }
+    setBasemap(next);
+  }
+
   return (
     <div
       style={{ position: 'relative', isolation: 'isolate', zIndex: 0 }}
       className={className ?? 'w-full overflow-hidden rounded-lg border border-border bg-secondary'}
+      data-basemap={basemap}
+      data-street-source={basemap === 'streets' ? streetSource : undefined}
     >
       <div
         ref={containerRef}
         style={{ height }}
         aria-label={readOnly ? 'Bản đồ vị trí sự cố' : 'Bản đồ chọn vị trí'}
       />
+      <div className="pointer-events-none absolute right-2 top-2 z-[400] flex max-w-[calc(100%-3rem)] flex-col items-end gap-1">
+        {basemap === 'streets' && !tileError && (
+          <div
+            role="status"
+            data-source={streetSource === 'osm' ? 'primary' : 'fallback'}
+            className={
+              streetSource === 'osm'
+                ? 'pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-border bg-card/95 px-2.5 py-0.5 text-[10px] font-semibold text-foreground shadow-sm'
+                : 'pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50/95 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800 shadow-sm dark:border-amber-700 dark:bg-card/95 dark:text-amber-300'
+            }
+          >
+            <span
+              aria-hidden="true"
+              className={
+                streetSource === 'osm'
+                  ? 'size-1.5 shrink-0 rounded-full bg-emerald-600'
+                  : 'size-1.5 shrink-0 rounded-full bg-amber-600'
+              }
+            />
+            <span>
+              {streetSource === 'osm' ? 'Map chính · OpenStreetMap' : 'Map dự phòng · Esri'}
+            </span>
+            {streetSource === 'esri' && (
+              <button
+                type="button"
+                className="underline"
+                onClick={() => {
+                  setTileError(false);
+                  setStreetSource('osm');
+                }}
+              >
+                Thử map chính
+              </button>
+            )}
+          </div>
+        )}
+        <div
+          className="pointer-events-auto flex items-center gap-1 rounded-lg border border-border bg-card/95 p-1 shadow-sm"
+          aria-label="Nền bản đồ vị trí"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant={basemap === 'streets' ? 'default' : 'ghost'}
+            className="h-6 px-2 text-[10px]"
+            aria-pressed={basemap === 'streets'}
+            onClick={() => chooseBasemap('streets')}
+          >
+            Đường phố
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={basemap === 'satellite' ? 'default' : 'ghost'}
+            className="h-6 px-2 text-[10px]"
+            aria-pressed={basemap === 'satellite'}
+            onClick={() => chooseBasemap('satellite')}
+          >
+            Vệ tinh
+          </Button>
+        </div>
+      </div>
       {tileError && (
         <div
           role="status"
@@ -187,6 +311,13 @@ export default function LocationPickerMapClient({
             onClick={() => tileLayerRef.current?.redraw()}
           >
             Thử tải lại bản đồ
+          </button>
+          <button
+            type="button"
+            className="ml-2 font-semibold text-primary underline"
+            onClick={() => chooseBasemap(basemap === 'streets' ? 'satellite' : 'streets')}
+          >
+            {basemap === 'streets' ? 'Chuyển sang vệ tinh' : 'Chuyển sang đường phố'}
           </button>
         </div>
       )}
