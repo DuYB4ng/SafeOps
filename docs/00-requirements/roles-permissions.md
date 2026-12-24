@@ -1,5 +1,7 @@
 # Vai trò và phân quyền
 
+**Mở rộng người dùng duyệt 24/12/2026 — S7.5:** Bổ sung module chỉ đọc `/api/v1/routing/*` (trạng thái cấu hình, tính lộ trình đường bộ kèm ETA/kẹt xe thời gian thực và proxy tile lớp phủ giao thông TomTom). Quyền gọi API được mở cho `OPERATOR`, `COMMANDER`, `ADMIN` (phục vụ `/map` ở đợt 1) và mở sẵn cho `RESPONDER` (phục vụ dẫn đường tới hiện trường trên `/my-tasks/[id]`, không lộ dữ liệu đơn vị khác vì API chỉ nhận tọa độ); riêng `REPORTER` nhận `403 FORBIDDEN_ROLE`. Khóa `TOMTOM_API_KEY` giữ riêng tại Backend, không thay đổi quyền điều phối hay gợi ý Haversine `S5.3`.
+
 **Mở rộng người dùng duyệt 23/12/2026 — S1.4/S3.2:** REPORTER được tự sửa họ tên và số điện thoại qua `PATCH /auth/me`, scope own lấy từ JWT. Không được sửa email, role, trạng thái, unit hoặc mật khẩu qua endpoint này. Mật khẩu dùng luồng riêng đã đặc tả; quyền quản trị hiện hữu giữ nguyên. Validation/response theo API Contract mục Cập nhật hồ sơ Reporter.
 
 **Đọc file này khi:** làm xác thực, phân quyền (guard, decorator), kiểm tra "ai được làm gì", hoặc chuyển trạng thái sự cố.
@@ -44,6 +46,7 @@ Ký hiệu: ✔ được phép · — không · (own) chỉ với dữ liệu c�
 | Đóng sự cố                                                    | —        | ✔          | —           | ✔         | —           |
 | Mở lại sự cố                                                  | —        | —          | —           | ✔         | —           |
 | Xem bản đồ điều hành                                          | —        | ✔          | (được giao) | ✔         | ✔           |
+| Xem dẫn đường & lớp giao thông thời gian thực (`/routing/*`)  | —        | ✔          | ✔           | ✔         | ✔           |
 | Xem bản đồ khu vực cư dân `/area-map`                         | ✔        | —          | —           | —         | —           |
 | Quản lý lực lượng                                             | —        | ✔          | —           | ✔         | ✔           |
 | Giao / thu hồi lệnh điều phối                                 | —        | ✔          | —           | ✔         | —           |

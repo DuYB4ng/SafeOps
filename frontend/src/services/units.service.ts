@@ -12,7 +12,8 @@ export const unitsApi = {
       if (value !== undefined && value !== '') params.set(key, String(value));
     return apiClient.requestPaginated<UnitRecord>(`/units?${params}`);
   },
-  detail: (id: string) => apiClient.request<UnitRecord>(`/units/${encodeURIComponent(id)}`),
+  detail: (id: string, init?: { signal?: AbortSignal; notify?: boolean }) =>
+    apiClient.request<UnitRecord>(`/units/${encodeURIComponent(id)}`, init),
   create: (body: UnitInput) =>
     apiClient.request<UnitRecord>('/units', { method: 'POST', ...json(body) }),
   update: (id: string, body: Partial<UnitInput> & { version: number }) =>

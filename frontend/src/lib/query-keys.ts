@@ -73,6 +73,11 @@ export const queryKeys = {
     all: ['map'] as const,
     snapshot: (filters?: Record<string, unknown>) => ['map', 'snapshot', filters ?? {}] as const,
   },
+  routing: {
+    all: ['routing'] as const,
+    status: () => ['routing', 'status'] as const,
+    directions: (params: Record<string, unknown>) => ['routing', 'directions', params] as const,
+  },
   places: {
     search: (params: Record<string, unknown>) => ['places', 'search', params] as const,
     reverse: (params: Record<string, unknown>) => ['places', 'reverse', params] as const,
