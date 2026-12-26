@@ -496,3 +496,129 @@ test('responder views live traffic route from unit coordinates or GPS, toggles t
   );
   await expect(page.getByTestId('responder-route-map')).toContainText('Map dự phòng · Esri');
 });
+
+test('accepting a task automatically expands the map, calculates GPS route with unit fallback, and offers Google Maps handoff', async ({
+  page,
+  context,
+}) => {
+  await mockSession(page, 'RESPONDER');
+  const pngBytes = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j3ioAAAAASUVORK5CYII=',
+    'base64',
+  );
+
+  let taskStatus: 'ASSIGNED' | 'ACCEPTED' = 'ASSIGNED';
+  await page.route(/tile\.openstreetmap\.org\/|services\.arcgisonline\.com\//, (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', body: pngBytes }),
+  );
+  await page.route('**/api/v1/units/ui-unit', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          id: 'ui-unit',
+          name: 'Tổ y tế',
+          type: 'MEDICAL',
+          status: 'BUSY',
+          latitude: 10.7555,
+          longitude: 106.6622,
+          version: 1,
+          allowedActions: [],
+        },
+      },
+    }),
+  );
+  const readTask = () => ({
+    id: 'task-auto-route',
+    incidentId: 'inc-auto-route',
+    unitId: 'ui-unit',
+    status: taskStatus,
+    assignedAt: '2026-12-26T04:31:00.000Z',
+    instruction: 'Triển khai gấp',
+    incident: {
+      code: 'INC-20261226-0001',
+      title: '261226_DHYD_T1',
+      priority: 'CRITICAL',
+      description: 'Cấp cứu hiện trường',
+      locationDescription: '217 Hồng Bàng, phường Chợ Lớn, TP. Hồ Chí Minh',
+      latitude: 10.75022,
+      longitude: 106.65106,
+    },
+    attachments: [],
+    allowedActions: taskStatus === 'ASSIGNED' ? ['ACCEPT', 'DECLINE'] : ['EN_ROUTE'],
+  });
+  await page.route('**/api/v1/dispatches/task-auto-route', (route) =>
+    route.fulfill({ json: { data: readTask() } }),
+  );
+  await page.route('**/api/v1/dispatches/task-auto-route/accept', (route) => {
+    taskStatus = 'ACCEPTED';
+    return route.fulfill({ json: { data: readTask() } });
+  });
+  await page.route('**/api/v1/incidents/inc-auto-route', (route) =>
+    route.fulfill({ json: { data: readTask().incident } }),
+  );
+  await page.route('**/api/v1/routing/directions**', (route) => {
+    const search = new URL(route.request().url()).searchParams;
+    const originLat = Number(search.get('originLat'));
+    const originLng = Number(search.get('originLng'));
+    return route.fulfill({
+      json: {
+        success: true,
+        statusCode: 200,
+        data: {
+          provider: 'TOMTOM',
+          distanceMeters: 1850,
+          travelTimeSeconds: 300,
+          noTrafficTravelTimeSeconds: 240,
+          trafficDelaySeconds: 60,
+          congestionLevel: 'MODERATE',
+          departureTime: '2026-12-26T04:32:00.000Z',
+          arrivalTime: '2026-12-26T04:37:00.000Z',
+          coordinates: [
+            [originLat, originLng],
+            [10.7525, 106.656],
+            [10.75022, 106.65106],
+          ],
+        },
+      },
+    });
+  });
+
+  // Case 1: GPS available -> uses device GPS right after clicking CHẤP NHẬN
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 10.7588, longitude: 106.6644 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/my-tasks/task-auto-route');
+
+  const routeMap = page.getByTestId('responder-route-map');
+  await expect(routeMap).toHaveAttribute('data-expanded', 'false');
+  await expect(page.getByTestId('responder-live-route-card')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'CHẤP NHẬN', exact: true }).click();
+  await expect(routeMap).toHaveAttribute('data-expanded', 'true');
+  const routeCard = page.getByTestId('responder-live-route-card');
+  await expect(routeCard).toContainText('Vị trí GPS thiết bị → Hiện trường #INC-20261226-0001');
+  await expect(routeCard).toContainText('1,9 km');
+  await expect(routeCard).toContainText('5 phút');
+  await expect(page.locator('.responder-route-line.congestion-moderate')).toBeVisible();
+  const handoff = page.getByTestId('responder-google-maps-handoff');
+  await expect(handoff).toContainText('Chuyển qua Google Maps');
+  await expect(handoff.getByRole('link', { name: 'Mở Google Maps' })).toHaveAttribute(
+    'href',
+    /origin=10\.7588%2C106\.6644/,
+  );
+
+  // Case 2: GPS denied -> automatically falls back to unit coordinates upon clicking CHẤP NHẬN
+  taskStatus = 'ASSIGNED';
+  await context.clearPermissions();
+  await page.reload();
+  await expect(routeMap).toHaveAttribute('data-expanded', 'false');
+
+  await page.getByRole('button', { name: 'CHẤP NHẬN', exact: true }).click();
+  await expect(routeMap).toHaveAttribute('data-expanded', 'true');
+  await expect(page.getByText(/đã tự động dẫn đường từ vị trí đơn vị \(Tổ y tế\)/)).toBeVisible();
+  await expect(routeCard).toContainText('Tổ y tế → Hiện trường #INC-20261226-0001');
+  await expect(handoff.getByRole('link', { name: 'Mở Google Maps' })).toHaveAttribute(
+    'href',
+    /origin=10\.7555%2C106\.6622/,
+  );
+});

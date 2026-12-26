@@ -44,6 +44,61 @@ export async function searchPlaces(
   return readPlaces(await response.json());
 }
 
+function normalizeVietnameseAddress(raw: string): string {
+  return raw
+    .replace(/\bTP\.?\s*HCM\b/gi, 'Hồ Chí Minh')
+    .replace(/\bTP\.?\s+Hồ\s+Chí\s+Minh\b/gi, 'Hồ Chí Minh')
+    .replace(/\bTp\.?\s+/gi, 'Thành phố ')
+    .replace(/\bQ\.\s*(\d+)\b/gi, 'Quận $1')
+    .replace(/\bP\.\s*(\d+)\b/gi, 'Phường $1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function buildVietnameseSearchCandidates(rawQuery: string): string[] {
+  const exact = rawQuery.trim();
+  if (!exact) return [];
+  const normalized = normalizeVietnameseAddress(exact);
+  const candidates = [exact, normalized];
+
+  const parts = normalized
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  if (parts.length >= 3) {
+    // Bỏ qua tên phường/xã trung gian (ví dụ phường mới sáp nhập chưa kịp cập nhật trên OSM).
+    candidates.push(`${parts[0]}, ${parts[parts.length - 1]}`);
+  }
+
+  const streetWithoutHouse = parts[0]?.replace(/^\d+[A-Za-z0-9/-]*\s+/, '').trim();
+  if (streetWithoutHouse && streetWithoutHouse !== parts[0] && streetWithoutHouse.length >= 4) {
+    candidates.push(
+      parts.length >= 2 ? `${streetWithoutHouse}, ${parts[parts.length - 1]}` : streetWithoutHouse,
+    );
+  }
+
+  return [...new Set(candidates.filter((item) => item.length >= 3))];
+}
+
+export async function searchPlacesSmart(
+  query: string,
+  center: GeoPoint | null,
+  signal: AbortSignal,
+): Promise<PlaceSearchResult[]> {
+  const candidates = buildVietnameseSearchCandidates(query);
+  for (const candidate of candidates) {
+    if (signal.aborted) {
+      throw signal.reason instanceof Error
+        ? signal.reason
+        : new DOMException('Aborted', 'AbortError');
+    }
+    const matches = await searchPlaces(candidate, center, signal);
+    if (matches.length > 0) return matches;
+  }
+  return [];
+}
+
 export async function reversePlaces(
   point: GeoPoint,
   signal: AbortSignal,

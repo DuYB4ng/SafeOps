@@ -13,6 +13,7 @@ import {
   canViewResponseTimeMetrics,
 } from '../src/lib/permissions';
 import { createApiClient } from '../src/services/api-client';
+import { resolveRealtimeEventTarget } from '../src/lib/realtime/notify';
 import { SOCKET_EVENTS } from '../src/types/socket-events';
 
 test('getInvalidationKeys maps socket events to the documented TanStack Query keys', () => {
@@ -226,4 +227,88 @@ test('api-client parses Backend AllExceptionsFilter envelope with error field an
     message: 'Trường title không được trống; Tọa độ không hợp lệ',
     requestId: 'req-123',
   });
+});
+
+test('resolveRealtimeEventTarget maps realtime events to role-permitted routes and blocks unsafe links', () => {
+  expect(
+    resolveRealtimeEventTarget(
+      SOCKET_EVENTS.ALERT_CREATED,
+      {
+        eventId: 'e-a1',
+        occurredAt: '2026-12-26T00:00:00.000Z',
+        alertId: 'a1',
+        source: 'REPORTER',
+        priority: 'CRITICAL',
+        location: { lat: 10.76, lng: 106.66 },
+        summary: 'Cháy tầng 1',
+        receivedAt: '2026-12-26T00:00:00.000Z',
+      },
+      'OPERATOR',
+    )?.href,
+  ).toBe('/alerts');
+
+  expect(
+    resolveRealtimeEventTarget(
+      SOCKET_EVENTS.ALERT_CREATED,
+      {
+        eventId: 'e-a2',
+        occurredAt: '2026-12-26T00:00:00.000Z',
+        alertId: 'a2',
+        source: 'REPORTER',
+        location: { lat: 10.76, lng: 106.66 },
+        summary: 'Không có quyền',
+        receivedAt: '2026-12-26T00:00:00.000Z',
+      },
+      'RESPONDER',
+    ),
+  ).toBeNull();
+
+  expect(
+    resolveRealtimeEventTarget(
+      SOCKET_EVENTS.DISPATCH_ASSIGNED,
+      {
+        eventId: 'e-d1',
+        occurredAt: '2026-12-26T00:00:00.000Z',
+        dispatchId: 'disp-1',
+        incidentId: 'inc-1',
+        incidentCode: 'INC-20261226-0001',
+        unitId: 'u1',
+        type: 'FIRE',
+        priority: 'HIGH',
+        location: { lat: 10.76, lng: 106.66 },
+      },
+      'RESPONDER',
+    )?.href,
+  ).toBe('/my-tasks/disp-1');
+
+  expect(
+    resolveRealtimeEventTarget(
+      SOCKET_EVENTS.SLA_BREACHED,
+      {
+        eventId: 'e-s1',
+        occurredAt: '2026-12-26T00:00:00.000Z',
+        kind: 'DISPATCH',
+        incidentId: 'inc-77',
+        priority: 'HIGH',
+        dueAt: '2026-12-26T00:05:00.000Z',
+        overdueMinutes: 4,
+      },
+      'COMMANDER',
+    )?.href,
+  ).toBe('/incidents/inc-77');
+
+  expect(
+    resolveRealtimeEventTarget(
+      SOCKET_EVENTS.NOTIFICATION_CREATED,
+      {
+        eventId: 'e-n1',
+        occurredAt: '2026-12-26T00:00:00.000Z',
+        notificationId: 'noti-1',
+        type: 'INCIDENT_RESOLVED',
+        title: 'Sự cố đã xử lý xong',
+        link: '//evil.example/phish',
+      },
+      'OPERATOR',
+    ),
+  ).toMatchObject({ href: '/notifications', notificationId: 'noti-1' });
 });

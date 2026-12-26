@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Activity } from 'lucide-react';
+import { Activity, Maximize2, Minimize2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { routingApi } from '@/services/routing.service';
 import type { CongestionLevel, RoutingDirections } from '@/types/routing';
@@ -25,6 +25,8 @@ export interface TaskRouteMapClientProps {
   destination: TaskRoutePoint;
   origin?: TaskRoutePoint | null;
   directions?: RoutingDirections | null;
+  expanded?: boolean;
+  onToggleExpanded?: () => void;
 }
 
 const ROUTE_COLORS: Record<CongestionLevel, string> = {
@@ -42,13 +44,49 @@ function createScenePinIcon(color: string, symbol: string) {
   });
 }
 
+function applyMapViewport(
+  map: L.Map,
+  view: { bounds: L.LatLngBounds | null; destLat: number; destLng: number },
+  animate: boolean,
+) {
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  const shouldAnimate = animate && !prefersReducedMotion;
+  map.stop();
+  if (view.bounds) {
+    map.fitBounds(view.bounds, {
+      padding: [40, 40],
+      maxZoom: 17,
+      animate: shouldAnimate,
+      duration: shouldAnimate ? 0.45 : undefined,
+    });
+  } else {
+    map.setView([view.destLat, view.destLng], 16, {
+      animate: shouldAnimate,
+      duration: shouldAnimate ? 0.35 : undefined,
+    });
+  }
+}
+
 export default function TaskRouteMapClient({
   destination,
   origin = null,
   directions = null,
+  expanded = false,
+  onToggleExpanded,
 }: TaskRouteMapClientProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const latestViewRef = useRef<{
+    bounds: L.LatLngBounds | null;
+    destLat: number;
+    destLng: number;
+  }>({
+    bounds: null,
+    destLat: destination.latitude,
+    destLng: destination.longitude,
+  });
   const [basemap, setBasemap] = useState<'streets' | 'satellite'>('streets');
   const [streetSource, setStreetSource] = useState<StreetSource>('osm');
   const [tileFailed, setTileFailed] = useState(false);
@@ -80,6 +118,7 @@ export default function TaskRouteMapClient({
     observer.observe(container);
     return () => {
       observer.disconnect();
+      map.stop();
       map.remove();
       mapRef.current = null;
     };
@@ -291,27 +330,41 @@ export default function TaskRouteMapClient({
     destTip.textContent = destLabel;
     destMarker.bindTooltip(destTip, { direction: 'top' });
 
+    let bounds: L.LatLngBounds | null = null;
     if (directions && directions.coordinates.length >= 2) {
-      map.fitBounds(
-        L.latLngBounds(directions.coordinates.map(([lat, lng]) => [lat, lng] as [number, number])),
-        { padding: [36, 36], maxZoom: 17, animate: false },
+      bounds = L.latLngBounds(
+        directions.coordinates.map(([lat, lng]) => [lat, lng] as [number, number]),
       );
+      bounds.extend([destLat, destLng]);
+      if (originLat !== null && originLng !== null) {
+        bounds.extend([originLat, originLng]);
+      }
     } else if (originLat !== null && originLng !== null) {
-      map.fitBounds(
-        L.latLngBounds([
-          [originLat, originLng],
-          [destLat, destLng],
-        ]),
-        { padding: [36, 36], maxZoom: 17, animate: false },
-      );
-    } else {
-      map.setView([destLat, destLng], 16, { animate: false });
+      bounds = L.latLngBounds([
+        [originLat, originLng],
+        [destLat, destLng],
+      ]);
     }
+
+    latestViewRef.current = { bounds, destLat, destLng };
+    applyMapViewport(map, latestViewRef.current, Boolean(bounds));
 
     return () => {
       map.removeLayer(layer);
     };
   }, [destLabel, destLat, destLng, directions, originLabel, originLat, originLng]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.invalidateSize({ pan: false });
+    const timer = window.setTimeout(() => {
+      if (!mapRef.current) return;
+      mapRef.current.invalidateSize({ pan: false });
+      applyMapViewport(mapRef.current, latestViewRef.current, true);
+    }, 520);
+    return () => window.clearTimeout(timer);
+  }, [expanded]);
 
   function chooseBasemap(next: 'streets' | 'satellite') {
     setTileFailed(false);
@@ -323,15 +376,20 @@ export default function TaskRouteMapClient({
 
   return (
     <div
-      className="relative isolate overflow-hidden rounded-lg border border-border bg-muted"
+      className={
+        expanded
+          ? 'relative isolate overflow-hidden rounded-xl border border-primary/40 bg-muted shadow-md ring-2 ring-primary/15 transition-shadow duration-300'
+          : 'relative isolate overflow-hidden rounded-lg border border-border bg-muted transition-shadow duration-300'
+      }
       data-testid="responder-route-map"
       data-basemap={basemap}
+      data-expanded={expanded ? 'true' : 'false'}
       data-street-source={basemap === 'streets' ? streetSource : undefined}
     >
       <div
         ref={containerRef}
-        className="w-full"
-        style={{ height: 260 }}
+        className="w-full transition-[height] duration-500 ease-out motion-reduce:transition-none"
+        style={{ height: expanded ? 420 : 260 }}
         role="region"
         aria-label="Bản đồ dẫn đường hiện trường"
       />
@@ -411,6 +469,24 @@ export default function TaskRouteMapClient({
             <Activity size={11} aria-hidden="true" />
             Giao thông
           </Button>
+          {onToggleExpanded && (
+            <Button
+              type="button"
+              size="sm"
+              variant={expanded ? 'default' : 'ghost'}
+              className="h-6 w-6 p-0"
+              aria-label={expanded ? 'Thu gọn bản đồ' : 'Mở rộng bản đồ'}
+              title={expanded ? 'Thu gọn bản đồ' : 'Mở rộng bản đồ'}
+              aria-pressed={expanded}
+              onClick={onToggleExpanded}
+            >
+              {expanded ? (
+                <Minimize2 size={11} aria-hidden="true" />
+              ) : (
+                <Maximize2 size={11} aria-hidden="true" />
+              )}
+            </Button>
+          )}
         </div>
       </div>
 

@@ -1,10 +1,15 @@
 'use client';
 
 import { createContext, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Socket } from 'socket.io-client';
 import { useAuth } from '@/hooks/useAuth';
+import { resolveNotificationReports } from '@/hooks/useNotificationReports';
 import { authService } from '@/services/auth.service';
+import { notificationsApi } from '@/services/notifications.service';
+import { getNotificationReportTargetId } from '@/lib/notification-link';
+import { queryKeys } from '@/lib/query-keys';
 import { createSafeOpsSocket } from '@/lib/socket';
 import { attachSocketSession } from '@/lib/realtime/session-lifecycle';
 import {
@@ -12,7 +17,7 @@ import {
   createQueryClientInvalidator,
   getInvalidationKeys,
 } from '@/lib/realtime/event-handlers';
-import { notifyRealtimeEvent } from '@/lib/realtime/notify';
+import { notifyRealtimeEvent, type RealtimeNavigationTarget } from '@/lib/realtime/notify';
 import { disableAlertSound } from '@/lib/realtime/alert-sound';
 import { useUiStore } from '@/stores/ui.store';
 import {
@@ -26,9 +31,60 @@ const ALL_SOCKET_EVENTS: readonly SocketEventName[] = Object.values(SOCKET_EVENT
 export const SocketContext = createContext<{ reconnect: () => void } | null>(null);
 
 export function SocketProvider({ children }: { children: ReactNode }) {
-  const { status, accessToken } = useAuth();
+  const { status, accessToken, user } = useAuth();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const socketRef = useRef<Socket | null>(null);
+  const userRef = useRef(user);
+  const routerRef = useRef(router);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
+
+  const navigateFromNotification = useCallback(
+    async (target: RealtimeNavigationTarget) => {
+      const currentUser = userRef.current;
+      if (!currentUser) return;
+
+      if (target.notificationId) {
+        void notificationsApi
+          .markRead(target.notificationId)
+          .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all }))
+          .catch(() => undefined);
+      }
+
+      if (
+        currentUser.role === 'REPORTER' &&
+        target.href.startsWith('/reports/') &&
+        getNotificationReportTargetId(target.href)
+      ) {
+        try {
+          const reports = await resolveNotificationReports(
+            queryClient,
+            target.href,
+            currentUser.id,
+          );
+          if (reports.length === 1) {
+            routerRef.current.push(`/${reports[0].id}`);
+            return;
+          }
+        } catch {
+          // Fall back to notifications inbox when legacy report resolution fails.
+        }
+        routerRef.current.push('/notifications');
+        return;
+      }
+
+      routerRef.current.push(target.href);
+    },
+    [queryClient],
+  );
+
   const reconnect = useCallback(() => {
     const socket = socketRef.current;
     if (!socket || socket.connected) return;
@@ -81,7 +137,12 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         if (dedupe.isDuplicate(payload.eventId)) return;
         const keys = getInvalidationKeys(eventName, payload);
         if (keys.length > 0) invalidator.schedule(keys);
-        notifyRealtimeEvent(eventName, payload);
+        notifyRealtimeEvent(eventName, payload, {
+          role: userRef.current?.role,
+          onNavigate: (target) => {
+            void navigateFromNotification(target);
+          },
+        });
       });
     }
 
@@ -118,7 +179,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       unsubscribe();
       stop();
     };
-  }, [status, accessToken, queryClient]);
+  }, [status, accessToken, queryClient, navigateFromNotification]);
 
   return <SocketContext.Provider value={context}>{children}</SocketContext.Provider>;
 }

@@ -117,14 +117,15 @@ export default function LocationPickerMapClient({
     return () => {
       cancelAnimationFrame(frame);
       resizeObserver.disconnect();
+      map.stop();
       map.remove();
       mapRef.current = null;
       markerRef.current = null;
       tileLayerRef.current = null;
     };
-    // Khởi tạo bản đồ một lần duy nhất; cập nhật vị trí và nền bản đồ qua các effect bên dưới.
+    // Khởi tạo bản đồ một lần duy nhất; cập nhật vị trí, mức thu phóng và nền bản đồ qua các effect bên dưới.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readOnly, zoom]);
+  }, [readOnly]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -186,6 +187,7 @@ export default function LocationPickerMapClient({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    map.stop();
     if (latitude === undefined || longitude === undefined) {
       markerRef.current?.remove();
       markerRef.current = null;
@@ -214,7 +216,11 @@ export default function LocationPickerMapClient({
       }
       markerRef.current = marker;
     }
-    map.panTo(latLng, { animate: true });
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    const targetZoom = Math.max(map.getZoom(), zoom);
+    map.setView(latLng, targetZoom, { animate: !prefersReducedMotion });
   }, [latitude, longitude, readOnly, zoom]);
 
   function chooseBasemap(next: 'streets' | 'satellite') {

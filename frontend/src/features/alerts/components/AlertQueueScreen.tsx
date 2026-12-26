@@ -131,9 +131,6 @@ export function AlertQueueScreen() {
                 Trung tâm tiếp nhận
               </p>
               <h1 className="text-2xl font-semibold tracking-tight">Hàng đợi cảnh báo</h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Kiểm tra phản ánh, đối chiếu minh chứng và xác nhận sự cố.
-              </p>
             </div>
           </div>
           <div className="grid w-full items-end gap-3 sm:w-auto sm:grid-cols-[auto_auto]">
