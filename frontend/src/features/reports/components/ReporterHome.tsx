@@ -175,13 +175,14 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
                   className="reporter-live-card flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-sm"
                   key={report.id}
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge>{alertLabels[report.status]}</Badge>
-                    {report.priority && <SeverityBadge priority={report.priority} />}
+                  <div className="col-span-full flex items-start justify-between gap-2">
+                    <h3 className="min-w-0 flex-1 break-words text-lg font-semibold leading-7 hover:text-primary">
+                      <Link href={`/${report.id}`}>{reportHeading(report.description)}</Link>
+                    </h3>
+                    {report.priority && (
+                      <SeverityBadge priority={report.priority} className="mt-0.5 shrink-0" />
+                    )}
                   </div>
-                  <h3 className="break-words text-lg font-semibold leading-7 hover:text-primary">
-                    <Link href={`/${report.id}`}>{reportHeading(report.description)}</Link>
-                  </h3>
                   <p className="text-xs text-muted-foreground">
                     {report.incidentType?.name ?? 'Chưa phân loại'}
                   </p>
@@ -203,9 +204,10 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
                       {report.attachments.length} ảnh đính kèm
                     </span>
                   </div>
-                  <footer className="mt-auto border-t border-border pt-3">
+                  <footer className="col-span-full mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                    <Badge className="w-auto px-2.5">{alertLabels[report.status]}</Badge>
                     <Link
-                      className="inline-flex items-center gap-2 text-sm font-medium text-primary"
+                      className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
                       href={`/${report.id}`}
                     >
                       Xem chi tiết
