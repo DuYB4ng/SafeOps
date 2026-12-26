@@ -133,9 +133,7 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
               <span>
                 <Shield size={23} strokeWidth={2.4} />
               </span>
-              <span>
-                SafeOps<small>SECURITY OPERATIONS</small>
-              </span>
+              <span>SafeOps</span>
             </Link>
           }
         />
