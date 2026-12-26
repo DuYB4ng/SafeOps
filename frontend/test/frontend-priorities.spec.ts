@@ -349,3 +349,173 @@ test('unsupported audio shows a retryable message without breaking the Dashboard
   ).toBeEnabled();
   expect(errors).toEqual([]);
 });
+
+test('clicking realtime Sonner toasts and alert banners navigates directly to the target screen', async ({
+  page,
+}) => {
+  await mockSession(page, 'OPERATOR');
+  await emptyDashboard(page);
+  await page.route('**/api/v1/alerts*', (route) =>
+    route.fulfill({ json: { data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } } }),
+  );
+  await page.route('**/api/v1/incidents/inc-toast-1', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          ...incident('toast-1', 'RESOLVED'),
+          id: 'inc-toast-1',
+          description: 'Đã xử lý xong hiện trường',
+          locationDescription: '217 Hồng Bàng',
+          allowedActions: [],
+          attachments: [],
+        },
+      },
+    }),
+  );
+  await page.route('**/api/v1/incidents/inc-toast-1/logs', (route) =>
+    route.fulfill({ json: { data: [] } }),
+  );
+  await page.route('**/api/v1/dispatches/incident/inc-toast-1', (route) =>
+    route.fulfill({ json: { data: [] } }),
+  );
+
+  let markedReadId = '';
+  await page.route('**/api/v1/notifications/noti-toast-1/read', (route) => {
+    markedReadId = 'noti-toast-1';
+    return route.fulfill({ status: 204 });
+  });
+
+  let socket: WebSocketRoute | undefined;
+  await page.routeWebSocket(/\/socket\.io\//, (route) => {
+    socket = route;
+    route.onMessage((m) => {
+      if (String(m).startsWith('40')) route.send('40{"sid":"toast-nav"}');
+    });
+    route.send(
+      '0{"sid":"toast-nav-engine","upgrades":[],"pingInterval":60000,"pingTimeout":30000}',
+    );
+  });
+
+  await page.goto('/dashboard');
+  await expect(page.getByTitle('Socket: Đã kết nối')).toBeVisible();
+  const emit = (name: string, payload: object) =>
+    socket!.send('42' + JSON.stringify([name, payload]));
+
+  // 1. Clicking notification.created Sonner toast marks read and navigates to incident detail
+  emit('notification.created', {
+    eventId: 'evt-noti-nav-1',
+    occurredAt: new Date().toISOString(),
+    notificationId: 'noti-toast-1',
+    type: 'INCIDENT_RESOLVED',
+    title: 'Sự cố đã xử lý xong, chờ đóng',
+    body: 'INC-toast-1 đã hoàn tất',
+    link: '/incidents/inc-toast-1',
+  });
+  const notiToast = page.locator('[data-sonner-toast]').filter({
+    hasText: 'Sự cố đã xử lý xong, chờ đóng',
+  });
+  await expect(notiToast).toBeVisible();
+  await notiToast.click();
+  await expect(page).toHaveURL(/\/incidents\/inc-toast-1$/);
+  await expect.poll(() => markedReadId).toBe('noti-toast-1');
+
+  // 2. Clicking critical alert banner navigates directly to /alerts
+  emit('alert.created', {
+    eventId: 'evt-crit-nav-1',
+    occurredAt: new Date().toISOString(),
+    alertId: 'alert-crit-nav-1',
+    source: 'REPORTER',
+    priority: 'CRITICAL',
+    location: { lat: 10.76, lng: 106.66 },
+    summary: 'Khói đen tại khu A',
+    receivedAt: new Date().toISOString(),
+  });
+  const critBannerButton = page.getByRole('button', {
+    name: /Cảnh báo nguy cấp: Khói đen tại khu A/,
+  });
+  await expect(critBannerButton).toBeVisible();
+  await critBannerButton.click();
+  await expect(page).toHaveURL(/\/alerts$/);
+});
+
+test('clicking dispatch.assigned Sonner toast as RESPONDER opens the task detail page', async ({
+  page,
+}) => {
+  await mockSession(page, 'RESPONDER');
+  await page.route('**/api/v1/units/ui-unit', (route) =>
+    route.fulfill({
+      json: { data: { id: 'ui-unit', name: 'Tổ y tế', status: 'AVAILABLE', allowedActions: [] } },
+    }),
+  );
+  await page.route('**/api/v1/dispatches/my-tasks*', (route) =>
+    route.fulfill({ json: { data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } } }),
+  );
+  await page.route('**/api/v1/dispatches/disp-toast-9', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          id: 'disp-toast-9',
+          incidentId: 'inc-resp-9',
+          unitId: 'ui-unit',
+          status: 'ASSIGNED',
+          assignedAt: '2026-12-26T05:00:00.000Z',
+          instruction: 'Tiếp cận cổng chính',
+          incident: { code: 'INC-20261226-0009', title: 'Cấp cứu khẩn', priority: 'CRITICAL' },
+          attachments: [],
+          allowedActions: ['ACCEPT', 'DECLINE'],
+        },
+      },
+    }),
+  );
+  await page.route('**/api/v1/incidents/inc-resp-9', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          code: 'INC-20261226-0009',
+          title: 'Cấp cứu khẩn',
+          priority: 'CRITICAL',
+          description: 'Cần hỗ trợ y tế',
+        },
+      },
+    }),
+  );
+
+  let socket: WebSocketRoute | undefined;
+  await page.routeWebSocket(/\/socket\.io\//, (route) => {
+    socket = route;
+    route.onMessage((m) => {
+      if (String(m).startsWith('40')) route.send('40{"sid":"resp-toast"}');
+    });
+    route.send(
+      '0{"sid":"resp-toast-engine","upgrades":[],"pingInterval":60000,"pingTimeout":30000}',
+    );
+  });
+
+  await page.goto('/my-tasks');
+  await expect(page.getByTitle('Socket: Đã kết nối')).toBeVisible();
+  socket!.send(
+    '42' +
+      JSON.stringify([
+        'dispatch.assigned',
+        {
+          eventId: 'evt-disp-9',
+          occurredAt: new Date().toISOString(),
+          dispatchId: 'disp-toast-9',
+          incidentId: 'inc-resp-9',
+          incidentCode: 'INC-20261226-0009',
+          unitId: 'ui-unit',
+          type: 'MEDICAL',
+          priority: 'CRITICAL',
+          location: { lat: 10.75, lng: 106.65 },
+          instruction: 'Tiếp cận cổng chính',
+        },
+      ]),
+  );
+
+  const dispatchToast = page.locator('[data-sonner-toast]').filter({
+    hasText: 'Lệnh điều phối mới: INC-20261226-0009',
+  });
+  await expect(dispatchToast).toBeVisible();
+  await dispatchToast.click();
+  await expect(page).toHaveURL(/\/my-tasks\/disp-toast-9$/);
+});

@@ -129,10 +129,6 @@ export function IncidentsListScreen() {
               </h1>
               {role === 'ADMIN' && <Badge variant="secondary">Chế độ chỉ đọc (ADMIN)</Badge>}
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Theo dõi vòng đời sự cố, lọc đa tiêu chí và truy cập chi tiết điều phối / nhật ký bất
-              biến.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
