@@ -38,6 +38,9 @@ const cors = {
 test.beforeEach(async ({ page }) => {
   await mockSession(page, 'REPORTER');
   await page.route('**/reverse?**', (route) => route.fulfill({ json: { features: [] } }));
+  await page.route('**/photon.komoot.io/api/**', (route) =>
+    route.fulfill({ json: { features: [] } }),
+  );
   await page.route('**/api/v1/incident-types', (route) =>
     route.fulfill({ headers: cors, json: { data: [{ id, code: 'FIRE', name: 'Cháy' }] } }),
   );
@@ -427,4 +430,76 @@ test('clearing the selected location removes the pin and ignores a late reverse 
   await expect(page.getByText('Đang tìm địa chỉ gần vị trí đã chọn…', { exact: true })).toHaveCount(
     0,
   );
+});
+
+test('automatically locates typed Vietnamese address on the map without manual pin or suggestion click', async ({
+  page,
+}) => {
+  const queries: string[] = [];
+  await page.route('**/photon.komoot.io/api/**', (route) => {
+    const q = new URL(route.request().url()).searchParams.get('q') ?? '';
+    queries.push(q);
+    // Simulate OSM missing newly merged ward "phường Chợ Lớn" & "TP." on first raw attempt,
+    // succeeding on normalized street + city fallback ("217 Hồng Bàng, Hồ Chí Minh").
+    if (q === '217 Hồng Bàng, Hồ Chí Minh') {
+      return route.fulfill({
+        json: {
+          features: [
+            {
+              geometry: { type: 'Point', coordinates: [106.66481, 10.75542] },
+              properties: {
+                name: 'Bệnh viện Đại học Y Dược',
+                housenumber: '217',
+                street: 'Hồng Bàng',
+                city: 'Hồ Chí Minh',
+              },
+            },
+          ],
+        },
+      });
+    }
+    return route.fulfill({ json: { features: [] } });
+  });
+
+  let createdPayload: Record<string, unknown> | null = null;
+  await page.route('**/api/v1/alerts', async (route) => {
+    if (route.request().method() === 'OPTIONS')
+      return route.fulfill({ headers: cors, status: 204 });
+    createdPayload = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({ headers: cors, status: 201, json: { data: report } });
+  });
+  await page.route(`**/api/v1/alerts/${id}`, (route) =>
+    route.fulfill({ headers: cors, json: { data: report } }),
+  );
+
+  await page.goto('/new');
+  await page.getByLabel('Tiêu đề sự cố', { exact: false }).fill('26122026_DHYD_T2');
+  await page
+    .getByLabel('Chi tiết sự cố / Ghi chú', { exact: false })
+    .fill('Phát hiện cháy khẩn cấp tại hành lang tầng 1');
+  await page
+    .getByLabel('Địa chỉ đường / khu vực')
+    .fill('217 Hồng Bàng, phường Chợ Lớn, TP. Hồ Chí Minh');
+  await page.getByLabel('Tầng / Vị trí chi tiết', { exact: false }).fill('tầng 1');
+
+  // Pin is placed automatically without clicking on the map or picking any suggestion
+  await expect(page.getByTestId('reporter-auto-geocoded-label')).toContainText(
+    'Bệnh viện Đại học Y Dược, 217 Hồng Bàng, Hồ Chí Minh',
+  );
+  await expect(page.locator('.reporter-location-map .safeops-picker-pin')).toHaveCount(1);
+  await expect(page.locator('.reporter-map-coordinates')).toContainText('10.75542, 106.66481');
+  await expect(page.getByLabel('Địa chỉ đường / khu vực')).toHaveValue(
+    '217 Hồng Bàng, phường Chợ Lớn, TP. Hồ Chí Minh',
+  );
+  expect(queries).toContain('217 Hồng Bàng, Hồ Chí Minh');
+
+  await page.getByRole('button', { name: /Kiểm tra & gửi phản ánh/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Gửi báo cáo', exact: true }).click();
+  await expect(page).toHaveURL(`/${id}`);
+  expect(createdPayload).toMatchObject({
+    latitude: 10.75542,
+    longitude: 106.66481,
+    locationDescription: '217 Hồng Bàng, phường Chợ Lớn, TP. Hồ Chí Minh · tầng 1',
+  });
 });
