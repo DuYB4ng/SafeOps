@@ -11,7 +11,6 @@ import {
   MapPin,
   RefreshCcw,
   Search,
-  ShieldCheck,
   Siren,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -40,19 +39,12 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
     <div className="reporter-home">
       <section className="reporter-hero">
         <div>
-          <span className="reporter-hero-eyebrow">
-            <ShieldCheck size={14} />
-            KÊNH TIẾP NHẬN SỰ CỐ 24/7
-          </span>
           <h1>
-            Khởi hành động khẩn cấp
+            KÊNH TIẾP NHẬN SỰ CỐ 24/7
             <br />
-            cứu nạn & an ninh
+            Cứu nạn & An ninh
           </h1>
-          <p>
-            Phát hiện cháy nổ, mất an ninh hoặc tai nạn? Gửi vị trí GPS và hình ảnh cho Trực ban SOC
-            / Ban Quản lý để được tiếp nhận và hỗ trợ.
-          </p>
+          <p>Gửi vị trí GPS và hình ảnh cho Trực ban / Ban Quản lý để được tiếp nhận và hỗ trợ.</p>
         </div>
         <div className="reporter-hero-actions">
           <Link className="reporter-hero-primary" href="/new?urgency=CRITICAL">
@@ -61,7 +53,7 @@ export function ReporterHome({ initialSearch = '' }: { initialSearch?: string })
           </Link>
           <Link className="reporter-hero-secondary" href="/new#evidence">
             <Camera size={16} />
-            Chụp ảnh thực địa
+            Chụp ảnh cảnh báo
           </Link>
         </div>
       </section>
