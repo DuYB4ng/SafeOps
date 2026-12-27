@@ -93,6 +93,7 @@ export function AdminDashboard() {
         data={overview.data}
         loading={overview.isPending}
         error={overview.isError}
+        role={user?.role}
         onRetry={() => void overview.refetch()}
       />
       <DashboardMap />

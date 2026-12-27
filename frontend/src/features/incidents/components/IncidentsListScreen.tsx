@@ -16,6 +16,7 @@ import {
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { IncidentStatusBadge } from '@/components/common/IncidentStatusBadge';
+import { MarqueeBadge } from '@/components/common/MarqueeBadge';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -127,7 +128,11 @@ export function IncidentsListScreen() {
                 <Radio className="size-6 text-primary" aria-hidden="true" />
                 Quản lý sự cố
               </h1>
-              {role === 'ADMIN' && <Badge variant="secondary">Chế độ chỉ đọc (ADMIN)</Badge>}
+              {role === 'ADMIN' && (
+                <Badge variant="secondary" className="w-auto px-2.5">
+                  Chế độ chỉ đọc (ADMIN)
+                </Badge>
+              )}
             </div>
           </div>
 
@@ -347,7 +352,11 @@ export function IncidentsListScreen() {
                         </TableCell>
                         <TableCell className="text-sm">
                           {item.incidentType ? (
-                            <Badge variant="outline">{item.incidentType.name}</Badge>
+                            <MarqueeBadge
+                              variant="outline"
+                              label={item.incidentType.name}
+                              className="max-w-[168px]"
+                            />
                           ) : (
                             <span className="text-muted-foreground">—</span>
                           )}

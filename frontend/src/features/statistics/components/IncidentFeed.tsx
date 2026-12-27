@@ -68,7 +68,6 @@ export function IncidentFeed({
             <ClipboardList size={17} />
             Luồng sự cố &amp; điều phối trực tiếp<span className="feed-count">{total}</span>
           </h2>
-          <p>Danh sách sự cố từ hệ thống. Mở chi tiết để kiểm tra và điều phối.</p>
         </div>
         <div className="feed-controls">
           <Select value={priority} onValueChange={onPriorityChange}>

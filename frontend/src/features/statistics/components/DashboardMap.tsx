@@ -44,9 +44,6 @@ export function DashboardMap() {
             <Map size={18} className="text-primary" />
             Bản đồ điều hành trực tuyến
           </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Vị trí sự cố và lực lượng từ hệ thống.
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <Button

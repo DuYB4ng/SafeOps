@@ -27,6 +27,7 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { DispatchStatusBadge } from '@/components/common/DispatchStatusBadge';
 import { IncidentStatusBadge } from '@/components/common/IncidentStatusBadge';
 import { LocationPickerMap } from '@/components/common/LocationPickerMap';
+import { MarqueeBadge } from '@/components/common/MarqueeBadge';
 import { ReasonDialog } from '@/components/common/ReasonDialog';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
 import { UnitSuggestionsDialog } from '@/components/common/UnitSuggestionsDialog';
@@ -166,7 +167,11 @@ export function IncidentDetailScreen({ id }: { id: string }) {
               Danh sách sự cố
             </Link>
           </Button>
-          {role === 'ADMIN' && <Badge variant="secondary">Chế độ xem chỉ đọc (ADMIN)</Badge>}
+          {role === 'ADMIN' && (
+            <Badge variant="secondary" className="w-auto px-2.5">
+              Chế độ xem chỉ đọc (ADMIN)
+            </Badge>
+          )}
         </div>
 
         {detailQuery.isPending ? (
@@ -207,10 +212,14 @@ export function IncidentDetailScreen({ id }: { id: string }) {
                     <SeverityBadge priority={incident.priority} />
                     <IncidentStatusBadge status={incident.status} />
                     {incident.incidentType && (
-                      <Badge variant="outline">{incident.incidentType.name}</Badge>
+                      <MarqueeBadge
+                        variant="outline"
+                        label={incident.incidentType.name}
+                        className="max-w-[260px]"
+                      />
                     )}
                     {incident.dispatchSlaBreachedAt && (
-                      <Badge variant="critical">
+                      <Badge variant="critical" className="w-auto px-2.5">
                         <AlertTriangle className="mr-1 size-3" aria-hidden="true" />
                         Quá hạn SLA điều phối
                       </Badge>

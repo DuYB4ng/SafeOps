@@ -57,7 +57,9 @@ export function IncidentTimeline({
             (FR-LOG-02).
           </p>
         </div>
-        <Badge variant="secondary">{logs.length} bản ghi</Badge>
+        <Badge variant="secondary" className="w-auto px-2.5">
+          {logs.length} bản ghi
+        </Badge>
       </div>
 
       {isLoading ? (
@@ -95,9 +97,15 @@ export function IncidentTimeline({
                   <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
                     <span>{label}</span>
                     {fieldKey && (
-                      <Badge variant="outline">{FIELD_NAMES_VI[fieldKey] ?? fieldKey}</Badge>
+                      <Badge variant="outline" className="w-auto px-2.5">
+                        {FIELD_NAMES_VI[fieldKey] ?? fieldKey}
+                      </Badge>
                     )}
-                    {unitName && <Badge variant="secondary">{unitName}</Badge>}
+                    {unitName && (
+                      <Badge variant="secondary" className="w-auto px-2.5">
+                        {unitName}
+                      </Badge>
+                    )}
                   </div>
                   <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                     <Clock3 className="size-3" aria-hidden="true" />
