@@ -1,5 +1,8 @@
 'use client';
 
+import { PhoneInput } from '@/components/common/PhoneInput';
+import { PHONE_ERROR, PHONE_REGEX } from '@/lib/phone';
+
 import { useRef, useState, type FormEvent } from 'react';
 import { Pencil, ShieldCheck, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,8 +12,14 @@ import { Label } from '@/components/ui/label';
 import type { AuthUser } from '@/types/auth';
 import { useUpdateReporterProfile } from '../hooks/useReporterProfile';
 
-export function ReporterPersonalInfoCard({ user }: { user: AuthUser }) {
-  const [editing, setEditing] = useState(false);
+export function ReporterPersonalInfoCard({
+  user,
+  onDefer,
+}: {
+  user: AuthUser;
+  onDefer?: () => void;
+}) {
+  const [editing, setEditing] = useState(Boolean(onDefer));
   const [name, setName] = useState(user.fullName);
   const [phone, setPhone] = useState(user.phone ?? '');
   const [error, setError] = useState('');
@@ -53,8 +62,14 @@ export function ReporterPersonalInfoCard({ user }: { user: AuthUser }) {
       nameRef.current?.focus();
       return;
     }
-    if (contact && !/^\+?[0-9 ()-]{3,20}$/.test(contact)) {
-      setError('Số điện thoại cần từ 3 đến 20 ký tự, gồm số và dấu +, khoảng trắng, (), -.');
+    if (onDefer && !contact) {
+      setError('Nhập số điện thoại hoặc chọn Để sau.');
+      setInvalidField('phone');
+      phoneRef.current?.focus();
+      return;
+    }
+    if (contact && !PHONE_REGEX.test(contact)) {
+      setError(PHONE_ERROR);
       setInvalidField('phone');
       phoneRef.current?.focus();
       return;
@@ -76,34 +91,50 @@ export function ReporterPersonalInfoCard({ user }: { user: AuthUser }) {
   }
 
   return (
-    <section className="profile-card" id="personal-info" aria-labelledby="profile-personal-title">
-      <div className="profile-card-heading flex-wrap">
-        <span className="profile-section-icon">
-          <UserRound size={18} aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 id="profile-personal-title">Thông tin cá nhân</h2>
-          <p>Thông tin liên hệ trên tài khoản của bạn.</p>
+    <section
+      className={onDefer ? 'space-y-4' : 'profile-card'}
+      id="personal-info"
+      aria-labelledby={onDefer ? undefined : 'profile-personal-title'}
+    >
+      {!onDefer && (
+        <div className="profile-card-heading flex-wrap">
+          <span className="profile-section-icon">
+            <UserRound size={18} aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id="profile-personal-title">Thông tin cá nhân</h2>
+            <p>
+              {user.phone?.trim()
+                ? 'Thông tin liên hệ trên tài khoản của bạn.'
+                : 'Bạn chưa cập nhật số điện thoại liên hệ.'}
+            </p>
+          </div>
+          {!editing && (
+            <Button
+              ref={editRef}
+              type="button"
+              variant="outline"
+              className="ml-auto max-sm:w-full"
+              onClick={startEditing}
+            >
+              <Pencil aria-hidden="true" /> Chỉnh sửa thông tin
+            </Button>
+          )}
         </div>
-        {!editing && (
-          <Button
-            ref={editRef}
-            type="button"
-            variant="outline"
-            className="ml-auto max-sm:w-full"
-            onClick={startEditing}
-          >
-            <Pencil aria-hidden="true" /> Chỉnh sửa thông tin
-          </Button>
-        )}
-      </div>
+      )}
       <form
         onSubmit={submit}
         aria-label="Thông tin cá nhân"
         aria-busy={update.isPending}
         noValidate
       >
-        <div className="profile-fields">
+        <div
+          className={
+            onDefer
+              ? 'grid gap-4 [&>div]:grid [&>div]:gap-2 [&_small]:text-muted-foreground'
+              : 'profile-fields'
+          }
+        >
           <div className="profile-field profile-full">
             <Label htmlFor="profile-name">Họ và tên</Label>
             <Input
@@ -135,17 +166,23 @@ export function ReporterPersonalInfoCard({ user }: { user: AuthUser }) {
           </div>
           <div className="profile-field profile-full">
             <Label htmlFor="profile-phone">Số điện thoại liên hệ</Label>
-            <Input
+            <PhoneInput
+              key={editing ? 'edit' : 'view'}
               id="profile-phone"
               ref={phoneRef}
-              type="tel"
+              required={Boolean(onDefer)}
               value={editing ? phone : (user.phone ?? '')}
-              onChange={(event) => setPhone(event.target.value)}
+              onValueChange={(next) => {
+                setPhone(next);
+                if (invalidField === 'phone') {
+                  setInvalidField(null);
+                  setError('');
+                }
+              }}
               placeholder="Chưa cập nhật số điện thoại"
               readOnly={!editing}
               disabled={update.isPending}
               autoComplete="tel"
-              maxLength={20}
               aria-invalid={invalidField === 'phone'}
               aria-describedby={invalidField === 'phone' ? 'profile-contact-error' : undefined}
             />
@@ -159,17 +196,26 @@ export function ReporterPersonalInfoCard({ user }: { user: AuthUser }) {
               </p>
             )}
             <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <Button type="button" variant="outline" onClick={cancel} disabled={update.isPending}>
-                Hủy
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onDefer ?? cancel}
+                disabled={update.isPending}
+              >
+                {onDefer ? 'Để sau' : 'Hủy'}
               </Button>
               <Button type="submit" disabled={update.isPending || !changed}>
-                {update.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
+                {update.isPending ? 'Đang lưu...' : onDefer ? 'Lưu thông tin' : 'Lưu thay đổi'}
               </Button>
             </div>
           </>
         )}
       </form>
-      <p className="profile-inline-note">
+      <p
+        className={
+          onDefer ? 'flex items-start gap-2 text-xs text-muted-foreground' : 'profile-inline-note'
+        }
+      >
         <ShieldCheck size={14} aria-hidden="true" /> Chỉ bạn và người có quyền truy cập được xem
         thông tin liên hệ này.
       </p>

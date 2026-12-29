@@ -42,6 +42,7 @@ import { LocationPickerMap } from '@/components/common/LocationPickerMap';
 import { useImageAttachments } from '@/hooks/useImageAttachments';
 import type { IncidentPriority } from '@/types/enums';
 import { useReportForm } from '../hooks/useReportForm';
+import { ReporterContactReminder } from './ReporterContactReminder';
 
 const priorities: readonly { value: IncidentPriority; label: string }[] = [
   { value: 'LOW', label: 'Bình thường' },
@@ -90,6 +91,7 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
           </Button>
         </div>
       </div>
+      <ReporterContactReminder inline />
       <form onSubmit={form.handleSubmit} noValidate>
         <div className="reporter-form-columns">
           <div className="reporter-column-stack">

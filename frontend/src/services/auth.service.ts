@@ -73,13 +73,13 @@ export function createAuthService({
     onUnauthorized: () => session.clear(),
     onError: notify,
   });
-  async function loadUser(token: string, revision: number) {
+  async function loadUser(token: string, revision: number, freshLogin = false) {
     const user = await auth.request<AuthUser>('/me', {
       headers: { Authorization: `Bearer ${token}` },
       auth: false,
     });
     if (session.getRevision() !== revision) throw changed();
-    session.authenticate(token, user, revision);
+    session.authenticate(token, user, revision, freshLogin);
     return user;
   }
   function restore() {
@@ -111,7 +111,10 @@ export function createAuthService({
     restoreFlight = promise;
     return promise;
   }
-  async function performLogin(values: LoginRequest) {
+  async function performLogin(
+    values: LoginRequest | { credential: string },
+    action: 'login' | 'google',
+  ) {
     // Invalidate stale state now, then finish older cookie rotations before login.
     const olderRefresh = refreshFlight?.promise;
     const pendingLogout = logoutFlight;
@@ -121,7 +124,7 @@ export function createAuthService({
       await olderRefresh?.catch(() => undefined);
       await pendingLogout?.catch(() => undefined);
       if (session.getRevision() !== revision) throw changed();
-      const data = await auth.request<LoginResponse>('/login', {
+      const data = await auth.request<LoginResponse>(`/${action}`, {
         method: 'POST',
         auth: false,
         headers: { 'Content-Type': 'application/json' },
@@ -129,20 +132,26 @@ export function createAuthService({
       });
       latestIssuedToken = data.accessToken;
       if (session.getRevision() !== revision) throw changed();
-      return await loadUser(data.accessToken, revision);
+      return await loadUser(data.accessToken, revision, true);
     } catch (error) {
       if (session.getRevision() === revision) session.clear(revision);
       if (error instanceof ApiError && error.code !== 'SESSION_CHANGED') notify(error);
       throw error;
     }
   }
-  function login(values: LoginRequest) {
+  function startLogin(values: LoginRequest | { credential: string }, action: 'login' | 'google') {
     if (loginFlight) return Promise.reject(new ApiError(409, 'AUTH_BUSY', 'Đang xử lý đăng nhập.'));
-    const promise = performLogin(values).finally(() => {
+    const promise = performLogin(values, action).finally(() => {
       if (loginFlight === promise) loginFlight = null;
     });
     loginFlight = promise;
     return promise;
+  }
+  function login(values: LoginRequest) {
+    return startLogin(values, 'login');
+  }
+  function loginGoogle(credential: string) {
+    return startLogin({ credential }, 'google');
   }
   async function performLogout(passwordChanged = false) {
     const token = session.getSnapshot().accessToken;
@@ -226,7 +235,7 @@ export function createAuthService({
     session.authenticate(token, user, revision);
     return user;
   }
-  return { session, api, register, login, logout, refresh, restore, getMe, updateMe };
+  return { session, api, register, login, loginGoogle, logout, refresh, restore, getMe, updateMe };
 }
 
 // This instance is consumed by client components. No tokens are persisted in browser storage.

@@ -15,6 +15,7 @@ import { PasswordController, AdminPasswordController } from './password.controll
 import { PasswordService } from './password.service';
 import { PasswordEmailService } from './password-email.service';
 import { SessionsModule } from './sessions.service';
+import { GoogleIdentityService } from './google-identity.service';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { SessionsModule } from './sessions.service';
   controllers: [AuthController, PasswordController, AdminPasswordController],
   providers: [
     AuthService,
+    GoogleIdentityService,
     PasswordService,
     PasswordEmailService,
     JwtStrategy,

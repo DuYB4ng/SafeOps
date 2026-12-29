@@ -1023,4 +1023,6 @@ Các mục thuộc mức `Could` hoặc chưa được đặc tả endpoint/sche
 - Cấu hình ngưỡng SLA động trên giao diện Admin (`FR-ADMIN-03` / `UC53` — MVP dùng hằng số `sla.constants.ts`).
 - Thống kê theo khu vực (`FR-DASH-06`) và xuất báo cáo PDF/Excel (`FR-DASH-07` — FE hiện chỉ giữ xuất CSV cục bộ).
 - Tích hợp ảnh/ghi chú ở các bước trung gian trước `DONE` (`UC38C` ngoài payload `POST /dispatches/:id/done`) và action đính kèm ảnh riêng cho Incident (`FR-INC-05`).
-- Đăng nhập SSO Google / 2FA / OTP và Redis adapter cho triển khai nhiều instance Socket.IO.
+- 2FA / OTP và Redis adapter cho triển khai nhiều instance Socket.IO.
+
+**Mở rộng S1.2 được người dùng duyệt ngày 28/12/2026 — Google Sign-In:** Google Identity Services popup; POST `/auth/google` nhận credential + nonce, backend xác minh chữ ký/audience/issuer/expiry, email_verified và nonce. Danh tính mới tự tạo REPORTER, unitId null; nhận diện lần sau bằng Google sub; không tự liên kết email trùng. Khóa/xóa mềm không được đăng nhập. Tái sử dụng JWT/rotation/logout hiện có. Lưu users.google_subject unique kể cả xóa mềm; password_hash giữ NOT NULL bằng bcrypt của bí mật ngẫu nhiên không công bố, có thể đặt mật khẩu qua recovery email. API/ERD cập nhật trước code; trạng thái triển khai ở Execution Plans.

@@ -40,11 +40,11 @@ export class UpdateUserDto {
   @MaxLength(255)
   fullName?: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ nullable: true, pattern: '^[0-9]{10}$' })
   @Transform(({ obj }: { obj: Record<string, unknown> }) => obj.phone)
   @IsOptional()
   @IsString()
-  @Matches(/^\+?[0-9 ()-]{3,20}$/)
+  @Matches(/^[0-9]{10}$/)
   phone?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true })

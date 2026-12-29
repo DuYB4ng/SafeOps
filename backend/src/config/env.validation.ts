@@ -68,6 +68,7 @@ const envSchema = z
     REDIS_URL: z.string().trim().min(1).optional(),
 
     JWT_ACCESS_SECRET: z.string().min(32),
+    GOOGLE_CLIENT_ID: r2Setting(z.string().trim().endsWith('.apps.googleusercontent.com')),
     JWT_REFRESH_SECRET: z.string().min(32),
     JWT_ACCESS_TTL: z.string().regex(ttlPattern).default('15m'),
     JWT_REFRESH_TTL: z.string().regex(ttlPattern).default('7d'),

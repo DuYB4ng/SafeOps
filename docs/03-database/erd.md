@@ -16,6 +16,8 @@ Thêm bảng kỹ thuật thứ 13 `password_reset_tokens`: `id uuid PK`, `creat
 
 ## 1. Quy ước chung
 
+**Mở rộng Google Sign-In S1.2, người dùng duyệt 28/12/2026:** thêm `users.google_subject VARCHAR(255) NULL`, unique index `UQ_users_google_subject` cho mọi bản ghi (kể cả xóa mềm), không đưa vào profile API. Một Google sub tương ứng tối đa một user. Không đổi số bảng; `password_hash` giữ NOT NULL với bcrypt bí mật ngẫu nhiên cho đăng ký Google mới; recovery email cho phép đặt mật khẩu sau. Migration kế tiếp `GoogleSignIn1798502400000`; không synchronize.
+
 | Hạng mục        | Quy ước                                                                                                      |
 | --------------- | ------------------------------------------------------------------------------------------------------------ |
 | Tên bảng        | `snake_case`, số nhiều (`incidents`, `dispatches`)                                                           |

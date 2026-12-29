@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomBytes } from 'node:crypto';
 
 const cookieName = 'safeops_refresh';
+const googleNonceCookie = 'safeops_google_nonce';
 const cookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
@@ -18,8 +20,17 @@ function error(statusCode: number, code: string, message: string) {
 
 async function proxy(request: NextRequest, context: { params: Promise<{ action: string }> }) {
   const { action } = await context.params;
+  if (action === 'google' && request.method === 'GET') {
+    const nonce = randomBytes(32).toString('hex');
+    const response = NextResponse.json({ nonce }, { headers: { 'Cache-Control': 'no-store' } });
+    response.cookies.set(googleNonceCookie, nonce, { ...cookieOptions, maxAge: 600 });
+    return response;
+  }
   const passwordAction = ['change-password', 'forgot-password', 'reset-password'].includes(action);
-  if (!['register', 'login', 'refresh', 'logout', 'me'].includes(action) && !passwordAction)
+  if (
+    !['register', 'login', 'google', 'refresh', 'logout', 'me'].includes(action) &&
+    !passwordAction
+  )
     return error(404, 'NOT_FOUND', 'Không tìm thấy API.');
   if (!(action === 'me' ? ['GET', 'PATCH'] : ['POST']).includes(request.method))
     return error(405, 'METHOD_NOT_ALLOWED', 'Phương thức không hợp lệ.');
@@ -55,7 +66,26 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
     return action === 'logout' ? expireCookie(response) : response;
   }
   let body: unknown;
-  if (action === 'login' || action === 'register') {
+  if (action === 'google') {
+    const input: unknown = await request.json().catch(() => null);
+    const nonce = request.cookies.get(googleNonceCookie)?.value;
+    if (!nonce || !/^[a-f0-9]{64}$/.test(nonce))
+      return error(
+        401,
+        'UNAUTHORIZED',
+        'Phiên đăng nhập Google đã hết hạn. Vui lòng tải lại trang.',
+      );
+    if (
+      !input ||
+      typeof input !== 'object' ||
+      !('credential' in input) ||
+      typeof input.credential !== 'string' ||
+      !input.credential ||
+      input.credential.length > 8192
+    )
+      return error(400, 'VALIDATION_FAILED', 'Thông tin đăng nhập Google không hợp lệ.');
+    body = { credential: input.credential, nonce };
+  } else if (action === 'login' || action === 'register') {
     try {
       body = await request.json();
     } catch {
@@ -168,19 +198,25 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
           'Email khôi phục chưa sẵn sàng. Vui lòng liên hệ quản trị viên.',
       };
       const message =
-        passwordAction && passwordMessages[code]
-          ? passwordMessages[code]
-          : response.status === 401
-            ? action === 'login'
-              ? 'Email hoặc mật khẩu không đúng.'
-              : 'Phiên đăng nhập đã hết hạn.'
-            : response.status === 409 && code === 'EMAIL_ALREADY_EXISTS'
-              ? 'Email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác.'
-              : response.status === 400
-                ? 'Thông tin không hợp lệ. Vui lòng kiểm tra email, họ tên, số điện thoại và mật khẩu.'
-                : response.status === 429
-                  ? 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.'
-                  : 'Yêu cầu xác thực thất bại. Vui lòng thử lại.';
+        action === 'google'
+          ? code === 'GOOGLE_ACCOUNT_NOT_LINKED' || code === 'EMAIL_ALREADY_EXISTS'
+            ? 'Email này đã có tài khoản SafeOps. Vui lòng đăng nhập bằng mật khẩu; tài khoản chưa liên kết Google.'
+            : code === 'GOOGLE_AUTH_NOT_CONFIGURED'
+              ? 'Đăng nhập Google chưa được cấu hình trên máy chủ.'
+              : 'Chưa thể đăng nhập Google. Vui lòng thử lại hoặc dùng email và mật khẩu.'
+          : passwordAction && passwordMessages[code]
+            ? passwordMessages[code]
+            : response.status === 401
+              ? action === 'login'
+                ? 'Email hoặc mật khẩu không đúng.'
+                : 'Phiên đăng nhập đã hết hạn.'
+              : response.status === 409 && code === 'EMAIL_ALREADY_EXISTS'
+                ? 'Email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác.'
+                : response.status === 400
+                  ? 'Thông tin không hợp lệ. Vui lòng kiểm tra email, họ tên, số điện thoại và mật khẩu.'
+                  : response.status === 429
+                    ? 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.'
+                    : 'Yêu cầu xác thực thất bại. Vui lòng thử lại.';
       const result = error(response.status, code, message);
       return action === 'logout' || (action === 'refresh' && [401, 403].includes(response.status))
         ? expireCookie(result)
@@ -219,7 +255,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
         ? data
         : (data.user as Record<string, unknown> | undefined);
     if (
-      (action === 'me' || action === 'login' || action === 'register') &&
+      (action === 'me' || action === 'login' || action === 'google' || action === 'register') &&
       (!user ||
         typeof user.id !== 'string' ||
         typeof user.email !== 'string' ||
@@ -266,7 +302,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
         data: {
           accessToken: data.accessToken,
           expiresIn: data.expiresIn,
-          ...(action === 'login' ? { user: safeUser } : {}),
+          ...(action === 'login' || action === 'google' ? { user: safeUser } : {}),
         },
       },
       { headers: { 'Cache-Control': 'no-store' } },
@@ -275,6 +311,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ action: 
       ...cookieOptions,
       maxAge: 7 * 24 * 60 * 60,
     });
+    if (action === 'google')
+      result.cookies.set(googleNonceCookie, '', { ...cookieOptions, maxAge: 0 });
     return result;
   } catch {
     const result = error(

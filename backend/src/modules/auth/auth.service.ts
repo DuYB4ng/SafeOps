@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -90,6 +91,59 @@ export class AuthService {
         return { ...pair, user: toAuthenticatedUser(current) };
       });
     });
+  }
+
+  loginGoogle(identity: {
+    subject: string;
+    email: string;
+    fullName: string;
+    authoritativeEmail: boolean;
+  }) {
+    return this.safe(() =>
+      this.db.transaction(async (manager) => {
+        // Serialize duplicate first-login requests for this identity. Row locking below
+        // uses the same account -> refresh-token ordering as password login/revocation.
+        await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+          `google:${identity.subject}`,
+        ]);
+        const repository = manager.getRepository(User);
+        const existing = await repository
+          .createQueryBuilder('user')
+          .withDeleted()
+          .where('user.googleSubject = :subject', { subject: identity.subject })
+          .getOne();
+        let current: User;
+        if (existing) {
+          const user = await this.users.findCurrentById(existing.id, manager, true);
+          if (!user?.isActive) throw this.unauthorized();
+          current = user;
+        } else {
+          if (!identity.authoritativeEmail) throw this.unauthorized();
+          const duplicate = await repository
+            .createQueryBuilder('user')
+            .withDeleted()
+            .where('LOWER(BTRIM(user.email)) = :email', { email: identity.email })
+            .getExists();
+          if (duplicate)
+            throw new ConflictException({
+              code: 'GOOGLE_ACCOUNT_NOT_LINKED',
+              message: 'Sign in with your existing account; Google is not linked',
+            });
+          current = await this.users.createInternal(
+            {
+              email: identity.email,
+              fullName: identity.fullName,
+              passwordHash: await hash(randomBytes(32).toString('hex'), 10),
+              role: UserRole.REPORTER,
+              unitId: null,
+            },
+            manager,
+          );
+          await repository.update(current.id, { googleSubject: identity.subject });
+        }
+        return { ...(await this.issuePair(current, manager)), user: toAuthenticatedUser(current) };
+      }),
+    );
   }
 
   refresh(rawToken: string) {

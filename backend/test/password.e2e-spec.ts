@@ -87,7 +87,15 @@ describe('Password workflows — isolated PostgreSQL/HTTP/Socket', () => {
   }
 
   it('migration creates defaults and constraints; down/up preserve the original schema', async () => {
-    await h.db.undoLastMigration();
+    // Roll back newer migrations before the password migration under test.
+    // The latest migration is no longer necessarily PasswordManagement.
+    const applied = await h.db.query<{ name: string }[]>(
+      'SELECT name FROM migrations ORDER BY id DESC',
+    );
+    for (const migration of applied) {
+      await h.db.undoLastMigration();
+      if (migration.name === 'PasswordManagement1797897600000') break;
+    }
     expect(
       (
         await h.db.query<[{ name: string | null }]>(

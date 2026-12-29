@@ -46,6 +46,50 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+test('adding a contact from a report preserves the draft and only updates the profile', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/new');
+  const title = page.locator('#report-title');
+  await title.fill('Khói gần lối vào');
+  await page.getByRole('button', { name: 'Bổ sung ngay' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Hoàn thiện thông tin cá nhân' });
+  const phone = dialog.getByLabel('Số điện thoại liên hệ');
+  const save = dialog.getByRole('button', { name: 'Lưu thông tin' });
+  await phone.fill('abc');
+  await expect(phone).toHaveValue('');
+  await phone.pressSequentially('01234567890');
+  await expect(phone).toHaveValue('0123456789');
+  await phone.fill('012345678');
+  await save.click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await page.route('**/api/auth/me', async (route) => {
+    expect(route.request().method()).toBe('PATCH');
+    expect(route.request().postDataJSON()).toEqual({
+      fullName: 'UI REPORTER',
+      phone: '0901234567',
+    });
+    await route.fulfill({
+      json: {
+        data: {
+          id: 'ui-test-user',
+          role: 'REPORTER',
+          fullName: 'UI REPORTER',
+          email: 'ui@example.test',
+          phone: '0901234567',
+          unitId: null,
+        },
+      },
+    });
+  });
+  await phone.fill('0901234567');
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('Bổ sung ngay')).toHaveCount(0);
+  await expect(title).toHaveValue('Khói gần lối vào');
+});
+
 test('new reports have no preset location and cannot submit the initial map viewport', async ({
   page,
 }) => {

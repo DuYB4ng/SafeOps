@@ -1,5 +1,7 @@
 'use client';
 
+import { PhoneInput } from '@/components/common/PhoneInput';
+
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -257,13 +259,12 @@ function UserFormBody({
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`${formId}-phone`}>Số điện thoại</Label>
-        <Input
+        <PhoneInput
           id={`${formId}-phone`}
-          type="tel"
           value={phone}
           disabled={pending}
-          onChange={(event) => {
-            setPhone(event.target.value);
+          onValueChange={(next) => {
+            setPhone(next);
             if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
           }}
           placeholder="0901234567"

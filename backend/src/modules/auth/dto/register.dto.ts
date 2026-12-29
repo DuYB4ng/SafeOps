@@ -25,11 +25,10 @@ export class RegisterDto extends LoginDto {
   @MaxLength(255)
   fullName!: string;
 
-  @ApiPropertyOptional({ maxLength: 20 })
+  @ApiPropertyOptional({ pattern: '^[0-9]{10}$' })
   @Transform(({ obj }: { obj: Record<string, unknown> }) => obj.phone)
   @IsOptional()
   @IsString()
-  @Matches(/^\+?[0-9 ()-]{3,20}$/)
-  @MaxLength(20)
+  @Matches(/^[0-9]{10}$/)
   phone?: string;
 }

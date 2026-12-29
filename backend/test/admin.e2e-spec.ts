@@ -357,7 +357,7 @@ describe('E2 Admin HTTP + PostgreSQL (E0 schema / E1 real authentication)', () =
     await request(url)
       .patch(`/api/v1/users/${user.id}`)
       .set('Authorization', authorization())
-      .send({ fullName: ' Updated ', phone: '+84901234567' })
+      .send({ fullName: ' Updated ', phone: '0901234567' })
       .expect(200);
     const response = await request(url)
       .patch(`/api/v1/users/${user.id}`)

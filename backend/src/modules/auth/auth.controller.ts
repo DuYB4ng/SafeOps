@@ -20,12 +20,28 @@ import { AuthenticatedUser } from './types/authenticated-user';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { GoogleLoginDto } from './dto/google-login.dto';
+import { GoogleIdentityService } from './google-identity.service';
 
 @ApiTags('auth')
 @ApiBadRequestResponse({ description: 'VALIDATION_FAILED' })
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly google: GoogleIdentityService,
+  ) {}
+
+  @Public()
+  @Post('google')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ description: 'Same session response as login; new accounts are REPORTER only' })
+  @ApiUnauthorizedResponse({ description: 'UNAUTHORIZED' })
+  @ApiConflictResponse({ description: 'GOOGLE_ACCOUNT_NOT_LINKED' })
+  async googleLogin(@Body() body: GoogleLoginDto) {
+    return this.auth.loginGoogle(await this.google.verify(body));
+  }
 
   @Public()
   @Post('register')

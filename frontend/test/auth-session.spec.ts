@@ -73,6 +73,7 @@ test('login uses the API, reload restores identity via refresh, and logout survi
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL('/');
   expect(logins).toBe(1);
+  await page.getByRole('button', { name: 'Để sau', exact: true }).click();
   expect(
     (await context.cookies()).find((cookie) => cookie.name === 'safeops_refresh')?.httpOnly,
   ).toBe(true);
@@ -80,17 +81,22 @@ test('login uses the API, reload restores identity via refresh, and logout survi
     await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length })),
   ).toEqual({ local: 0, session: 0 });
   await page.reload();
-  await page.goto('/login');
-  await expect(page.getByText(`Phiên hiện tại: ${user.fullName}`, { exact: true })).toBeVisible();
+  const accountMenu = page.getByRole('button', { name: 'Mở menu tài khoản' });
+  await expect(accountMenu).toContainText(user.fullName);
   expect(refreshes).toBeGreaterThanOrEqual(2);
-  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
-  await expect(page.getByText(`Phiên hiện tại: ${user.fullName}`, { exact: true })).toHaveCount(0);
+  await accountMenu.click();
+  await page.getByRole('menuitem', { name: 'Đăng xuất', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Xác nhận đăng xuất' })
+    .getByRole('button', { name: 'Xác nhận đăng xuất', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/login$/);
   await expect
     .poll(async () => (await context.cookies()).some((cookie) => cookie.name === 'safeops_refresh'))
     .toBe(false);
   await page.reload();
   await expect.poll(() => refreshes).toBeGreaterThanOrEqual(3);
-  await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toHaveCount(0);
+  await expect(accountMenu).toHaveCount(0);
 });
 
 test('failed login shows a Toast and does not recursively refresh the login request', async ({
@@ -130,5 +136,11 @@ test('a failed bootstrap can be retried after the network recovers', async ({ pa
   await expect(page.getByText('Chưa thể kiểm tra phiên đăng nhập.', { exact: true })).toBeVisible();
   offline = false;
   await page.getByRole('button', { name: 'Thử lại kiểm tra phiên', exact: true }).click();
-  await expect(page.getByText(`Phiên hiện tại: ${user.fullName}`, { exact: true })).toBeVisible();
+  await expect(page.getByText('Chưa thể kiểm tra phiên đăng nhập.', { exact: true })).toHaveCount(
+    0,
+  );
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Mở menu tài khoản' })).toContainText(
+    user.fullName,
+  );
 });

@@ -15,6 +15,20 @@ Development dependency: `/map` (`S7.4`), `/my-tasks/[id]` (`S6.3`–`S6.4`), `ap
 - [x] PASS `pnpm --dir SafeOps/frontend lint` (0 warning), `typecheck`, `build` và toàn bộ Playwright liên quan (**21/21 PASS** trong `e6-e8-e9.spec.ts` + `operator-map.spec.ts`, cộng **16/16 PASS** `dashboard.spec.ts` + `map-realtime.spec.ts` + `incident-responder-evidence.spec.ts`) trên Next production `3100` ngày 24/12/2026, bao gồm responsive `320px`/`390px`/`1440px`.
 - [ ] Nghiệm thu live với Backend Docker + `TOMTOM_API_KEY` thật và review/merge PR.
 
+## S1.2/S1.4/S3.2-FE — Nhắc bổ sung số điện thoại (29/12/2026)
+
+**29/12/2026 · Codex · feature/google-oauth · IN_PROGRESS** Hộp thoại sau đăng nhập Google từng mất 10 chữ số khi giá trị trình duyệt chưa đồng bộ với React. Đã tái hiện trên build cũ với SDK và hồ sơ giả lập. Sau sửa, build và Playwright PASS 45/45, gồm giữ số và focus, Backspace, nhập lại từ bàn phím số và bật nút lưu. Chưa xác minh bộ gõ thật của người dùng, chưa commit/PR.
+
+**29/12/2026 · Codex · feature/google-oauth · IN_PROGRESS** Sửa lỗi ô chỉnh sửa hiển thị rỗng với số cũ dài hơn 10 chữ số. Giữ số khi gõ thêm, cho xóa từng chữ số và nhập lại. Tái hiện lỗi với hồ sơ giả lập 13 chữ số trước sửa. Sau sửa build PASS, Playwright 45/45 PASS (reporter-profile, reports, auth, google-auth, admin-e2-schemas). Chưa commit/PR.
+
+**29/12/2026 · Codex · feature/google-oauth · IN_PROGRESS** Dùng chung PhoneInput cho các ô SĐT gồm cả bản xem thử điều phối. Chặn gõ/dán quá 10 số, giữ giá trị cũ và hiện lỗi tại ô. Build và 57/57 Playwright PASS (thêm operator-workspace và kiểm thử gõ, chọn thay thế, dán tại /profile#personal-info). Hồ sơ dùng API mô phỏng. Chưa commit/PR.
+
+**29/12/2026 · Codex · feature/google-oauth · IN_PROGRESS** Giới hạn số điện thoại tài khoản đúng 10 chữ số ở đăng ký, hồ sơ, nhắc bổ sung và quản trị. Build PASS, Playwright PASS 43/43 (auth, google-auth, reports, reporter-profile, admin-e2-schemas). Integration PENDING, chưa commit/PR.
+
+Codex hỗ trợ trên `feature/google-oauth`. IN_PROGRESS, UI DONE_FIXTURE, Integration PENDING. Chưa commit/PR. REPORTER thiếu số được nhắc sau đăng nhập Google hoặc mật khẩu, chọn Để sau được giữ khi tải lại. /new cho phép bổ sung tại chỗ hoặc gửi ngay. /profile hiển thị trạng thái thiếu số. Dùng PATCH /auth/me hiện có.
+
+PASS local Windows với pnpm frontend lint, typecheck, build và 40/40 Playwright (google-auth, auth-session, reporter-profile, reports, auth-profile-client), gồm kiểm tra giữ bản nháp trên mobile. API hồ sơ trong test được mô phỏng. Backend health connected, /new HTTP 200. Còn xác nhận lưu và đọc lại số với tài khoản Reporter thật, review và merge.
+
 ## S3.2-FE follow-up — Chỉnh sửa hồ sơ Reporter (23/12/2026)
 
 Assignee: Người dùng / Codex hỗ trợ. Status: IN_PROGRESS. Branch: `feature/password-management`. Commit/PR: —. Scope: nút Chỉnh sửa thông tin trong profile, chỉ sửa họ tên/SĐT, Lưu/Hủy, lỗi/pending/thành công và đồng bộ phiên/header; email readonly, giữ form mật khẩu. API: PATCH auth/me theo extension đã được người dùng duyệt; bổ sung BE cùng phạm vi vì checkout chỉ có API admin-update. Foundation profile/Auth/Query/proxy đã kiểm tra; dependency endpoint BE/PostgreSQL thật đã nghiệm thu local. UI Status: DONE; Integration Status: VERIFIED local cho riêng follow-up này. Giữ nguyên metadata/Epic khác và thay đổi chưa commit; evidence bên dưới, chưa đủ review/merge/DoD.
@@ -293,6 +307,8 @@ Xem API readiness tại Backend Plan §0.8. Bảng này chỉ là bản đồ co
 - [x] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S1.2 — Đăng nhập & hồ sơ phiên
+
+**Follow-up Google Sign-In — 28/12/2026, Codex, branch `development`, IN_PROGRESS:** thay nút SSO thông báo bằng nút Google Identity Services thật; proxy GET nonce/POST credential, HttpOnly refresh cookie, tái sử dụng auth session và điều hướng theo role. Hiển thị pending/error/retry và xử lý email trùng không tự liên kết; kiểm thử SDK giả lập tách khỏi production. PASS `pnpm --filter @safeops/frontend lint`, `typecheck`, `build`; `test google-auth.spec.ts auth.spec.ts auth-client.spec.ts auth-proxy.spec.ts auth-session.spec.ts` (41/41): proxy nonce/Origin/HttpOnly, Google signup→Reporter home→reload, collision, phiên/password login/logout và mobile. Cập nhật test phiên cũ sang menu tài khoản hiện có; không thêm UI phiên minh họa. Hai file env local đã có Client ID khớp, migration local BE đã áp dụng; không ghi secrets vào evidence. UI Status PARTIAL / Integration Status PENDING vì chưa người dùng chọn tài khoản Google thật; chưa commit/PR/merge, không đổi trạng thái nghiệm thu Story gốc. Next: chạy BE/FE dev, dùng `http://localhost:3000/login` và Gmail/Workspace chưa có tài khoản SafeOps, xác nhận tạo REPORTER và reload/logout.
 
 **Nghiệm thu 22/12/2026 — `feat/fe-ui`, Codex:** PASS đăng nhập trình duyệt đủ năm role, /me và điều hướng theo phiên thật; refresh/reload và HttpOnly cookie được kiểm trong auth live. Evidence/lệnh/môi trường: [nghiệm thu E2E](#nghiệm-thu-e2e--22122026), [bước nghiệp vụ](../../../output/live-acceptance/business-steps.json). Đây là bằng chứng checklist, không tự nâng Story/Epic DONE.
 

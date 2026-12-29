@@ -1,3 +1,4 @@
+import { PHONE_ERROR, PHONE_REGEX } from '@/lib/phone';
 import { z } from 'zod';
 import type { UserRole } from '@/types/enums';
 
@@ -8,8 +9,6 @@ export const USER_ROLES: readonly UserRole[] = [
   'COMMANDER',
   'ADMIN',
 ];
-
-const PHONE_REGEX = /^\+?[0-9 ()-]{3,20}$/;
 
 function utf8ByteLength(value: string): number {
   return new TextEncoder().encode(value).length;
@@ -35,8 +34,7 @@ export const createUserSchema = z
     phone: z
       .string()
       .trim()
-      .max(20, 'Số điện thoại tối đa 20 ký tự.')
-      .refine((val) => val === '' || PHONE_REGEX.test(val), 'Số điện thoại không hợp lệ.'),
+      .refine((val) => val === '' || PHONE_REGEX.test(val), PHONE_ERROR),
     role: z.enum(['REPORTER', 'OPERATOR', 'RESPONDER', 'COMMANDER', 'ADMIN']),
     unitId: z.string().trim(),
   })
@@ -60,8 +58,7 @@ export const editUserSchema = z
     phone: z
       .string()
       .trim()
-      .max(20, 'Số điện thoại tối đa 20 ký tự.')
-      .refine((val) => val === '' || PHONE_REGEX.test(val), 'Số điện thoại không hợp lệ.'),
+      .refine((val) => val === '' || PHONE_REGEX.test(val), PHONE_ERROR),
     role: z.enum(['REPORTER', 'OPERATOR', 'RESPONDER', 'COMMANDER', 'ADMIN']),
     unitId: z.string().trim(),
   })

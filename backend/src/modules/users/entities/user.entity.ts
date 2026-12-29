@@ -5,6 +5,7 @@ import { Unit } from '../../units/entities/unit.entity';
 
 @Entity('users')
 @Index('UQ_users_email', ['email'], { unique: true, where: 'deleted_at IS NULL' })
+@Index('UQ_users_google_subject', ['googleSubject'], { unique: true })
 @Check(
   'CHK_users_responder_unit',
   "(role = 'RESPONDER' AND unit_id IS NOT NULL) OR (role <> 'RESPONDER' AND unit_id IS NULL)",
@@ -14,6 +15,9 @@ import { Unit } from '../../units/entities/unit.entity';
 export class User extends BaseUuidEntity {
   @Column({ type: 'varchar', length: 255 })
   email!: string;
+
+  @Column({ type: 'varchar', length: 255, nullable: true, select: false })
+  googleSubject!: string | null;
 
   @Column({ type: 'varchar', length: 255, select: false })
   passwordHash!: string;

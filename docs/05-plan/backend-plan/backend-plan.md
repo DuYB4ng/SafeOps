@@ -15,6 +15,8 @@ Development dependency: Foundation E0/E1 (`JwtAuthGuard`, `RolesGuard`, `Throttl
 
 ## S1.4-BE follow-up — Hồ sơ Reporter (23/12/2026)
 
+**29/12/2026 · Codex · feature/google-oauth · IN_PROGRESS** Áp dụng đúng 10 chữ số cho phone khi đăng ký, sửa hồ sơ và quản trị user theo API Contract. Giữ nullable theo endpoint. PASS pnpm test:e4:isolated 238/238 trên PostgreSQL 16, gồm kiểm tra 9/10/11 chữ số. Chưa commit/PR.
+
 Assignee: Người dùng / Codex hỗ trợ. Status: IN_PROGRESS. Branch: `feature/password-management`. Commit/PR: —. Người dùng duyệt phương án sửa họ tên/SĐT; checkout chưa có API self-update, chỉ có PATCH users dành ADMIN. Scope: bổ sung PATCH auth/me, DTO strict, UsersService cập nhật own trong transaction, không schema/migration/revoke/event mới. Contract: API Contract mục Cập nhật hồ sơ Reporter. Development dependency: Auth/JWT/Roles/Users hiện hữu đã kiểm tra; PostgreSQL thật và FE đã nghiệm thu local, evidence bên dưới. Handoff PARTIAL vì chưa review/merge; không nâng Story/Epic DONE.
 
 - [x] `PATCH /api/v1/auth/me` giới hạn REPORTER/own, DTO strict, trim tên/SĐT và xóa SĐT bằng null; role/active kiểm lại dưới khóa User, response allowlist.
@@ -316,6 +318,8 @@ Dependency chi tiết ở từng Story và Master Plan §0.9; không có quy đ�
 - [x] Review/merge PR, kiểm tra tích hợp thật, cập nhật evidence và handoff.
 
 ### S1.2 — Đăng nhập JWT (`POST /api/v1/auth/login`) (`P0`)
+
+**Follow-up Google Sign-In — 28/12/2026, Codex, branch `development`, IN_PROGRESS:** người dùng duyệt tự tạo REPORTER cho danh tính Google mới. Bổ sung `/auth/google`, verifier Google SDK, nonce, google_subject unique và migration `1798502400000`; giữ JWT/rotation/RBAC, không tự liên kết email trùng/khôi phục tài khoản xóa mềm. Đặc tả đã ghi ở SRS/API/ERD/Master S1.2. PASS `pnpm --filter safeops-backend lint`, `build`, `test` (116/116 unit); `test:e4:isolated` (238/238 HTTP/PostgreSQL 16, gồm 5 Google cases: concurrent signup, current role, lock/soft delete, email collision, rollback, DTO role injection; external Google verifier mocked). Cập nhật test rollback mật khẩu để hoàn tác migration mới trước PasswordManagement; down/up thật PASS. Docker Desktop và PostgreSQL development đã bật; `migration:run` PASS trên `localhost/safeops_db` (chỉ migration Google mới). Handoff PARTIAL vì chưa đăng nhập Google thật/chưa commit/PR/merge; không đổi trạng thái nghiệm thu Story gốc. Remaining AC/owner: người dùng chọn Gmail/Workspace thật ở browser; consumer FE S1.2. Test sources: `google-identity.service.spec.ts`, `google-login.spec.ts`, `test/google-auth.e2e-spec.ts`.
 
 **Owner tham chiếu:** BE2 · **Assignee thực tế:** — · **Status:** DONE
 

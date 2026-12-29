@@ -34,6 +34,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useNotificationCount } from '@/hooks/useNotificationCount';
 import { useSocket } from '@/hooks/useSocket';
 import { ReporterAccountMenu } from './ReporterAccountMenu';
+import { ReporterContactReminder } from './ReporterContactReminder';
 
 const navigation: readonly SidebarItem[] = [
   {
@@ -227,6 +228,7 @@ export function ReporterShell({ children }: { children: ReactNode }) {
         )}
         <main id="reporter-content" className="reporter-content">
           {children}
+          <ReporterContactReminder />
         </main>
         <footer className="reporter-footer">
           <span>

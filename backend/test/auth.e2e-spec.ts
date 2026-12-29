@@ -114,7 +114,7 @@ describe('E1 Auth HTTP + PostgreSQL', () => {
         email: `  ${email.toUpperCase()}  `,
         password,
         fullName: '  New Reporter  ',
-        phone: '+84901234567',
+        phone: '0901234567',
       })
       .expect(201);
     const body = response.body as {
@@ -162,6 +162,9 @@ describe('E1 Auth HTTP + PostgreSQL', () => {
       { fullName: 123 },
       { password: 'é'.repeat(37) },
       { phone: 12345 },
+      { phone: '012345678' },
+      { phone: '01234567890' },
+      { phone: '01234abc89' },
     ]) {
       await request(url)
         .post('/api/v1/auth/register')
@@ -514,6 +517,9 @@ describe('E1 Auth HTTP + PostgreSQL', () => {
       { phone: 123 },
       { phone: '' },
       { phone: 'invalid' },
+      { phone: '012345678' },
+      { phone: '01234567890' },
+      { phone: '+84901234567' },
       ...['id', 'email', 'role', 'isActive', 'unitId', 'password'].map((field) => ({
         fullName: 'Injected',
         [field]: 'x',

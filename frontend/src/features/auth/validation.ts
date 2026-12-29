@@ -1,3 +1,4 @@
+import { PHONE_ERROR, PHONE_REGEX } from '@/lib/phone';
 import type { AuthErrors, AuthMode, AuthValues } from '@/types/auth';
 
 export function validateAuthForm(mode: AuthMode, values: AuthValues): AuthErrors {
@@ -13,8 +14,7 @@ export function validateAuthForm(mode: AuthMode, values: AuthValues): AuthErrors
     if (!values.fullName.trim()) errors.fullName = 'Vui lòng nhập họ và tên.';
     else if (values.fullName.trim().length > 255)
       errors.fullName = 'Họ và tên không được quá 255 ký tự.';
-    if (values.phone.trim() && !/^\+?[0-9 ()-]{3,20}$/.test(values.phone.trim()))
-      errors.phone = 'Số điện thoại cần từ 3 đến 20 ký tự, gồm số và dấu +, khoảng trắng, (), -.';
+    if (values.phone.trim() && !PHONE_REGEX.test(values.phone.trim())) errors.phone = PHONE_ERROR;
     if (
       values.password &&
       (values.password.length < 8 || new TextEncoder().encode(values.password).length > 72)

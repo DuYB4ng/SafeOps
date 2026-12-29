@@ -27,9 +27,20 @@ export function createAuthSession() {
     setToken(accessToken: string, expected: number) {
       if (revision === expected) update({ ...state, accessToken });
     },
-    authenticate(accessToken: string, user: AuthUser, expected: number) {
+    dismissContactPrompt() {
+      if (state.promptForContact) update({ ...state, promptForContact: false });
+    },
+    authenticate(accessToken: string, user: AuthUser, expected: number, freshLogin = false) {
       if (revision === expected)
-        update({ status: 'authenticated', accessToken, user, error: null });
+        update({
+          status: 'authenticated',
+          accessToken,
+          user,
+          error: null,
+          ...(freshLogin && user.role === 'REPORTER' && !user.phone?.trim()
+            ? { promptForContact: true }
+            : {}),
+        });
     },
     clear(expected = revision) {
       if (expected !== revision) return;

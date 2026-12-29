@@ -10,14 +10,14 @@ test('register validates required fields, email, password, phone and agreement',
   await page.getByLabel('Họ và tên', { exact: true }).fill('Nguyễn Văn An');
   await page.getByLabel('Địa chỉ email', { exact: true }).fill('email-sai');
   await page.getByLabel('Mật khẩu', { exact: true }).fill('1234567');
-  await page.getByLabel('Số điện thoại', { exact: false }).fill('abc');
+  await page.getByLabel('Số điện thoại', { exact: false }).fill('012345678');
   await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
   await expect(page.getByText('Địa chỉ email không hợp lệ.', { exact: true })).toBeVisible();
   await expect(
     page.getByText('Mật khẩu cần ít nhất 8 ký tự và không quá 72 byte UTF-8.', { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText('Số điện thoại cần từ 3 đến 20 ký tự, gồm số và dấu +, khoảng trắng, (), -.', {
+    page.getByText('Số điện thoại không đúng định dạng', {
       exact: true,
     }),
   ).toBeVisible();
@@ -120,15 +120,8 @@ test('registration shows duplicate email and permits retry with a corrected addr
   expect(requests).toBe(2);
 });
 
-test('SSO restores focus and password recovery opens the real form', async ({ page }) => {
+test('password recovery and terms open the real form and dialog', async ({ page }) => {
   await page.goto('/login');
-  const sso = page.getByRole('button', { name: 'Tiếp tục với Google Workspace' });
-  await sso.click();
-  await expect(page.getByRole('dialog')).toContainText(
-    'Đăng nhập Google Workspace chưa được kết nối.',
-  );
-  await page.keyboard.press('Escape');
-  await expect(sso).toBeFocused();
   await page.getByRole('link', { name: 'Quên mật khẩu?', exact: true }).click();
   await expect(page).toHaveURL(/\/forgot-password$/);
   await expect(page.getByLabel('Email tài khoản')).toBeVisible();

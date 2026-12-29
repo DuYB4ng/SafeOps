@@ -1,5 +1,18 @@
 # Hợp đồng API (API Contract) — SafeOps REST API
 
+## Số điện thoại tài khoản (29/12/2026)
+
+Khi đăng ký, cập nhật hồ sơ hoặc quản trị tài khoản, số điện thoại nếu cung cấp phải có đúng 10 chữ số ASCII, giữ số 0 đầu. Sai định dạng trả 400 VALIDATION_FAILED. Giữ quy định bỏ trống và xóa bằng null của từng endpoint.
+
+## Mở rộng S1.2 — Google Sign-In (người dùng duyệt 28/12/2026)
+
+- `POST /api/v1/auth/google` public, rate limit chung, body `{ credential: string (1–8192), nonce: string (32–128) }`; không nhận role/userId/email từ client.
+- Google SDK backend xác minh signature, aud=`GOOGLE_CLIENT_ID`, iss, exp; bắt buộc sub, email hợp lệ, email_verified=true, nonce khớp. Đăng ký mới chỉ nhận Gmail hoặc Workspace có hd (Google authoritative cho email); email bên thứ ba cần xác minh riêng, trả 401 trong phạm vi này.
+- Tìm bằng `users.google_subject`, bao gồm xóa mềm để từ chối khôi phục ngầm. Nếu chưa có subject: email trùng (không phân biệt hoa/thường, kể cả xóa mềm) trả `409 GOOGLE_ACCOUNT_NOT_LINKED`, không tự liên kết; email mới tạo REPORTER/unitId=null trong transaction cùng refresh token. Lần sau giữ role từ DB, không cập nhật email/name theo claim mới.
+- `200`: envelope và data `{ accessToken, refreshToken, expiresIn, user }` giống login. `400 VALIDATION_FAILED`, `401 UNAUTHORIZED`, `409 GOOGLE_ACCOUNT_NOT_LINKED`, `503 GOOGLE_AUTH_NOT_CONFIGURED`. Không trả subject/passwordHash/credential.
+- Next proxy `GET /api/auth/google`: trả `{ nonce }`, lưu nonce ngẫu nhiên vào HttpOnly SameSite=Lax cookie, TTL 10 phút, no-store. `POST /api/auth/google`: kiểm Origin, nhận `{credential}`, lấy nonce từ cookie đưa upstream; thành công xóa nonce và lưu safeops_refresh, chỉ trả accessToken/expiresIn/user. Refresh token không lộ cho browser JS. Không có redirect callback; giữ nguyên refresh/logout/me.
+- Tài khoản Google mới có bcrypt hash của bí mật ngẫu nhiên 256 bit, không trả/gửi/lưu plaintext. Có thể đặt mật khẩu qua forgot/reset email hiện có khi SMTP sẵn sàng; không có mật khẩu mặc định. Liên kết tài khoản cũ không thuộc thay đổi này.
+
 ## Nền bản đồ ổn định & Dẫn đường giao thông thời gian thực — S7.5 (người dùng duyệt 24/12/2026)
 
 - **Phạm vi triển khai (`/map` & `/my-tasks/[id]`):** Khắc phục tình trạng một số mạng/trình duyệt bị `tile.openstreetmap.org` chặn nền Đường phố, đồng thời bổ sung lớp phủ mật độ giao thông trực tuyến (Live Traffic Flow) và dẫn đường theo giao thông thời gian thực giữa Lực lượng (`Unit` / GPS thiết bị) và Sự cố (`Incident`) trên trang điều hành `/map` lẫn trang nhiệm vụ hiện trường `/my-tasks/[id]` (`RESPONDER`) thông qua **TomTom API**. Không thay đổi schema CSDL (giữ nguyên các bảng hiện hữu), không thay đổi thuật toán gợi ý Haversine `GET /api/v1/units/suggestions` (`S5.3`).
@@ -14,7 +27,7 @@
 
 ## Cập nhật hồ sơ Reporter — S1.4 / S3.2 (người dùng duyệt 23/12/2026)
 
-- `PATCH /api/v1/auth/me`: JWT, chỉ REPORTER, cập nhật chính tài khoản từ phiên xác thực; không nhận ID từ client. Request chỉ có `fullName?`, `phone?`; ít nhất một trường. `fullName` trim, 1–255 ký tự, không nhận null. `phone` trim, theo regex hiện hành `^\+?[0-9 ()-]{3,20}$`; null để xóa. Field lạ (email, role, isActive, unitId, password, id) trả 400 `VALIDATION_FAILED`.
+- `PATCH /api/v1/auth/me`: JWT, chỉ REPORTER, cập nhật chính tài khoản từ phiên xác thực; không nhận ID từ client. Request chỉ có `fullName?`, `phone?`; ít nhất một trường. `fullName` trim, 1–255 ký tự, không nhận null. `phone` trim, đúng 10 chữ số theo regex `^[0-9]{10}$`; null để xóa. Field lạ (email, role, isActive, unitId, password, id) trả 400 `VALIDATION_FAILED`.
 - 200 trả cùng safe profile với `GET /auth/me` (id, email, fullName, phone, role, unitId, isActive), không passwordHash/passwordVersion. Thiếu/sai/hết hạn JWT hoặc tài khoản khóa/xóa trả 401; role khác trả 403 `FORBIDDEN_ROLE`. Kiểm lại active/role dưới khóa User trong transaction, chỉ update hai cột liên hệ. Không thay schema, quyền Admin hoặc thu hồi phiên khi đổi tên/SĐT; các trường định danh/quyền giữ nguyên.
 - `/profile`: nút Chỉnh sửa thông tin mở họ tên/SĐT; email readonly, mật khẩu qua form riêng. Lưu/Hủy, validation, pending/chống submit lặp; lỗi giữ dữ liệu để thử lại, thành công đồng bộ profile và tên menu/header từ response máy chủ. Hủy bỏ nội dung chưa lưu. Proxy PATCH cùng origin, strict allowlist, Bearer JWT và response allowlist, `Cache-Control: no-store`.
 

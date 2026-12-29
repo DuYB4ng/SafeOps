@@ -1,5 +1,7 @@
 'use client';
 
+import { PhoneInput } from '@/components/common/PhoneInput';
+
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -27,15 +29,10 @@ import { PasswordField } from './PasswordField';
 import type { AuthMode } from '@/types/auth';
 import { useAuthForm } from '../hooks/useAuthForm';
 import { useAuth } from '@/hooks/useAuth';
+import { GoogleSignIn } from './GoogleSignIn';
 
-type InfoTopic = 'sso' | 'terms' | 'privacy';
+type InfoTopic = 'terms' | 'privacy';
 const infoContent: Record<InfoTopic, { title: string; description: string; content: string }> = {
-  sso: {
-    title: 'Google Workspace',
-    description: 'Đăng nhập Google Workspace chưa được kết nối.',
-    content:
-      'Hệ thống cần cấu hình SSO của đơn vị trước khi sử dụng. Hiện bạn có thể xem form đăng nhập bằng email và mật khẩu.',
-  },
   terms: {
     title: 'Điều khoản sử dụng',
     description:
@@ -51,26 +48,6 @@ const infoContent: Record<InfoTopic, { title: string; description: string; conte
       'Đăng ký và đăng nhập gửi thông tin đến máy chủ xác thực. Mật khẩu không được lưu vào bộ nhớ trình duyệt. Phiên làm việc được duy trì bằng cookie bảo mật và token trong bộ nhớ tab.',
   },
 };
-
-function GoogleMark() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M21.8 12.2c0-.7-.1-1.4-.2-2.2H12v4.2h5.5a4.8 4.8 0 0 1-2 3.1v2.6h3.4c2-1.8 2.9-4.5 2.9-7.7Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 22c2.8 0 5.2-.9 6.9-2.5l-3.4-2.6c-.9.6-2.1 1-3.5 1-2.7 0-5-1.9-5.8-4.3H2.7v2.7A10.4 10.4 0 0 0 12 22Z"
-      />
-      <path fill="#FBBC05" d="M6.2 13.6a6.2 6.2 0 0 1 0-3.2V7.7H2.7a10 10 0 0 0 0 8.6l3.5-2.7Z" />
-      <path
-        fill="#EA4335"
-        d="M12 6.1c1.5 0 2.8.5 3.8 1.5l3-3A10 10 0 0 0 2.7 7.7l3.5 2.7C7 8 9.3 6.1 12 6.1Z"
-      />
-    </svg>
-  );
-}
 
 export function AuthForm({ mode }: { mode: AuthMode }) {
   const auth = useAuth();
@@ -122,15 +99,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           </Button>
         </div>
       )}
-      <Button
-        type="button"
-        variant="outline"
-        className="auth-google-button"
-        onClick={(event) => openInfo('sso', event.currentTarget)}
-      >
-        <GoogleMark />
-        Tiếp tục với Google Workspace
-      </Button>
+      <GoogleSignIn disabled={pending} />
       <div className="auth-divider">
         <span>hoặc sử dụng email</span>
       </div>
@@ -191,14 +160,13 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             </Label>
             <div className="auth-input-wrap">
               <Phone size={15} aria-hidden="true" />
-              <Input
+              <PhoneInput
                 id="auth-phone"
                 name="phone"
-                type="tel"
                 autoComplete="tel"
                 value={values.phone}
-                onChange={(event) => updateValue('phone', event.target.value)}
-                placeholder="0912 345 678"
+                onValueChange={(next) => updateValue('phone', next)}
+                placeholder="0912345678"
                 aria-invalid={Boolean(errors.phone)}
                 aria-describedby={errors.phone ? 'phone-error' : undefined}
               />

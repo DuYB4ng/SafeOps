@@ -1,5 +1,7 @@
 'use client';
 
+import { PhoneInput } from '@/components/common/PhoneInput';
+
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, MapPin, PhoneIncoming, AlertCircle } from 'lucide-react';
@@ -153,11 +155,9 @@ export function OperatorForms({ manual }: { manual: boolean }) {
                     />
                   </OpField>
                   <OpField id="op-caller-phone" label="Số điện thoại liên hệ">
-                    <Input
+                    <PhoneInput
                       id="op-caller-phone"
-                      type="tel"
                       autoComplete="off"
-                      maxLength={20}
                       placeholder="Nhập số liên hệ nếu có"
                     />
                   </OpField>

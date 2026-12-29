@@ -232,6 +232,65 @@ test('profile has no logout action; account dropdown asks for confirmation befor
   await expect(page.locator('.profile-identity')).toHaveCount(0);
 });
 
+test('profile rejects an extra digit and oversized paste while allowing selection replacement', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/profile#personal-info');
+  await page.getByRole('button', { name: 'Chỉnh sửa thông tin' }).click();
+  const phone = page.locator('#profile-phone');
+  const message = page.getByText('Số điện thoại không đúng định dạng', { exact: true });
+  await phone.press('End');
+  await phone.press('7');
+  await expect(phone).toHaveValue(user.phone);
+  await expect(message).toBeVisible();
+  await phone.pressSequentially('777');
+  await expect(phone).toHaveValue(user.phone);
+  await phone.press('Backspace');
+  await expect(phone).toHaveValue(user.phone.slice(0, -1));
+  await phone.press('5');
+  await expect(phone).toHaveValue('0901234565');
+  await expect(message).toHaveCount(0);
+  await phone.selectText();
+  await phone.pressSequentially('0123456789');
+  await expect(message).toHaveCount(0);
+  await page.evaluate(() => navigator.clipboard.writeText('01234567890123'));
+  await phone.selectText();
+  await phone.press('Control+v');
+  await expect(message).toBeVisible();
+  await expect(phone).toHaveValue('0123456789');
+});
+
+test('an oversized stored phone remains visible and can be shortened one digit at a time', async ({
+  page,
+}) => {
+  const stored = '0901234567890';
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ json: { data: { ...user, phone: stored } } }),
+  );
+  await page.goto('/profile#personal-info');
+  await page.getByRole('button', { name: 'Chỉnh sửa thông tin' }).click();
+  const phone = page.locator('#profile-phone');
+  await expect(phone).toHaveValue(stored);
+  await phone.press('End');
+  await phone.press('1');
+  await expect(phone).toHaveValue(stored);
+  await phone.press('Backspace');
+  await expect(phone).toHaveValue('090123456789');
+  await phone.press('Home');
+  await phone.press('Delete');
+  await expect(phone).toHaveValue('90123456789');
+  await phone.press('Delete');
+  await expect(phone).toHaveValue('0123456789');
+  await phone.press('7');
+  await expect(phone).toHaveValue('0123456789');
+  await phone.selectText();
+  await phone.press('Backspace');
+  await phone.pressSequentially('0987654321');
+  await expect(phone).toHaveValue('0987654321');
+});
+
 test('profile editing cancels without a request and keeps email readonly', async ({ page }) => {
   let writes = 0;
   await page.route('**/api/auth/me', (route) => {
@@ -279,7 +338,7 @@ test('profile validates contact fields, preserves server errors and saves only a
   const form = page.getByRole('form', { name: 'Thông tin cá nhân', exact: true });
   await expect(form.getByRole('alert')).toContainText('1 đến 255');
   await page.getByLabel('Họ và tên').fill('  Trần Minh  ');
-  await page.getByLabel('Số điện thoại liên hệ').fill('invalid');
+  await page.getByLabel('Số điện thoại liên hệ').fill('012345678');
   await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
   await expect(form.getByRole('alert')).toContainText('Số điện thoại');
   expect(writes).toBe(0);
