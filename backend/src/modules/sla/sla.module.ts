@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { ScheduleModule } from '@nestjs/schedule';
 import { AlertSlaModule } from '../alerts/alert-sla.service';
 import { IncidentSlaModule } from '../incidents/incident-sla.service';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { UsersModule } from '../users/users.module';
 import { SlaService } from './sla.service';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
