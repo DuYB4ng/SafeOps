@@ -115,7 +115,12 @@ export class AlertsService {
     };
     await this.events
       .emitAsync(DomainEvents.ALERT_CREATED, event)
-      .catch(() => this.logger.error('Failed to deliver alert.created after commit'));
+      .catch(() =>
+        this.logger.error(
+          { eventName: DomainEvents.ALERT_CREATED, eventId: event.eventId },
+          'Post-commit event delivery failed',
+        ),
+      );
     return this.dto(report, images);
   }
 

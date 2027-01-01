@@ -37,14 +37,20 @@ export class SlaService {
     const now = new Date();
     if (now.getTime() < this.nextScanAt) return;
     this.nextScanAt = now.getTime() + this.intervalMs;
+    const startedAt = performance.now();
     try {
       await this.scan(now);
     } catch {
-      this.logger.error('SLA scan failed; uncommitted breaches will be retried next interval');
+      this.logger.error(
+        { job: 'sla-monitor', durationMs: Math.round(performance.now() - startedAt) },
+        'SLA scan failed',
+      );
     }
   }
 
   async scan(now = new Date()): Promise<void> {
+    const startedAt = performance.now();
+    let breachCount = 0;
     for (const kind of ['CONFIRM', 'DISPATCH'] as const) {
       for (const priority of Object.values(IncidentPriority)) {
         let claimed: number;
@@ -86,16 +92,30 @@ export class SlaService {
             return pending;
           });
           claimed = result.length;
+          breachCount += claimed;
           for (const { event, notices } of result) {
             try {
               await this.events.emitAsync(DomainEvents.SLA_BREACHED, event);
             } catch {
-              this.logger.error(`Post-commit SLA delivery failed; eventId=${event.eventId}`);
+              this.logger.error(
+                {
+                  eventName: DomainEvents.SLA_BREACHED,
+                  eventId: event.eventId,
+                  incidentId: event.incidentId,
+                },
+                'Post-commit event delivery failed',
+              );
             }
             await this.notifications.publish(notices);
           }
         } while (claimed === SLA_BATCH_SIZE);
       }
+    }
+    if (breachCount > 0) {
+      this.logger.log(
+        { job: 'sla-monitor', breachCount, durationMs: Math.round(performance.now() - startedAt) },
+        'SLA breaches recorded',
+      );
     }
   }
 }

@@ -124,6 +124,7 @@ export class RoutingService {
     url.searchParams.set('routeType', 'fastest');
     url.searchParams.set('computeTravelTimeFor', 'all');
 
+    const startedAt = performance.now();
     let response: Response;
     try {
       response = await fetch(url.toString(), {
@@ -131,8 +132,11 @@ export class RoutingService {
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(this.timeoutMs),
       });
-    } catch {
-      this.logger.warn('TomTom directions request timed out or failed at network layer');
+    } catch (error) {
+      this.logUpstreamFailure('calculateRoute', startedAt, {
+        errorCode:
+          error instanceof Error && error.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK_ERROR',
+      });
       throw this.unavailable();
     }
 
@@ -143,10 +147,10 @@ export class RoutingService {
           message: 'Không tìm thấy tuyến đường bộ khả dụng giữa điểm xuất phát và điểm đích.',
         });
       }
+      this.logUpstreamFailure('calculateRoute', startedAt, { statusCode: response.status });
       if (response.status === 429) {
         throw this.rateLimited();
       }
-      this.logger.warn(`TomTom directions upstream returned HTTP ${response.status}`);
       throw this.unavailable();
     }
 
@@ -154,7 +158,7 @@ export class RoutingService {
     try {
       payload = (await response.json()) as TomTomRouteResponse;
     } catch {
-      this.logger.warn('TomTom directions returned malformed JSON');
+      this.logUpstreamFailure('calculateRoute', startedAt, { errorCode: 'INVALID_UPSTREAM_BODY' });
       throw this.unavailable();
     }
 
@@ -231,6 +235,7 @@ export class RoutingService {
     url.searchParams.set('key', apiKey);
     url.searchParams.set('tileSize', '256');
 
+    const startedAt = performance.now();
     let response: Response;
     try {
       response = await fetch(url.toString(), {
@@ -238,22 +243,27 @@ export class RoutingService {
         headers: { Accept: 'image/png' },
         signal: AbortSignal.timeout(this.timeoutMs),
       });
-    } catch {
-      this.logger.warn('TomTom traffic tile request timed out or failed at network layer');
+    } catch (error) {
+      this.logUpstreamFailure('getTrafficTile', startedAt, {
+        errorCode:
+          error instanceof Error && error.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK_ERROR',
+      });
       throw this.unavailable();
     }
 
     if (!response.ok) {
+      this.logUpstreamFailure('getTrafficTile', startedAt, { statusCode: response.status });
       if (response.status === 429) {
         throw this.rateLimited();
       }
-      this.logger.warn(`TomTom traffic tile upstream returned HTTP ${response.status}`);
       throw this.unavailable();
     }
 
     const contentType = response.headers.get('content-type') ?? '';
     if (!contentType.toLowerCase().includes('image/png')) {
-      this.logger.warn('TomTom traffic tile returned unexpected content-type');
+      this.logUpstreamFailure('getTrafficTile', startedAt, {
+        errorCode: 'INVALID_UPSTREAM_CONTENT_TYPE',
+      });
       throw this.unavailable();
     }
 
@@ -261,15 +271,35 @@ export class RoutingService {
     try {
       bytes = await response.arrayBuffer();
     } catch {
+      this.logUpstreamFailure('getTrafficTile', startedAt, {
+        errorCode: 'UPSTREAM_BODY_READ_FAILED',
+      });
       throw this.unavailable();
     }
     const buffer = Buffer.from(bytes);
     if (buffer.length === 0) {
+      this.logUpstreamFailure('getTrafficTile', startedAt, { errorCode: 'EMPTY_UPSTREAM_BODY' });
       throw this.unavailable();
     }
 
     this.writeCache(this.tileCache, cacheKey, buffer, TILE_CACHE_TTL_MS, TILE_CACHE_MAX);
     return buffer;
+  }
+
+  private logUpstreamFailure(
+    operation: 'calculateRoute' | 'getTrafficTile',
+    startedAt: number,
+    failure: { statusCode: number } | { errorCode: string },
+  ): void {
+    this.logger.warn(
+      {
+        provider: 'TomTom',
+        operation,
+        durationMs: Math.round(performance.now() - startedAt),
+        ...failure,
+      },
+      'External service request failed',
+    );
   }
 
   private requireApiKey(): string {

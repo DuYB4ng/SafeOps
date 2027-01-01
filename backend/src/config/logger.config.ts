@@ -1,7 +1,22 @@
 import { registerAs } from '@nestjs/config';
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Params } from 'nestjs-pino';
 import { v7 as uuidv7 } from 'uuid';
+import { responseLogContext } from '../shared/helpers/http-log-context';
+
+function requestSummary(
+  req: IncomingMessage & { originalUrl?: string },
+  res: ServerResponse,
+  { responseTime }: { responseTime: number },
+) {
+  return {
+    method: req.method,
+    path: (req.originalUrl ?? req.url)?.split('?', 1)[0],
+    statusCode: res.statusCode,
+    responseTime,
+    ...responseLogContext.get(res),
+  };
+}
 
 export function buildLoggerOptions(nodeEnv = process.env.NODE_ENV ?? 'development'): Params {
   const isProduction = nodeEnv === 'production';
@@ -17,9 +32,17 @@ export function buildLoggerOptions(nodeEnv = process.env.NODE_ENV ?? 'developmen
         }
         return uuidv7();
       },
-      customProps: (req: IncomingMessage) => ({
-        requestId: (req as IncomingMessage & { id?: string }).id,
-      }),
+      quietReqLogger: true,
+      quietResLogger: true,
+      customAttributeKeys: { reqId: 'requestId' },
+      customLogLevel: (_req, res, error) => {
+        if (error || res.statusCode >= 500) return 'error';
+        if (res.statusCode >= 400) return 'warn';
+        return 'info';
+      },
+      customSuccessObject: requestSummary,
+      customErrorObject: (req, res, _error, timing: { responseTime: number }) =>
+        requestSummary(req, res, timing),
       redact: {
         paths: [
           'req.headers.authorization',

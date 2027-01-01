@@ -7,6 +7,7 @@ import {
 } from '@aws-sdk/client-s3';
 import {
   Injectable,
+  Logger,
   NotFoundException,
   OnModuleDestroy,
   ServiceUnavailableException,
@@ -24,6 +25,7 @@ import {
 
 @Injectable()
 export class UploadsService implements OnModuleDestroy {
+  private readonly logger = new Logger(UploadsService.name);
   private readonly client?: S3Client;
   private readonly bucket?: string;
 
@@ -55,6 +57,7 @@ export class UploadsService implements OnModuleDestroy {
     const originalName =
       file.originalname.replaceAll('\\', '/').split('/').pop()?.trim().slice(0, 255) || 'image';
 
+    const startedAt = performance.now();
     try {
       await client.send(
         new PutObjectCommand({
@@ -67,7 +70,8 @@ export class UploadsService implements OnModuleDestroy {
         }),
         { abortSignal: AbortSignal.timeout(15_000) },
       );
-    } catch {
+    } catch (error) {
+      this.logStorageFailure('uploadImage', startedAt, error);
       throw new ServiceUnavailableException('Image storage is temporarily unavailable.');
     }
 
@@ -82,6 +86,7 @@ export class UploadsService implements OnModuleDestroy {
 
   async read(ownerId: string, id: string): Promise<StreamableFile> {
     const client = this.getClient();
+    const startedAt = performance.now();
     try {
       const result = await client.send(
         new GetObjectCommand({ Bucket: this.bucket, Key: this.key(ownerId, id) }),
@@ -101,6 +106,7 @@ export class UploadsService implements OnModuleDestroy {
       if (error instanceof S3ServiceException && error.$metadata.httpStatusCode === 404) {
         throw new NotFoundException('Image not found.');
       }
+      this.logStorageFailure('readImage', startedAt, error);
       throw new ServiceUnavailableException('Image storage is temporarily unavailable.');
     }
   }
@@ -108,6 +114,7 @@ export class UploadsService implements OnModuleDestroy {
   // Shared by Alert intake and Dispatch evidence; metadata always comes from storage.
   async describeOwned(ownerId: string, id: string) {
     const client = this.getClient();
+    const startedAt = performance.now();
     try {
       const { ContentType, ContentLength, Metadata } = await client.send(
         new HeadObjectCommand({ Bucket: this.bucket, Key: this.key(ownerId, id) }),
@@ -139,8 +146,32 @@ export class UploadsService implements OnModuleDestroy {
       ) {
         throw new NotFoundException('Image not found.');
       }
+      this.logStorageFailure('readImageMetadata', startedAt, error);
       throw new ServiceUnavailableException('Image storage is temporarily unavailable.');
     }
+  }
+
+  private logStorageFailure(
+    operation: 'uploadImage' | 'readImage' | 'readImageMetadata',
+    startedAt: number,
+    error: unknown,
+  ): void {
+    const statusCode =
+      error instanceof S3ServiceException ? error.$metadata.httpStatusCode : undefined;
+    const errorCode =
+      error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name)
+        ? 'TIMEOUT'
+        : 'STORAGE_REQUEST_FAILED';
+    this.logger.warn(
+      {
+        provider: 'Cloudflare R2',
+        operation,
+        durationMs: Math.round(performance.now() - startedAt),
+        statusCode,
+        errorCode,
+      },
+      'External service request failed',
+    );
   }
 
   private getClient(): S3Client {

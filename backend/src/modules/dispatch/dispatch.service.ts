@@ -44,6 +44,7 @@ import {
 } from './dto/dispatch.dto';
 import { Dispatch } from './entities/dispatch.entity';
 import { DispatchAttachment } from './entities/dispatch-attachment.entity';
+import { workflowLogContext, type WorkflowLogContext } from '../../shared/helpers/http-log-context';
 
 @Injectable()
 export class DispatchService {
@@ -70,7 +71,7 @@ export class DispatchService {
 
   async create(input: CreateDispatchDto, actor: AuthenticatedUser) {
     this.incidents.assertOperator(actor);
-    return this.safe(async () => {
+    const assign = async () => {
       const result = await this.db.transaction(async (manager) => {
         const incident = await this.incidents.lock(
           manager,
@@ -151,6 +152,11 @@ export class DispatchService {
       if (result.incidentEvent)
         await this.effects.publish(DomainEvents.INCIDENT_UPDATED, result.incidentEvent);
       return result.data;
+    };
+    return this.safe(assign, {
+      action: 'dispatch.assign',
+      incidentId: input.incidentId,
+      unitId: input.unitId,
     });
   }
 
@@ -160,9 +166,12 @@ export class DispatchService {
     input: DispatchVersionDto | DispatchReasonDto | DoneDispatchDto,
     actor: AuthenticatedUser,
   ) {
-    return this.safe(async () => {
+    const context: WorkflowLogContext = { action: 'dispatch.' + to.toLowerCase(), dispatchId: id };
+    const changeStatus = async () => {
       // Authorize before touching storage; all conditions are rechecked under row locks below.
       const candidate = await this.read.require(id, actor);
+      context.incidentId = candidate.incidentId;
+      context.unitId = candidate.unitId;
       if (input.version !== undefined && candidate.version !== input.version)
         throw new ConcurrentModificationError();
       assertDispatchTransition(candidate.status, to, actor);
@@ -282,7 +291,8 @@ export class DispatchService {
       if (result.incidentEvent)
         await this.effects.publish(DomainEvents.INCIDENT_UPDATED, result.incidentEvent);
       return result.data;
-    });
+    };
+    return this.safe(changeStatus, context);
   }
 
   private states(manager: EntityManager, incidentId: string) {
@@ -312,12 +322,16 @@ export class DispatchService {
     };
   }
 
-  private async safe<T>(operation: () => Promise<T>): Promise<T> {
+  private async safe<T>(operation: () => Promise<T>, context?: WorkflowLogContext): Promise<T> {
     try {
       return await operation();
     } catch (error: unknown) {
-      if (error instanceof HttpException) throw error;
-      throw new InternalServerErrorException('Dispatch operation failed');
+      const failure =
+        error instanceof HttpException
+          ? error
+          : new InternalServerErrorException('Dispatch operation failed');
+      if (context) workflowLogContext.set(failure, context);
+      throw failure;
     }
   }
 }

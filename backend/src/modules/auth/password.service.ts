@@ -81,10 +81,20 @@ export class PasswordService {
       });
       // Do not make response time depend on SMTP or reveal whether an address exists.
       // No secret is logged or returned. Delivery failure is observable only in server logs.
-      if (pending)
+      if (pending) {
+        const startedAt = performance.now();
         void this.email.sendReset(pending.email, pending.token).catch(() => {
-          this.logger.error('Password recovery email delivery failed');
+          this.logger.error(
+            {
+              provider: 'SMTP',
+              operation: 'sendPasswordReset',
+              durationMs: Math.round(performance.now() - startedAt),
+              errorCode: 'SMTP_DELIVERY_FAILED',
+            },
+            'External service request failed',
+          );
         });
+      }
       return { accepted: true as const };
     });
   }

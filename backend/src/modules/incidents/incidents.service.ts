@@ -27,6 +27,7 @@ import {
   IncidentCreatedEvent,
   IncidentUpdatedEvent,
 } from '../../common/events/domain-events';
+import { workflowLogContext, type WorkflowLogContext } from '../../shared/helpers/http-log-context';
 import { AuthenticatedUser } from '../auth/types/authenticated-user';
 import type { Alert } from '../alerts/entities/alert.entity';
 import { IncidentLogsService } from '../incident-logs/incident-logs.service';
@@ -203,7 +204,7 @@ export class IncidentsService {
   }
 
   async update(id: string, input: UpdateIncidentDto, actor: AuthenticatedUser) {
-    return this.mutate(id, input.version, actor, async (manager, item) => {
+    return this.mutate(id, input.version, actor, 'incident.update', async (manager, item) => {
       this.assertEditable(item);
       const changes: IncidentChanges = {};
       for (const field of [
@@ -249,23 +250,29 @@ export class IncidentsService {
 
   async changePriority(id: string, input: ChangeIncidentPriorityDto, actor: AuthenticatedUser) {
     const reason = this.requireReason(input.reason);
-    return this.mutate(id, input.version, actor, async (manager, item) => {
-      this.assertEditable(item);
-      if (item.priority === input.priority) return {};
-      await this.logs.record(manager, {
-        incidentId: id,
-        actorId: actor.id,
-        action: LogAction.PRIORITY_CHANGED,
-        fromValue: item.priority,
-        toValue: input.priority,
-        reason,
-      });
-      return { priority: input.priority };
-    });
+    return this.mutate(
+      id,
+      input.version,
+      actor,
+      'incident.changePriority',
+      async (manager, item) => {
+        this.assertEditable(item);
+        if (item.priority === input.priority) return {};
+        await this.logs.record(manager, {
+          incidentId: id,
+          actorId: actor.id,
+          action: LogAction.PRIORITY_CHANGED,
+          fromValue: item.priority,
+          toValue: input.priority,
+          reason,
+        });
+        return { priority: input.priority };
+      },
+    );
   }
 
   async confirm(id: string, input: IncidentVersionDto, actor: AuthenticatedUser) {
-    return this.mutate(id, input.version, actor, async (manager, item) => {
+    return this.mutate(id, input.version, actor, 'incident.confirm', async (manager, item) => {
       // Only TR-IN-01 is allowed here, not REOPEN through the confirm endpoint.
       if (item.status !== IncidentStatus.NEW)
         throw new InvalidTransitionError(item.status, IncidentStatus.CONFIRMED);
@@ -288,7 +295,7 @@ export class IncidentsService {
   async close(id: string, input: CloseIncidentDto, actor: AuthenticatedUser) {
     const note = input.resolutionNote?.trim();
     if (!note) throw new ResolutionRequiredError();
-    return this.mutate(id, input.version, actor, async (manager, item) => {
+    return this.mutate(id, input.version, actor, 'incident.close', async (manager, item) => {
       assertIncidentTransition(item.status, IncidentStatus.CLOSED, actor.role);
       await this.statusLog(manager, item, actor, IncidentStatus.CLOSED, note);
       return { status: IncidentStatus.CLOSED, resolutionNote: note, closedAt: new Date() };
@@ -302,7 +309,7 @@ export class IncidentsService {
         message: 'Only COMMANDER may reopen',
       });
     const reason = this.requireReason(input.reason);
-    return this.mutate(id, input.version, actor, async (manager, item) => {
+    return this.mutate(id, input.version, actor, 'incident.reopen', async (manager, item) => {
       if (![IncidentStatus.RESOLVED, IncidentStatus.CLOSED].includes(item.status))
         throw new InvalidTransitionError(item.status, IncidentStatus.CONFIRMED);
       assertIncidentTransition(item.status, IncidentStatus.CONFIRMED, actor.role);
@@ -416,13 +423,17 @@ export class IncidentsService {
     });
   }
 
-  async safe<T>(operation: () => Promise<T>): Promise<T> {
+  async safe<T>(operation: () => Promise<T>, context?: WorkflowLogContext): Promise<T> {
     try {
       return await operation();
     } catch (error: unknown) {
-      if (error instanceof HttpException) throw error;
       // Do not expose PostgreSQL values (e.g. descriptions/contact text) through the shared filter.
-      throw new InternalServerErrorException('Incident operation failed');
+      const failure =
+        error instanceof HttpException
+          ? error
+          : new InternalServerErrorException('Incident operation failed');
+      if (context) workflowLogContext.set(failure, context);
+      throw failure;
     }
   }
 
@@ -430,10 +441,12 @@ export class IncidentsService {
     id: string,
     version: number | undefined,
     actor: AuthenticatedUser,
+    action: string,
     work: (manager: EntityManager, item: Incident) => Promise<IncidentChanges>,
   ) {
+    const context = { action, incidentId: id };
     this.assertOperator(actor);
-    return this.safe(async () => {
+    const runMutation = async () => {
       const result = await this.db.transaction(async (manager) => {
         const before = await this.lock(manager, id, version);
         const changes = await work(manager, before);
@@ -448,7 +461,8 @@ export class IncidentsService {
       });
       if (result.event) await this.effects.publish(DomainEvents.INCIDENT_UPDATED, result.event);
       return result.data;
-    });
+    };
+    return this.safe(runMutation, context);
   }
 
   private assertEditable(item: Incident): void {

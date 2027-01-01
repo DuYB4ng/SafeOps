@@ -34,9 +34,10 @@ export class IncidentCancellationService {
   ) {}
 
   async cancel(id: string, input: IncidentReasonDto, actor: AuthenticatedUser) {
+    const context = { action: 'incident.cancel', incidentId: id };
     this.incidents.assertOperator(actor);
     const reason = this.incidents.requireReason(input.reason);
-    return this.incidents.safe(async () => {
+    const cancelIncident = async () => {
       const result = await this.db.transaction(async (manager) => {
         // All Incident locks first, then all Dispatch locks, then all Unit locks. Deterministic id order.
         const incident = await this.incidents.lock(manager, id, input.version);
@@ -116,6 +117,7 @@ export class IncidentCancellationService {
       for (const event of result.unitEvents)
         await this.effects.publish(DomainEvents.UNIT_UPDATED, event);
       return result.data;
-    });
+    };
+    return this.incidents.safe(cancelIncident, context);
   }
 }
