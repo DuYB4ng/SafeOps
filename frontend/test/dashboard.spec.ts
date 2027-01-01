@@ -308,3 +308,69 @@ test('header user avatar opens account dropdown for profile info and logout conf
   await confirmDialog.getByRole('button', { name: 'Hủy', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 });
+
+test('dashboard KPI cards navigate to their corresponding screens and respect ADMIN alert restriction', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/alerts*', (route) =>
+    route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } } }),
+  );
+  await page.route('**/api/v1/incident-types*', (route) => route.fulfill({ json: { data: [] } }));
+  await page.route('**/api/v1/statistics/incidents-by-type*', (route) =>
+    route.fulfill({ json: { data: [] } }),
+  );
+  await page.route('**/api/v1/statistics/incidents-timeline*', (route) =>
+    route.fulfill({ json: { data: [] } }),
+  );
+  await page.route('**/api/v1/statistics/sla-breaches*', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          confirmBreachesCount: 0,
+          dispatchBreachesCount: 0,
+          totalBreachesCount: 0,
+          breachRatePercent: 0,
+          falseAlarmRatePercent: 0,
+          recentBreaches: [],
+        },
+      },
+    }),
+  );
+
+  const metrics = page.getByRole('region', { name: 'Tổng quan ca trực' });
+  await expect(metrics.getByRole('link', { name: /SỰ CỐ ĐANG HOẠT ĐỘNG/ })).toHaveAttribute(
+    'href',
+    '/incidents',
+  );
+  await expect(metrics.getByRole('link', { name: /CẢNH BÁO CHỜ XỬ LÝ/ })).toHaveAttribute(
+    'href',
+    '/alerts',
+  );
+  await expect(metrics.getByRole('link', { name: /LỰC LƯỢNG SẴN SÀNG/ })).toHaveAttribute(
+    'href',
+    '/units',
+  );
+  await expect(metrics.getByRole('link', { name: /VI PHẠM SLA/ })).toHaveAttribute(
+    'href',
+    '/statistics',
+  );
+
+  await metrics.getByRole('link', { name: /CẢNH BÁO CHỜ XỬ LÝ/ }).click();
+  await expect(page).toHaveURL(/\/alerts$/);
+
+  await page.goto('/dashboard');
+  await metrics.getByRole('link', { name: /LỰC LƯỢNG SẴN SÀNG/ }).click();
+  await expect(page).toHaveURL(/\/units$/);
+
+  await page.goto('/dashboard');
+  await metrics.getByRole('link', { name: /VI PHẠM SLA/ }).click();
+  await expect(page).toHaveURL(/\/statistics$/);
+
+  await mockSession(page, 'ADMIN');
+  await page.goto('/dashboard');
+  await expect(metrics.getByRole('link', { name: /CẢNH BÁO CHỜ XỬ LÝ/ })).toHaveCount(0);
+  await expect(metrics.getByRole('link', { name: /SỰ CỐ ĐANG HOẠT ĐỘNG/ })).toHaveAttribute(
+    'href',
+    '/incidents',
+  );
+});

@@ -388,6 +388,25 @@
   --metric-color: #004ac6;
   --metric-bg: #eaedff;
 }
+.dashboard-metric-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+.dashboard-metric-link:hover {
+  border-color: var(--metric-color);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--metric-color) 16%, transparent);
+  transform: translateY(-1px);
+}
+.dashboard-metric-link:focus-visible {
+  outline: 2px solid var(--metric-color);
+  outline-offset: 2px;
+}
 .dashboard-metric[data-tone='red'] {
   --metric-color: #dc2626;
   --metric-bg: #fee2e2;

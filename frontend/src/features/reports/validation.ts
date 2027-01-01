@@ -12,6 +12,7 @@ export function validateReportDraft(values: ReportDraft): ReportFormErrors {
   if ((values.address?.trim().length ?? 0) + values.location.trim().length + 3 > 500)
     errors.location = 'Địa chỉ và vị trí chi tiết tối đa 500 ký tự.';
   if (values.locationSelected === false)
-    errors.location = 'Vui lòng chọn vị trí trên bản đồ hoặc lấy vị trí hiện tại trước khi gửi.';
+    errors.location =
+      'Vui lòng nhập địa chỉ đường / khu vực, lấy vị trí hiện tại hoặc chọn vị trí trên bản đồ trước khi gửi.';
   return errors;
 }

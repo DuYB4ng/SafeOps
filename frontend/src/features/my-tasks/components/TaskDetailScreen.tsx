@@ -9,7 +9,7 @@ import { DispatchStatusBadge } from '@/components/common/DispatchStatusBadge';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EvidenceUploader } from '@/components/common/EvidenceUploader';
 import { ReasonDialog } from '@/components/common/ReasonDialog';
-import { TaskRouteNavigation } from './TaskRouteNavigation';
+import { TaskRouteNavigation, type TaskRouteNavigationHandle } from './TaskRouteNavigation';
 import { SeverityBadge } from '@/components/common/SeverityBadge';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
@@ -218,6 +218,7 @@ export function TaskDetailScreen({ id }: { id: string }) {
   const { user } = useAuth();
   const detail = useTaskDetail(id, user?.unitId);
   const update = useUpdateTask(id);
+  const routeNavigationRef = useRef<TaskRouteNavigationHandle>(null);
   const [declineOpen, setDeclineOpen] = useState(false);
   const [actionError, setActionError] = useState('');
   const [photoPreview, setPhotoPreview] = useState<PhotoPreview | null>(null);
@@ -303,6 +304,7 @@ export function TaskDetailScreen({ id }: { id: string }) {
               )}
               {typeof incident.latitude === 'number' && typeof incident.longitude === 'number' ? (
                 <TaskRouteNavigation
+                  ref={routeNavigationRef}
                   unitId={user?.unitId}
                   incidentCode={incident.code}
                   latitude={incident.latitude}
@@ -337,6 +339,11 @@ export function TaskDetailScreen({ id }: { id: string }) {
                         }
                         void update
                           .mutateAsync({ action })
+                          .then(() => {
+                            if (action === 'ACCEPT') {
+                              routeNavigationRef.current?.activateAutoNavigation();
+                            }
+                          })
                           .catch((error: Error) => setActionError(error.message));
                       }}
                     >

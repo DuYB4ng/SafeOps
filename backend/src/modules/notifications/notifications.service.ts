@@ -104,7 +104,10 @@ export class NotificationsService {
       try {
         await this.events.emitAsync(NOTIFICATION_CREATED, event);
       } catch {
-        this.logger.error(`Post-commit notification delivery failed; eventId=${event.eventId}`);
+        this.logger.error(
+          { eventName: NOTIFICATION_CREATED, eventId: event.eventId },
+          'Post-commit event delivery failed',
+        );
       }
     }
   }

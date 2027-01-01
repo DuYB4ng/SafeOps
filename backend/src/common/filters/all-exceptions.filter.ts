@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { OptimisticLockVersionMismatchError, QueryFailedError } from 'typeorm';
+import { responseLogContext, workflowLogContext } from '../../shared/helpers/http-log-context';
 import { getRequestId, type RequestWithId } from '../../shared/helpers/request.helper';
 
 const ERROR_CODES: Record<number, string> = {
@@ -69,10 +70,23 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message = exception.message;
     }
 
+    responseLogContext.set(response, {
+      errorCode: error,
+      ...(exception instanceof Error ? workflowLogContext.get(exception) : undefined),
+    });
+
     if (statusCode >= 500) {
+      const stackFrames =
+        !isProduction && exception instanceof Error
+          ? exception.stack?.split('\n').filter((line) => /^\s+at\s/.test(line))
+          : undefined;
       this.logger.error(
-        `[${requestId || 'no-request-id'}] ${request.method} ${request.path} -> HTTP ${statusCode}`,
-        isProduction ? undefined : exception instanceof Error ? exception.stack : undefined,
+        {
+          errorCode: error,
+          errorType: exception instanceof Error ? exception.constructor.name : undefined,
+          stackFrames,
+        },
+        'HTTP exception',
       );
     }
 

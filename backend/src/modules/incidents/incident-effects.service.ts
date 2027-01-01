@@ -20,7 +20,14 @@ export class IncidentEffectsService {
     try {
       await this.events.emitAsync(name, payload);
     } catch {
-      this.logger.error(`Post-commit effect failed for ${name}; eventId=${payload.eventId}`);
+      this.logger.error(
+        {
+          eventName: name,
+          eventId: payload.eventId,
+          incidentId: 'incidentId' in payload ? payload.incidentId : undefined,
+        },
+        'Post-commit event delivery failed',
+      );
     }
   }
 }

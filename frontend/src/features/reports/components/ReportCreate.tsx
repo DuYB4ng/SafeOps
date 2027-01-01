@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -52,6 +53,7 @@ const priorities: readonly { value: IncidentPriority; label: string }[] = [
 export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
   const form = useReportForm(initialUrgency);
   const attachments = useImageAttachments();
+  const [addressComposing, setAddressComposing] = useState(false);
   const critical = form.values.priority === 'CRITICAL';
   const selected = form.values.locationSelected !== false;
   const buildingName = selected ? 'Vị trí đã chọn' : 'Chưa chọn vị trí';
@@ -246,53 +248,130 @@ export function ReportCreate({ initialUrgency }: { initialUrgency?: string }) {
                 <Input
                   id="report-address"
                   aria-describedby="report-address-status"
-                  aria-busy={form.addressResolving}
+                  aria-busy={form.addressResolving || form.forwardState.status === 'searching'}
                   value={form.values.address ?? ''}
                   maxLength={200}
-                  onChange={(event) => form.update('address', event.target.value)}
-                  placeholder="Số nhà, tên đường, phường/xã, tỉnh/thành phố"
+                  onCompositionStart={() => setAddressComposing(true)}
+                  onCompositionEnd={(event) => {
+                    setAddressComposing(false);
+                    form.update('address', event.currentTarget.value, { composing: false });
+                  }}
+                  onChange={(event) =>
+                    form.update('address', event.target.value, { composing: addressComposing })
+                  }
+                  onBlur={() => form.flushAddressSearch()}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                      event.preventDefault();
+                      form.flushAddressSearch();
+                    }
+                  }}
+                  placeholder="Nhập địa chỉ (VD: 217 Hồng Bàng, TP. Hồ Chí Minh) để bản đồ tự tìm tới nơi"
                 />
                 <div id="report-address-status" className="space-y-2 text-xs" aria-live="polite">
-                  {form.addressResolving ? (
-                    <p role="status">Đang tìm địa chỉ gần vị trí đã chọn…</p>
-                  ) : form.addressLookup.isError ? (
-                    <div>
-                      <p>Chưa tra được địa chỉ. Tọa độ vẫn được giữ, bạn có thể nhập địa chỉ.</p>
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        onClick={() => void form.addressLookup.refetch()}
-                      >
-                        Thử tra lại địa chỉ
-                      </Button>
-                    </div>
-                  ) : form.addressLookup.isSuccess && !form.addressLookup.data.length ? (
-                    <p>Chưa tìm thấy địa chỉ gần đây. Vui lòng nhập địa chỉ đường / khu vực.</p>
-                  ) : form.addressLookup.data?.length ? (
+                  {form.lookupPoint !== null ? (
                     <>
-                      <p>Địa chỉ gần đúng từ bản đồ. Kiểm tra hoặc sửa lại trước khi gửi.</p>
-                      {form.addressLookup.data.length > 1 && (
-                        <div className="grid gap-1" aria-label="Gợi ý địa chỉ gần vị trí">
-                          {form.addressLookup.data.slice(1).map((place) => (
+                      {form.addressResolving ? (
+                        <p role="status">Đang tìm địa chỉ gần vị trí đã chọn…</p>
+                      ) : form.addressLookup.isError ? (
+                        <div>
+                          <p>
+                            Chưa tra được địa chỉ. Tọa độ vẫn được giữ, bạn có thể nhập địa chỉ.
+                          </p>
+                          <Button
+                            type="button"
+                            variant="link"
+                            size="sm"
+                            onClick={() => void form.addressLookup.refetch()}
+                          >
+                            Thử tra lại địa chỉ
+                          </Button>
+                        </div>
+                      ) : form.addressLookup.isSuccess && !form.addressLookup.data.length ? (
+                        <p>Chưa tìm thấy địa chỉ gần đây. Vui lòng nhập địa chỉ đường / khu vực.</p>
+                      ) : form.addressLookup.data?.length ? (
+                        <>
+                          <p>Địa chỉ gần đúng từ bản đồ. Kiểm tra hoặc sửa lại trước khi gửi.</p>
+                          {form.addressLookup.data.length > 1 && (
+                            <div className="grid gap-1" aria-label="Gợi ý địa chỉ gần vị trí">
+                              {form.addressLookup.data.slice(1).map((place) => (
+                                <button
+                                  key={place.id}
+                                  type="button"
+                                  className="rounded-md border border-border bg-card px-2 py-2 text-left hover:bg-accent"
+                                  onClick={() => form.chooseReverseSuggestion(place.label)}
+                                >
+                                  {place.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <p>
+                          Nhập địa chỉ để bản đồ tự tìm tới nơi, hoặc bấm lấy vị trí hiện tại theo
+                          GPS.
+                        </p>
+                      )}
+                      {form.addressLookup.data?.length ? (
+                        <p className="text-muted-foreground">Địa chỉ: Photon / © OpenStreetMap</p>
+                      ) : null}
+                    </>
+                  ) : form.forwardState.status === 'searching' ? (
+                    <p role="status">Đang tự tìm vị trí trên bản đồ theo địa chỉ bạn nhập…</p>
+                  ) : form.forwardState.status === 'matched' ? (
+                    <>
+                      <p
+                        className="font-medium text-emerald-700 dark:text-emerald-400"
+                        data-testid="reporter-auto-geocoded-label"
+                      >
+                        Đã tự động đặt ghim tại: {form.forwardState.matchedLabel}
+                      </p>
+                      {form.forwardState.alternatives.length > 0 && (
+                        <div className="grid gap-1" aria-label="Địa điểm lân cận khác (tùy chọn)">
+                          <span className="text-[11px] text-muted-foreground">
+                            Hoặc đổi sang vị trí khớp gần đó nếu cần:
+                          </span>
+                          {form.forwardState.alternatives.map((place) => (
                             <button
                               key={place.id}
                               type="button"
                               className="rounded-md border border-border bg-card px-2 py-2 text-left hover:bg-accent"
-                              onClick={() => form.update('address', place.label)}
+                              onClick={() => form.chooseForwardAlternative(place)}
                             >
                               {place.label}
                             </button>
                           ))}
                         </div>
                       )}
+                      <p className="text-muted-foreground">Địa chỉ: Photon / © OpenStreetMap</p>
                     </>
+                  ) : form.forwardState.status === 'not_found' ? (
+                    <p>
+                      Chưa tự tìm thấy tọa độ khớp địa chỉ này. Hãy ghi rõ thêm tên đường/quận hoặc
+                      bấm Lấy vị trí hiện tại của tôi.
+                    </p>
+                  ) : form.forwardState.status === 'error' ? (
+                    <div>
+                      <p>
+                        Tạm thời chưa tự tra được vị trí từ địa chỉ. Hãy thử lại hoặc bấm Lấy vị trí
+                        hiện tại của tôi.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        onClick={() => form.retryAddressSearch()}
+                      >
+                        Thử tìm lại vị trí
+                      </Button>
+                    </div>
                   ) : (
-                    <p>Địa chỉ sẽ được gợi ý khi lấy GPS hoặc chọn ghim trên bản đồ.</p>
+                    <p>
+                      Nhập địa chỉ để bản đồ tự tìm tới nơi, hoặc bấm Lấy vị trí hiện tại của tôi để
+                      điền theo GPS.
+                    </p>
                   )}
-                  {form.addressLookup.data?.length ? (
-                    <p className="text-muted-foreground">Địa chỉ: Photon / © OpenStreetMap</p>
-                  ) : null}
                 </div>
               </div>
               <div className="reporter-field">

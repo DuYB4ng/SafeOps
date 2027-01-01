@@ -31,6 +31,7 @@ import { ConnectionBanner } from '@/components/common/ConnectionBanner';
 import { useAuth } from '@/hooks/useAuth';
 import { useNotificationCount } from '@/hooks/useNotificationCount';
 import { useKeyboardShortcut } from '@/hooks/useKeyboardShortcut';
+import { getNotificationLink } from '@/lib/notification-link';
 import {
   getNavItemsForRole,
   isImplementedRoute,
@@ -103,6 +104,17 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
       ) ?? navItems[0];
 
   const homeHref = ROLE_DEFAULT_ROUTE[role];
+  const criticalAlert = criticalAlerts[0] ?? null;
+  const criticalHref = criticalAlert ? getNotificationLink('/alerts', role) : null;
+  const slaAlert = slaAlerts[0] ?? null;
+  const slaRawLink = slaAlert
+    ? slaAlert.kind === 'CONFIRM'
+      ? '/alerts'
+      : slaAlert.incidentId
+        ? `/incidents/${encodeURIComponent(slaAlert.incidentId)}`
+        : '/incidents'
+    : null;
+  const slaHref = slaRawLink ? getNotificationLink(slaRawLink, role) : null;
 
   return (
     <div className="admin-dashboard" data-nav-open={sidebarOpen}>
@@ -133,9 +145,7 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
               <span>
                 <Shield size={23} strokeWidth={2.4} />
               </span>
-              <span>
-                SafeOps<small>SECURITY OPERATIONS</small>
-              </span>
+              <span>SafeOps</span>
             </Link>
           }
         />
@@ -146,37 +156,70 @@ export function AppShell({ children, title, headerActions, headerSearch }: AppSh
           </div>
         )}
 
-        {criticalAlerts.length > 0 && (
+        {criticalAlert && (
           <div
             role="alert"
             className="flex items-center justify-between gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-xs font-medium text-destructive"
           >
-            <span className="min-w-0 break-words">
-              Cảnh báo nguy cấp: {criticalAlerts[0].summary}
-            </span>
+            {criticalHref ? (
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 text-left hover:underline"
+                onClick={() => {
+                  dismissCriticalAlert(criticalAlert.eventId);
+                  router.push(criticalHref);
+                }}
+              >
+                <span className="min-w-0 break-words">
+                  Cảnh báo nguy cấp: {criticalAlert.summary}
+                </span>
+                <span className="shrink-0 text-[11px] font-semibold underline">Xem ngay →</span>
+              </button>
+            ) : (
+              <span className="min-w-0 break-words">
+                Cảnh báo nguy cấp: {criticalAlert.summary}
+              </span>
+            )}
             <button
               type="button"
               className="shrink-0 rounded p-1 hover:bg-destructive/15"
               aria-label="Đóng cảnh báo nguy cấp"
-              onClick={() => dismissCriticalAlert(criticalAlerts[0].eventId)}
+              onClick={() => dismissCriticalAlert(criticalAlert.eventId)}
             >
               <X size={13} />
             </button>
           </div>
         )}
-        {slaAlerts.length > 0 && (
+        {slaAlert && (
           <div
             className="flex flex-wrap items-center justify-between gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-xs font-medium text-destructive"
             role="alert"
           >
-            <span>
-              Cảnh báo quá hạn SLA ({slaAlerts[0].kind === 'CONFIRM' ? 'Xác nhận' : 'Điều phối'} ·{' '}
-              {slaAlerts[0].overdueMinutes} phút)
-            </span>
+            {slaHref ? (
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 text-left hover:underline"
+                onClick={() => {
+                  dismissSlaAlert(slaAlert.eventId);
+                  router.push(slaHref);
+                }}
+              >
+                <span>
+                  Cảnh báo quá hạn SLA ({slaAlert.kind === 'CONFIRM' ? 'Xác nhận' : 'Điều phối'} ·{' '}
+                  {slaAlert.overdueMinutes} phút)
+                </span>
+                <span className="shrink-0 text-[11px] font-semibold underline">Xem ngay →</span>
+              </button>
+            ) : (
+              <span>
+                Cảnh báo quá hạn SLA ({slaAlert.kind === 'CONFIRM' ? 'Xác nhận' : 'Điều phối'} ·{' '}
+                {slaAlert.overdueMinutes} phút)
+              </span>
+            )}
             <button
               type="button"
               className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 hover:bg-destructive/15"
-              onClick={() => dismissSlaAlert(slaAlerts[0].eventId)}
+              onClick={() => dismissSlaAlert(slaAlert.eventId)}
               aria-label="Đóng cảnh báo SLA"
             >
               <X size={13} />
